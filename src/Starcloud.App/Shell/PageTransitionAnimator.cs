@@ -24,6 +24,16 @@ internal static class PageTransitionAnimator
     private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(200);
     private const double Travel = 28;
 
+    /// <summary>调试：STARCLOUD_PAGE_ANIM_SLOWDOWN=10 可把过渡放慢 10 倍便于观察。</summary>
+    private static readonly double Slowdown =
+        double.TryParse(Environment.GetEnvironmentVariable("STARCLOUD_PAGE_ANIM_SLOWDOWN"),
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var factor) && factor > 0 ? factor : 1;
+
+    private static TimeSpan Scaled(TimeSpan duration)
+        => TimeSpan.FromTicks((long)(duration.Ticks * Slowdown));
+
     /// <summary>每个新页面实例的入场完成信号；页面可在加载后用它决定内容揭示时机。</summary>
     private static readonly ConditionalWeakTable<Control, TaskCompletionSource> Gates = new();
 
@@ -76,7 +86,7 @@ internal static class PageTransitionAnimator
                 MotionPresets.PageExit.With(
                     direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
                     distance: Travel,
-                    duration: ExitDuration)).ConfigureAwait(true);
+                    duration: Scaled(ExitDuration))).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -95,7 +105,7 @@ internal static class PageTransitionAnimator
                 MotionPresets.PageEnter.With(
                     direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
                     distance: Travel,
-                    duration: EnterDuration)).ConfigureAwait(true);
+                    duration: Scaled(EnterDuration))).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -123,11 +133,12 @@ internal static class PageTransitionAnimator
             var position = source.TranslatePoint(new Point(0, 0), layer);
             if (position is null) return null;
 
-            var scaling = window.RenderScaling;
+            // 按 1:1 逻辑尺寸捕获：Avalonia 的 Image 会按像素尺寸排版快照，
+            // 用 RenderScaling 放大捕获会导致旧页瞬间被放大到 1.5 倍。
             var pixelSize = new PixelSize(
-                Math.Max(1, (int)Math.Ceiling(size.Width * scaling)),
-                Math.Max(1, (int)Math.Ceiling(size.Height * scaling)));
-            var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96 * scaling, 96 * scaling));
+                Math.Max(1, (int)Math.Ceiling(size.Width)),
+                Math.Max(1, (int)Math.Ceiling(size.Height)));
+            var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
             bitmap.Render(source);
 
             var image = new Image
