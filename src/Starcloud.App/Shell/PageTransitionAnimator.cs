@@ -27,8 +27,11 @@ internal static class PageTransitionAnimator
     private static readonly TimeSpan EnterOverlap = TimeSpan.FromMilliseconds(70);
     private const double Travel = 28;
 
-    /// <summary>快照分辨率系数：0.75 倍捕获约省一半像素，过渡期间肉眼无感。</summary>
-    private const double SnapshotScale = 0.75;
+    /// <summary>
+    /// 快照分辨率系数：必须为 1。RenderTargetBitmap 按逻辑尺寸 1:1 绘制，
+    /// 小于 1 会把页面裁掉右下角再被 Image 拉伸（表现为内容被放大）。
+    /// </summary>
+    private const double SnapshotScale = 1.0;
 
     /// <summary>调试：STARCLOUD_PAGE_ANIM_SLOWDOWN=10 可把过渡放慢 10 倍便于观察。</summary>
     private static readonly double Slowdown =
