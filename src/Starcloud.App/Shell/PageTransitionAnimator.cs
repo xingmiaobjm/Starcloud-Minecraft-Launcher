@@ -20,9 +20,15 @@ namespace Starcloud.App.Shell;
 /// </summary>
 internal static class PageTransitionAnimator
 {
-    private static readonly TimeSpan ExitDuration = TimeSpan.FromMilliseconds(140);
-    private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan ExitDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(240);
+
+    /// <summary>旧页开始离场后多久让新页开始入场：短重叠，点击后几乎立刻有反应。</summary>
+    private static readonly TimeSpan EnterOverlap = TimeSpan.FromMilliseconds(70);
     private const double Travel = 28;
+
+    /// <summary>快照分辨率系数：0.75 倍捕获约省一半像素，过渡期间肉眼无感。</summary>
+    private const double SnapshotScale = 0.75;
 
     /// <summary>调试：STARCLOUD_PAGE_ANIM_SLOWDOWN=10 可把过渡放慢 10 倍便于观察。</summary>
     private static readonly double Slowdown =
@@ -78,41 +84,34 @@ internal static class PageTransitionAnimator
 
     private static async Task RunAsync(OverlaySnapshot snapshot, Control newContent, bool forward, TaskCompletionSource gate)
     {
+        // 1) 旧页按导航方向羽化离场：向下导航时向上离开，向上导航时向下离开。
+        var exitTask = StellariaAnim.ExitAsync(
+            snapshot.Image,
+            MotionPresets.PageExit.With(
+                direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
+                distance: Travel,
+                duration: Scaled(ExitDuration)));
+
+        // 2) 短重叠后新页从相反方向羽化进入：点击后很快就有画面响应。
+        await Task.Delay(EnterOverlap).ConfigureAwait(true);
+        var enterTask = StellariaAnim.EnterAsync(
+            newContent,
+            MotionPresets.PageEnter.With(
+                direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
+                distance: Travel,
+                duration: Scaled(EnterDuration)));
+
         try
         {
-            // 1) 旧页按导航方向羽化离场：向下导航时向上离开，向上导航时向下离开。
-            await StellariaAnim.ExitAsync(
-                snapshot.Image,
-                MotionPresets.PageExit.With(
-                    direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
-                    distance: Travel,
-                    duration: Scaled(ExitDuration))).ConfigureAwait(true);
+            await Task.WhenAll(exitTask, enterTask).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            Trace.WriteLine($"[PageTransition] 旧页离场动画失败: {ex.Message}");
+            Trace.WriteLine($"[PageTransition] 过渡动画失败: {ex.Message}");
         }
         finally
         {
             snapshot.Dispose();
-        }
-
-        try
-        {
-            // 2) 新页从相反方向羽化进入。
-            await StellariaAnim.EnterAsync(
-                newContent,
-                MotionPresets.PageEnter.With(
-                    direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
-                    distance: Travel,
-                    duration: Scaled(EnterDuration))).ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine($"[PageTransition] 新页入场动画失败: {ex.Message}");
-        }
-        finally
-        {
             // 动画不可用/被中断时兜底可见。
             newContent.Opacity = 1;
             gate.TrySetResult();
@@ -136,8 +135,8 @@ internal static class PageTransitionAnimator
             // 按 1:1 逻辑尺寸捕获：Avalonia 的 Image 会按像素尺寸排版快照，
             // 用 RenderScaling 放大捕获会导致旧页瞬间被放大到 1.5 倍。
             var pixelSize = new PixelSize(
-                Math.Max(1, (int)Math.Ceiling(size.Width)),
-                Math.Max(1, (int)Math.Ceiling(size.Height)));
+                Math.Max(1, (int)Math.Ceiling(size.Width * SnapshotScale)),
+                Math.Max(1, (int)Math.Ceiling(size.Height * SnapshotScale)));
             var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
             bitmap.Render(source);
 
