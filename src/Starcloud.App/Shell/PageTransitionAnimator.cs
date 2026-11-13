@@ -20,11 +20,11 @@ namespace Starcloud.App.Shell;
 /// </summary>
 internal static class PageTransitionAnimator
 {
-    private static readonly TimeSpan ExitDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan ExitDuration = TimeSpan.FromMilliseconds(130);
     private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(240);
 
-    /// <summary>旧页开始离场后多久让新页开始入场：短重叠，点击后几乎立刻有反应。</summary>
-    private static readonly TimeSpan EnterOverlap = TimeSpan.FromMilliseconds(70);
+    // 顺序播放：旧页离场结束后再开始新页入场。
+    // 重叠入场会让两层文字同时可见，工具栏等细字区域出现明显的重影/破碎感。
     private const double Travel = 28;
 
     /// <summary>
@@ -87,34 +87,41 @@ internal static class PageTransitionAnimator
 
     private static async Task RunAsync(OverlaySnapshot snapshot, Control newContent, bool forward, TaskCompletionSource gate)
     {
-        // 1) 旧页按导航方向羽化离场：向下导航时向上离开，向上导航时向下离开。
-        var exitTask = StellariaAnim.ExitAsync(
-            snapshot.Image,
-            MotionPresets.PageExit.With(
-                direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
-                distance: Travel,
-                duration: Scaled(ExitDuration)));
-
-        // 2) 短重叠后新页从相反方向羽化进入：点击后很快就有画面响应。
-        await Task.Delay(EnterOverlap).ConfigureAwait(true);
-        var enterTask = StellariaAnim.EnterAsync(
-            newContent,
-            MotionPresets.PageEnter.With(
-                direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
-                distance: Travel,
-                duration: Scaled(EnterDuration)));
-
         try
         {
-            await Task.WhenAll(exitTask, enterTask).ConfigureAwait(true);
+            // 1) 旧页按导航方向羽化离场：向下导航时向上离开，向上导航时向下离开。
+            await StellariaAnim.ExitAsync(
+                snapshot.Image,
+                MotionPresets.PageExit.With(
+                    direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
+                    distance: Travel,
+                    duration: Scaled(ExitDuration))).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            Trace.WriteLine($"[PageTransition] 过渡动画失败: {ex.Message}");
+            Trace.WriteLine($"[PageTransition] 旧页离场动画失败: {ex.Message}");
         }
         finally
         {
             snapshot.Dispose();
+        }
+
+        try
+        {
+            // 2) 新页从相反方向羽化进入。
+            await StellariaAnim.EnterAsync(
+                newContent,
+                MotionPresets.PageEnter.With(
+                    direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
+                    distance: Travel,
+                    duration: Scaled(EnterDuration))).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[PageTransition] 新页入场动画失败: {ex.Message}");
+        }
+        finally
+        {
             // 动画不可用/被中断时兜底可见。
             newContent.Opacity = 1;
             gate.TrySetResult();
