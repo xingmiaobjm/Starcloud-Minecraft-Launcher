@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -9,6 +9,7 @@ using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
+using Stellaria.Controls.Animations;
 
 namespace Starcloud.App.Views;
 
@@ -29,6 +30,7 @@ public partial class HomePage : UserControl
             _layout = new HomeLayoutStore().Load();
             await State.InitializeAsync();
             ApplySavedLayout();
+            PlayCardEntrance();
         };
         Unloaded += (_, _) => CloseToolbox();
     }
@@ -51,6 +53,25 @@ public partial class HomePage : UserControl
         }
     }
     private void Download_Click(object? sender, RoutedEventArgs e) => State.RequestNavigation("download");
+    private bool _cardsEntered;
+
+    /// <summary>首页卡片依次浮起（只在页面首次加载时播放，缓存页重新挂载不重播）。</summary>
+    private void PlayCardEntrance()
+    {
+        if (_cardsEntered) return;
+        var grid = this.FindControl<CardGridPanel>("HomeCards");
+        if (grid is null) return;
+
+        var cards = grid.Children.OfType<Control>().Where(c => c.IsVisible).ToList();
+        if (cards.Count == 0) return;
+
+        _cardsEntered = true;
+        _ = StellariaAnim.EnterStaggeredAsync(
+            cards,
+            MotionPresets.CardRise.With(duration: TimeSpan.FromMilliseconds(260), distance: 18),
+            TimeSpan.FromMilliseconds(40));
+    }
+
     private void ApplySavedLayout()
     {
         var grid = this.FindControl<CardGridPanel>("HomeCards");

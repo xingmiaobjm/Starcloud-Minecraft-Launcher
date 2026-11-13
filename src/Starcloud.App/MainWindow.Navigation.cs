@@ -4,6 +4,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Threading;
 using Starcloud.App.Services;
 using Starcloud.App.Views;
+using Stellaria.Controls.Animations;
 
 namespace Starcloud.App;
 
@@ -148,51 +149,20 @@ public partial class MainWindow
 
 
     /// <summary>
-    /// 页面切换：同步提交内容，淡入动画异步播放。
+    /// 页面切换：同步提交内容，入场动画异步播放。
     /// 导航契约要求普通路由同步完成（无头测试/构造期动画时钟不走），
-    /// 所以这里绝不能 await 动画；淡入结束或时钟不可用时都落到终值。
+    /// 所以这里绝不能 await 动画；StellariaAnim 在结束/取消时都会落到终值。
     /// </summary>
     private void AnimatePageTransition(Control newContent)
     {
         _pageHost.Content = newContent;
 
         if (newContent is null) return;
-        newContent.Opacity = 0;
-        _ = RunFadeInAsync(newContent);
-    }
-
-    private static async Task RunFadeInAsync(Control content)
-    {
-        var fadeIn = new Avalonia.Animation.Animation
-        {
-            Duration = TimeSpan.FromMilliseconds(200),
-            Easing = new CubicEaseOut(),
-            // RunAsync 完成后动画值会被移除；不持始终值会让页面回落到透明。
-            FillMode = FillMode.Forward,
-            Children =
-            {
-                new KeyFrame
-                {
-                    Cue = new Cue(0),
-                    Setters = { new Avalonia.Styling.Setter(OpacityProperty, 0.0) }
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1),
-                    Setters = { new Avalonia.Styling.Setter(OpacityProperty, 1.0) }
-                }
-            }
-        };
-        try
-        {
-            await fadeIn.RunAsync(content).WaitAsync(TimeSpan.FromSeconds(1));
-        }
-        catch
-        {
-            // 动画时钟不可用（无头测试/窗口未渲染）时直接落到终值。
-        }
-
-        content.Opacity = 1;
+        _ = StellariaAnim.EnterAsync(
+            newContent,
+            MotionPresets.PageEnter.With(
+                duration: TimeSpan.FromMilliseconds(200),
+                distance: 16));
     }    protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (_allowGuardedClose || (_pageHost.Content is not VersionDetailPage &&

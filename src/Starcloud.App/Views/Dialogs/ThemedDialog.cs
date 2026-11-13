@@ -1,8 +1,9 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Stellaria.Controls.Animations;
 
 namespace Starcloud.App.Views.Dialogs;
 
@@ -35,6 +36,7 @@ public partial class ThemedDialog : Window
     private DialogResult _result;
     private Button? _primary, _secondary, _close;
     private StackPanel? _buttons;
+    private Control? _dialogRoot;
     private bool _shown;
 
     public ThemedDialog()
@@ -83,7 +85,20 @@ public partial class ThemedDialog : Window
         Grid.SetRow(_buttons, 1);
         grid.Children.Add(_buttons);
         Content = grid;
+        // 弹层入场：轻微上移 + 0.96 → 1（WinUI ContentDialog 观感）。
+        grid.Opacity = 0;
+        _dialogRoot = grid;
+        Opened -= OnDialogOpened;
+        Opened += OnDialogOpened;
         UpdateButtons();
+    }
+
+    private void OnDialogOpened(object? sender, EventArgs e)
+    {
+        if (_dialogRoot is not null)
+        {
+            _ = StellariaAnim.EnterAsync(_dialogRoot, MotionPresets.PopCenter);
+        }
     }
 
     private Button MakeButton(string name, DialogButton kind)

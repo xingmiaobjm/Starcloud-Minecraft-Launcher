@@ -12,6 +12,10 @@
     <PackageReference Include="xunit.v3"/>
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all"/>
     <Reference Include="Starcloud.Core"><HintPath>../../src/Starcloud.Core/bin/Debug/net10.0/Starcloud.Core.dll</HintPath></Reference>
+    <!-- 页面源码引用了 Stellaria 框架（动画/令牌）：取启动器输出目录中的包 DLL。 -->
+    <Reference Include="Stellaria.Core"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Core.dll</HintPath></Reference>
+    <Reference Include="Stellaria.Controls"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Controls.dll</HintPath></Reference>
+    <Reference Include="Stellaria.Theming.Fluent"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Theming.Fluent.dll</HintPath></Reference>
     <Compile Include="../../src/Starcloud.App/Views/NovaPage.xaml.cs" Link="NovaPage.xaml.cs"/>
     <Compile Include="../../src/Starcloud.App/ViewModels/NovaSettingsData.cs" Link="NovaSettingsData.cs"/>
     <Compile Include="../../src/Starcloud.App/Services/NovaSettingsCheckinClient.cs" Link="NovaSettingsCheckinClient.cs"/>
