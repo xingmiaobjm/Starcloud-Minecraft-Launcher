@@ -108,13 +108,11 @@ internal static class PageTransitionAnimator
 
         try
         {
-            // 2) 新页从相反方向羽化进入。
+            // 2) 新页淡入。不对整页做位移：页内 TextBox/ComboBox/Tab 在合成层位移动画里
+            //    会重栅格化出错（文字破碎、底色叠加）。方向感由旧页快照的位移提供。
             await StellariaAnim.EnterAsync(
                 newContent,
-                MotionPresets.PageEnter.With(
-                    direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
-                    distance: Travel,
-                    duration: Scaled(EnterDuration))).ConfigureAwait(true);
+                MotionPresets.Fade.With(duration: Scaled(EnterDuration))).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -148,7 +146,18 @@ internal static class PageTransitionAnimator
                 Math.Max(1, (int)Math.Ceiling(size.Width * SnapshotScale)),
                 Math.Max(1, (int)Math.Ceiling(size.Height * SnapshotScale)));
             var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
-            bitmap.Render(source);
+            // 透明底上做亚像素抗锯齿，混色后笔画会发彩、发碎；
+            // 捕获期间临时降为灰度抗锯齿，淡出时文字保持干净。
+            var previousTextMode = RenderOptions.GetTextRenderingMode(source);
+            RenderOptions.SetTextRenderingMode(source, TextRenderingMode.Antialias);
+            try
+            {
+                bitmap.Render(source);
+            }
+            finally
+            {
+                RenderOptions.SetTextRenderingMode(source, previousTextMode);
+            }
 
             var image = new Image
             {
