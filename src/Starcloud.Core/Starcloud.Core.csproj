@@ -1,0 +1,50 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jint" Version="3.1.6" />
+    <PackageReference Include="SharpCompress" Version="0.39.0" />
+    <!-- 正版登录凭证本地加密（Windows DPAPI；非 Windows 平台自动退化为普通编码） -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <!-- 中文整合包常见 GBK 文件名（zip 未设 UTF-8 标志）：需要代码页提供程序回退解码 -->
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+  </ItemGroup>
+
+  <!-- 皮肤预览的 GPU 光栅化（Rendering/SkinGpuRenderer.cs）：
+       Vortice 是 D3D11/DXGI/D3DCompile 的托管封装，纯 P/Invoke，不引原生运行时。
+       只在 Windows 上实际创建设备，其他平台/无显卡时自动回退软件光栅化。 -->
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.6.2" />
+    <PackageReference Include="Vortice.DXGI" Version="3.6.2" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.6.2" />
+    <PackageReference Include="Vortice.Mathematics" Version="1.9.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Starcloud.Core.Tests" />
+  </ItemGroup>
+
+  <!-- ── CurseForge 内置 API Key（官方分发版本共用；密钥本身不进仓库）──────────
+       求值期按优先级取：MSBuild 属性 CurseForgeApiKey → 环境变量 STARCLOUD_CF_KEY
+       → 仓库内 secrets/curseforge.key（被 .gitignore 忽略，目录里只有 README 入库）。
+       三者都没有 → 不生成 AssemblyMetadata → 运行期自动走「用户自备密钥 → MCIM 镜像」。
+       背景（官方 API 403、CDN 自 2026-07-16 起强制 key）见 Services/CurseForgeKey.cs。 -->
+  <PropertyGroup>
+    <CurseForgeApiKey Condition="'$(CurseForgeApiKey)' == ''">$(STARCLOUD_CF_KEY)</CurseForgeApiKey>
+    <CurseForgeKeyFile Condition="'$(CurseForgeKeyFile)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', '..', 'secrets', 'curseforge.key'))</CurseForgeKeyFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CurseForgeApiKey)' == '' And Exists('$(CurseForgeKeyFile)')">
+    <CurseForgeApiKey>$([System.IO.File]::ReadAllText('$(CurseForgeKeyFile)').Trim())</CurseForgeApiKey>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CurseForgeApiKey)' != ''">
+    <AssemblyMetadata Include="CurseForgeApiKey" Value="$(CurseForgeApiKey)" />
+  </ItemGroup>
+
+</Project>

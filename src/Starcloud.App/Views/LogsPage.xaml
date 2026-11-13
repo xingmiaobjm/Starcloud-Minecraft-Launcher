@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.LogsPage" Foreground="{DynamicResource AppTextBrush}">
+    <Grid Margin="24" RowDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,4,0,20">
+            <RadioButton x:Name="LauncherSource" Content="启动器日志" GroupName="LogSource" IsChecked="True" Click="Source_Click"/>
+            <RadioButton x:Name="GameSource" Content="游戏日志" GroupName="LogSource" Click="Source_Click"/>
+            <ComboBox x:Name="GameLogCombo" MinWidth="220" MaxWidth="420" IsVisible="False" SelectionChanged="GameLog_SelectionChanged" AutomationProperties.Name="游戏日志文件"/>
+            <Button Content="打开日志目录" Click="OpenDirectory_Click"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+                BorderThickness="1" CornerRadius="16" Padding="12">
+            <ScrollViewer x:Name="LogScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <SelectableTextBlock x:Name="LogText" FontFamily="Cascadia Code,Consolas,monospace" FontSize="12" TextWrapping="NoWrap"/>
+            </ScrollViewer>
+        </Border>
+        <TextBlock Grid.Row="2" x:Name="LogStatus" Foreground="{DynamicResource AppSecondaryTextBrush}" FontSize="11" Margin="4,6,0,0" TextWrapping="Wrap"/>
+    </Grid>
+</UserControl>
+

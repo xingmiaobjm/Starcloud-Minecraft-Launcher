@@ -1,0 +1,116 @@
+<dialogs:ThemedDialog x:Class="Starcloud.App.Views.Dialogs.ContentDownloadDialog"
+    xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="using:Starcloud.App.Views.Dialogs"
+    Width="1120" Height="850" MinWidth="720" MinHeight="480" CanResize="True"
+    SizeToContent="Manual" WindowStartupLocation="CenterOwner"
+    Background="{DynamicResource AppPaneBackgroundBrush}">
+    <dialogs:ThemedDialog.Styles>
+        <Style Selector="Button.chip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.file, Button.project">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Button.file:pointerover, Button.project:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}" />
+        </Style>
+    </dialogs:ThemedDialog.Styles>
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12" Margin="20,16,20,0">
+        <StackPanel Grid.Row="0" Spacing="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="DlTarget" FontSize="12" Opacity="0.85" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="DownloadBack" Click="DownloadBack_Click" Content="返回搜索结果"
+                        Background="Transparent" BorderThickness="0" Padding="6,2" IsVisible="False" />
+            </Grid>
+            <Grid x:Name="DlSearchPanel" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox x:Name="DlSearch" PlaceholderText="在 Modrinth 搜索资源" KeyDown="DlSearch_KeyDown" />
+                <Button Grid.Column="1" x:Name="DlSearchButton" Content="搜索" Click="DlSearch_Click" />
+            </Grid>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Spacing="8">
+            <Border x:Name="DlInfoBar" IsVisible="False" Background="{DynamicResource AppAccentSubtleBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock x:Name="DlInfoBarText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" x:Name="DlRetry" Content="重试" Click="DlRetry_Click" IsVisible="False" />
+                </Grid>
+            </Border>
+            <Grid x:Name="DlProgressPanel" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="False">
+                <ProgressBar x:Name="DlProgress" IsIndeterminate="True" Height="4" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="DlCancel" Content="取消操作" Click="DlCancel_Click" />
+            </Grid>
+        </StackPanel>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12" Margin="0,0,0,8">
+                <StackPanel x:Name="DownloadDetail" Spacing="12" IsVisible="False">
+                    <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border Width="56" Height="56" CornerRadius="10" ClipToBounds="True">
+                                    <Panel>
+                                        <TextBlock x:Name="DlIconFallback" Text="&#xEC62;" FontFamily="{DynamicResource ScIconFont}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Image x:Name="DlIcon" Width="56" Height="56" Stretch="Uniform" IsVisible="False" />
+                                    </Panel>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="DlTitle" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="DlAuthor" FontSize="12" Opacity="0.7" />
+                                    <WrapPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="DlDownloads" FontSize="12" Opacity="0.7" Margin="0,0,14,0" />
+                                        <TextBlock x:Name="DlUpdated" FontSize="12" Opacity="0.7" Margin="0,0,14,0" />
+                                        <TextBlock x:Name="DlLoaders" FontSize="12" Opacity="0.7" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="DlDesc" FontSize="13" TextWrapping="Wrap" MaxHeight="120" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Click="DlModrinth_Click" Content="转到 Modrinth" />
+                                <Button Click="DlWiki_Click" Content="转到 MC 百科" />
+                                <Button Click="DlCopy_Click" Content="复制名称" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="DlDepsSection" Spacing="6" IsVisible="False">
+                        <TextBlock Text="前置资源" FontSize="13" FontWeight="Medium" Margin="2,0,0,0" />
+                        <StackPanel x:Name="DlDepsList" Spacing="6" />
+                    </StackPanel>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="DlVersionChips" Orientation="Horizontal" Spacing="4" />
+                    </ScrollViewer>
+                    <StackPanel x:Name="DlVersionList" Spacing="8" />
+                </StackPanel>
+                <StackPanel x:Name="DownloadResults" Spacing="8" />
+                <Button x:Name="DlMore" Content="加载更多" Click="DlMore_Click" HorizontalAlignment="Center" IsVisible="False" />
+                <TextBlock x:Name="DlEmpty" Text="没有找到匹配的资源" FontSize="12" Margin="0,4" HorizontalAlignment="Center" IsVisible="False" />
+            </StackPanel>
+        </ScrollViewer>
+        <Panel x:Name="DepPrompt" Grid.RowSpan="3" IsVisible="False" Background="#80000000" ZIndex="10">
+            <Border Background="{DynamicResource AppPaneBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
+                    CornerRadius="16" Padding="28,24" MaxWidth="620" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14" MaxHeight="520">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="缺少前置模组" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Text="以下是本次安装需要的前置资源及将安装的版本。" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="320">
+                        <StackPanel x:Name="DepPromptList" Spacing="6" />
+                    </ScrollViewer>
+                    <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
+                        <Button Click="DepPromptCancel_Click" Content="取消" MinWidth="80" Margin="4" />
+                        <Button Click="DepPromptSkip_Click" Content="不安装前置模组" Margin="4" />
+                        <Button x:Name="DepPromptAuto" Click="DepPromptAuto_Click" Content="自动安装前置模组" Classes="accent" Margin="4" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+        </Panel>
+    </Grid>
+</dialogs:ThemedDialog>

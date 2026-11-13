@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.Controls.EmptyStateView">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="420" Margin="20">
+        <TextBlock x:Name="Icon" FontFamily="{DynamicResource ScIconFont}" FontSize="30"
+                   Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Center"/>
+        <Image x:Name="IconPicture" Width="32" Height="32" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="TitleText" FontSize="15" FontWeight="Medium"
+                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock x:Name="SubtitleText" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"
+                   HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+        <Button x:Name="ActionButton" Classes="accent" HorizontalAlignment="Center"
+                Margin="0,6,0,0" Click="ActionButton_Click"/>
+    </StackPanel>
+</UserControl>

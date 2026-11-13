@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.AnimationDemoPage"
+             Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Animations/ListItemAnimations.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Margin="24" MaxWidth="800">
+        <StackPanel Spacing="16">
+            <TextBlock Text="列表入场动画演示" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock Text="点击下方按钮重新播放动画" FontSize="14" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+            <Button Content="重新播放" Click="ReplayAnimation_Click" Width="120" Height="40" CornerRadius="10"/>
+            
+            <Border Background="{DynamicResource AppSurfaceBrush}" 
+                    BorderBrush="{DynamicResource AppBorderBrush}" 
+                    BorderThickness="1" 
+                    CornerRadius="16" 
+                    Padding="8">
+                <ListBox x:Name="DemoList" Background="Transparent" BorderThickness="0">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="16"/>
+                            <Setter Property="Margin" Value="0,2"/>
+                            <Setter Property="MinHeight" Value="60"/>
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Setter Property="CornerRadius" Value="10"/>
+                            <Setter Property="RenderTransform">
+                                <TranslateTransform X="-40" Y="0"/>
+                            </Setter>
+                            <Setter Property="Opacity" Value="0"/>
+                        </Style>
+                        <Style Selector="ListBoxItem:pointerover">
+                            <Setter Property="Background" Value="#10000000"/>
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBoxItem>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Minecraft 1.20.1" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="原版游戏，已安装 Fabric Loader" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="整合包 - Sky Factory 4" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="包含 120 个模组" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Minecraft 1.19.2 Forge" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="安装了 45 个模组" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Minecraft 1.18.2" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="原版游戏" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Minecraft 1.16.5 Forge" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Text="包含 OptiFine 和光影" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

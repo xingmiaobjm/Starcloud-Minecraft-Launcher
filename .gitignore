@@ -1,0 +1,26 @@
+# 构建产物
+bin/
+obj/
+bin_old_backup*/
+obj_old_backup*/
+artifacts/
+TestResults/
+*.trx
+*.coverage
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# 日志与临时
+*.log
+*.tmp
+*.bak
+
+# 发布产物
+publish/
+AppBundle/
+wwwroot/

@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.Controls.BrandMark">
+  <!-- Geometry from Assets/Brand/starcloud-mark-light.svg. -->
+  <Grid>
+  <Viewbox x:Name="FullMark" Stretch="Uniform">
+    <Canvas Width="400" Height="400">
+      <Rectangle Canvas.Left="26" Canvas.Top="47" Width="150" Height="150" RadiusX="34" RadiusY="34" Stroke="#111418" StrokeThickness="9" />
+      <Rectangle Canvas.Left="26" Canvas.Top="225" Width="150" Height="150" RadiusX="34" RadiusY="34" Stroke="#111418" StrokeThickness="9" />
+      <Rectangle Canvas.Left="204" Canvas.Top="225" Width="150" Height="150" RadiusX="34" RadiusY="34" Stroke="#111418" StrokeThickness="9" />
+      <Canvas Canvas.Left="204" Canvas.Top="47" Width="150" Height="150" RenderTransformOrigin="50%,50%">
+        <Canvas.RenderTransform>
+          <TransformGroup><ScaleTransform ScaleX="1.08" ScaleY="1.08" /><RotateTransform Angle="12" /></TransformGroup>
+        </Canvas.RenderTransform>
+        <Rectangle Width="150" Height="150" RadiusX="34" RadiusY="34" Fill="#FFD322" />
+        <Path Fill="#111418" Data="M75,32 L88.28,60.72 L119.70,64.48 L96.24,85.98 L102.63,117.02 L75,101.6 L47.37,117.02 L53.51,85.98 L30.30,64.48 L61.72,60.72 Z" />
+      </Canvas>
+    </Canvas>
+  </Viewbox>
+  <Viewbox x:Name="SmallMark" Stretch="Uniform" IsVisible="False">
+    <Canvas Width="220" Height="220">
+      <Canvas Canvas.Left="35" Canvas.Top="35" Width="150" Height="150" RenderTransformOrigin="50%,50%">
+        <Canvas.RenderTransform><TransformGroup><ScaleTransform ScaleX="1.08" ScaleY="1.08"/><RotateTransform Angle="12"/></TransformGroup></Canvas.RenderTransform>
+        <Rectangle Width="150" Height="150" RadiusX="34" RadiusY="34" Fill="#FFD322"/>
+        <Path Fill="#111418" Data="M75,32 L88.28,60.72 L119.70,64.48 L96.24,85.98 L102.63,117.02 L75,101.6 L47.37,117.02 L53.51,85.98 L30.30,64.48 L61.72,60.72 Z"/>
+      </Canvas>
+    </Canvas>
+  </Viewbox>
+  </Grid>
+</UserControl>

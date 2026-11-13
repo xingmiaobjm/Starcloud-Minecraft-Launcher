@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.ProjectionManagerPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.projectionCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+        <Style Selector="TextBlock.projectionHint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="ListBox.projections ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="8,7"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="8"/></Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Spacing="2"><TextBlock Text="投影管理" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="扫描全局与各版本实例的投影，可直接复制到需要使用的版本。" Classes="projectionHint"/></StackPanel>
+            <Button Grid.Column="1" x:Name="RefreshButton" Content="刷新" Classes="accent" MinWidth="96" VerticalAlignment="Center" Click="Refresh_Click"/>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,12,190,12,160" Margin="0,0,0,12">
+            <TextBox x:Name="SearchBox" Watermark="按名称或路径筛选投影" TextChanged="Filter_Changed" AutomationProperties.Name="搜索投影"/>
+            <ComboBox Grid.Column="2" x:Name="LocationFilter" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="Filter_SelectionChanged" AutomationProperties.Name="投影来源"><ComboBoxItem Content="全部来源" Tag="all"/><ComboBoxItem Content="仅全局" Tag="global"/><ComboBoxItem Content="仅版本实例" Tag="instances"/></ComboBox>
+            <ComboBox Grid.Column="4" x:Name="FormatFilter" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="Filter_SelectionChanged" AutomationProperties.Name="投影格式"><ComboBoxItem Content="全部格式" Tag="all"/><ComboBoxItem Content=".litematic" Tag=".litematic"/><ComboBoxItem Content=".nbt" Tag=".nbt"/><ComboBoxItem Content=".schematic" Tag=".schematic"/><ComboBoxItem Content=".schem" Tag=".schem"/></ComboBox>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,16,340">
+            <Border Classes="projectionCard" Padding="8"><Grid>
+                <ListBox x:Name="ProjectionList" Classes="projections" Background="Transparent" SelectionChanged="Projection_SelectionChanged">
+                    <ListBox.ItemTemplate><DataTemplate>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" Margin="0,0,8,0"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding FilePath}" FontSize="11" Opacity="0.55" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}"/></StackPanel>
+                            <Border Grid.Column="1" Background="#70FFFFFF" CornerRadius="6" Padding="7,2" VerticalAlignment="Center" MaxWidth="200"><TextBlock Text="{Binding LocationText}" FontSize="11" TextTrimming="CharacterEllipsis"/></Border>
+                        </Grid>
+                    </DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="EmptyText" Text="没有找到投影文件" Classes="projectionHint" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid></Border>
+            <Border Grid.Column="2" Classes="projectionCard" VerticalAlignment="Top"><StackPanel Spacing="12">
+                <Border x:Name="SelectionHint" Background="#08000000" CornerRadius="10" Padding="12,10"><StackPanel Spacing="2"><TextBlock Text="先在左侧选一个投影" FontSize="13"/><TextBlock Text="选中后即可复制、移动到别的版本，或删除。" Classes="projectionHint"/></StackPanel></Border>
+                <TextBlock Text="目标版本" FontSize="13"/>
+                <ComboBox x:Name="TargetCombo" HorizontalAlignment="Stretch" SelectionChanged="Target_SelectionChanged" AutomationProperties.Name="目标版本"/>
+                <TextBlock x:Name="TargetPath" Classes="projectionHint" FontSize="11"/>
+                <Button x:Name="CopyButton" Content="复制到该版本" Classes="accent" HorizontalAlignment="Stretch" IsEnabled="False" Click="Copy_Click"/>
+                <Button x:Name="MoveButton" Content="移动到该版本" HorizontalAlignment="Stretch" IsEnabled="False" Click="Move_Click"/>
+                <Button x:Name="RevealButton" Content="在文件夹中显示" HorizontalAlignment="Stretch" IsEnabled="False" Click="Reveal_Click"/>
+                <Button x:Name="OpenTargetButton" Content="打开目标目录" HorizontalAlignment="Stretch" IsEnabled="False" Click="OpenTarget_Click"/>
+                <Button x:Name="DeleteButton" Content="删除" HorizontalAlignment="Stretch" IsEnabled="False" Click="Delete_Click"/>
+                <Border x:Name="ConfirmPanel" IsVisible="False" BorderBrush="#80BD392E" BorderThickness="1" CornerRadius="8" Padding="12"><StackPanel Spacing="8"><TextBlock x:Name="ConfirmText" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="ConfirmButton" Content="确认" Click="Confirm_Click"/><Button Content="取消" Click="Cancel_Click"/></StackPanel></StackPanel></Border>
+                <TextBlock x:Name="StatusText" Classes="projectionHint"/>
+            </StackPanel></Border>
+        </Grid>
+    </Grid>
+</UserControl>
+

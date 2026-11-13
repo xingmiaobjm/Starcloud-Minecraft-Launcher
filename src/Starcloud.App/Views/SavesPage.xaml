@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
+             x:Class="Starcloud.App.Views.SavesPage" x:CompileBindings="False"
+             Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Button.savesToolbar">
+            <Setter Property="Height" Value="32"/><Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+        <Style Selector="Border.saveChip">
+            <Setter Property="Background" Value="#06000000"/><Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+        </Style>
+        <Style Selector="Border.saveChip TextBlock">
+            <Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="ListBox.saveWorlds ListBoxItem">
+            <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                        <Grid>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                            <Border Width="3" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"
+                                    HorizontalAlignment="Left" Margin="0,10" IsHitTestVisible="False" IsVisible="{TemplateBinding IsSelected}"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.saveWorlds ListBoxItem:pointerover"><Setter Property="Background" Value="#07000000"/></Style>
+        <Style Selector="ListBox.saveWorlds ListBoxItem:selected"><Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/></Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch" RowDefinitions="Auto,Auto,Auto,*">
+        <Border IsVisible="{Binding HasStatus}" Background="#162E8B57" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Content="×" Background="Transparent" BorderThickness="0" Command="{Binding DismissStatusCommand}" AutomationProperties.Name="关闭状态提示"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="1" IsVisible="{Binding HasError}" Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding ErrorText}" Foreground="#9B2618" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Content="×" Background="Transparent" BorderThickness="0" Command="{Binding DismissErrorCommand}" AutomationProperties.Name="关闭错误提示"/>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="LaunchGameBtn" Classes="accent savesToolbar" Content="启动游戏" FontWeight="Medium"
+                        Command="{Binding LaunchCommand}" ToolTip.Tip="启动选中存档所属的游戏版本"/>
+                <Button x:Name="SyncBtn" Classes="savesToolbar" Content="同步到设备…" IsEnabled="False"
+                        ToolTip.Tip="当前启动器尚未接入设备发现和存档同步服务"/>
+                <Button x:Name="ShareBtn" Classes="savesToolbar" Content="分享" IsEnabled="{Binding CanAct}">
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="分享给好友…" IsEnabled="False" ToolTip.Tip="当前启动器尚未接入好友文件发送服务"/>
+                            <MenuItem Header="导出分享文件…" Click="ExportShare_Click"/>
+                            <MenuItem Header="备份世界…" Click="Backup_Click"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button x:Name="DeleteBtn" Classes="savesToolbar" Content="删除" IsEnabled="{Binding CanAct}" Click="Delete_Click"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBox x:Name="SearchBox" Width="200" Height="32" CornerRadius="8" Text="{Binding SearchText, Mode=TwoWay}"
+                         PlaceholderText="搜索世界 / 版本" AutomationProperties.Name="搜索世界或版本">
+                    <TextBox.InnerRightContent>
+                        <TextBlock Text="&#xEA6F;" FontFamily="{DynamicResource ScIconFont}" FontSize="14" Margin="8,0,10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </TextBox.InnerRightContent>
+                </TextBox>
+                <ComboBox x:Name="VersionFilter" Width="150" Height="32" CornerRadius="8"
+                          ItemsSource="{Binding VersionFilters}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" AutomationProperties.Name="存档所属版本筛选">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button x:Name="ImportShareBtn" Classes="savesToolbar" Content="导入分享包" Click="ImportShare_Click" IsEnabled="{Binding CanEdit}"
+                        ToolTip.Tip="从 ZIP 分享包导入世界到共享存档目录"/>
+                <Button Classes="savesToolbar" Content="打开存档目录" Click="OpenSavesDir_Click" IsEnabled="{Binding CanEdit}"/>
+                <Button Classes="savesToolbar" Width="32" MinWidth="32" Padding="6" Background="Transparent" BorderThickness="0"
+                        Command="{Binding RefreshCommand}" ToolTip.Tip="刷新" AutomationProperties.Name="刷新存档列表">
+                    <TextBlock Text="&#xE918;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+        <Border Grid.Row="3" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+                BorderThickness="1" CornerRadius="16" Padding="12">
+            <Grid>
+                <s:StellariaList x:Name="SaveList" Classes="saveWorlds" ItemsSource="{Binding FilteredSaves}" SelectedItem="{Binding SelectedSave, Mode=TwoWay}"
+                                SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="4"
+                                ItemFeatherEnter="False" ShowSelectionBar="False"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                AutomationProperties.Name="世界存档列表">
+                    <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>
+                    <s:StellariaList.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="12,8" MinHeight="72" Background="Transparent" PointerPressed="SaveRow_PointerPressed" ToolTip.Tip="{Binding WorldPath}">
+                                <Border.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="启动游戏" Click="LaunchRow_Click"/>
+                                        <MenuItem Header="打开世界文件夹" Click="OpenFolder_Click"/>
+                                        <MenuItem Header="备份世界…" Click="Backup_Click"/>
+                                        <MenuItem Header="导出分享文件…" Click="ExportShare_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="删除世界…" Click="Delete_Click"/>
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+                                <Grid ColumnDefinitions="56,14,*,Auto,Auto">
+                                    <Border Width="56" Height="56" CornerRadius="6" Background="#08000000" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" ClipToBounds="True">
+                                        <Grid>
+                                            <TextBlock Text="&#xEA90;" FontFamily="{DynamicResource ScIconFont}" FontSize="22" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" Stretch="UniformToFill"/>
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="420" HorizontalAlignment="Left">
+                                        <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding FolderName}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Border Classes="saveChip" MaxWidth="270"><TextBlock Text="{Binding VersionLabel}" TextTrimming="CharacterEllipsis"/></Border>
+                                        <Border Classes="saveChip" IsVisible="{Binding Isolated}"><TextBlock Text="隔离"/></Border>
+                                    </StackPanel>
+                                    <Grid Grid.Column="4" ColumnDefinitions="Auto,8,Auto" RowDefinitions="Auto,Auto" VerticalAlignment="Center" Margin="28,0,0,0" MinWidth="128">
+                                        <TextBlock Text="上次游玩" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Row="1" Text="大小" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding LastPlayedText}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </s:StellariaList.ItemTemplate>
+                </s:StellariaList>
+                <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360" IsHitTestVisible="False">
+                    <TextBlock Text="&#xEA90;" FontFamily="{DynamicResource ScIconFont}" FontSize="36" Opacity="0.45" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding EmptyTitle}" FontSize="16" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding EmptyHint}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </StackPanel>
+                <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True" Height="2" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

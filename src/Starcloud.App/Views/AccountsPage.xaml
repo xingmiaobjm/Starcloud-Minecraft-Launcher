@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:Starcloud.App.Views.Controls"
+             x:Class="Starcloud.App.Views.AccountsPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Button.accountRow"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="12,10"/><Setter Property="Margin" Value="0,0,0,4"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Background" Value="#08000000"/><Setter Property="BorderThickness" Value="0"/></Style>
+        <Style Selector="ItemsControl#AccountList ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+        <Style Selector="Button.accountRow:pointerover"><Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/></Style>
+        <Style Selector="Border.chip"><Setter Property="Background" Value="#08000000"/><Setter Property="CornerRadius" Value="4"/><Setter Property="Padding" Value="6,1"/></Style>
+        <Style Selector="TextBlock.meta"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/></Style>
+    </UserControl.Styles>
+    <ContentControl x:Name="AccountPageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <ContentControl.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+            </Transitions>
+        </ContentControl.Transitions>
+        <Grid x:Name="AccountListContent" Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,*" RowSpacing="16">
+            <StackPanel Spacing="8">
+                <Border Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="9" Padding="12" IsVisible="{Binding HasError}"><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding ErrorText}" Foreground="#9B2618" TextWrapping="Wrap"/><Button Grid.Column="1" Content="重试" Click="Refresh_Click" Margin="12,0,0,0"/></Grid></Border>
+                <Border Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="9" Padding="12" IsVisible="{Binding HasStatus}"><TextBlock Text="{Binding StatusText}" TextWrapping="Wrap"/></Border>
+            </StackPanel>
+            <Border Grid.Row="1" x:Name="StarcloudIdCard" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="20">
+                <Grid>
+                    <Grid x:Name="ScLoginPanel" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding !IsStarcloudLoggedIn}">
+                        <StackPanel Spacing="3" VerticalAlignment="Center"><TextBlock Text="登录 Starcloud ID，立即使用全部功能" FontSize="15" TextWrapping="Wrap"/><TextBlock Text="邀请 / 时刻等在线功能即刻可用；凭据只保存在本机。" Classes="meta" TextWrapping="Wrap"/></StackPanel>
+                        <Button Grid.Column="1" x:Name="ScLoginBtn" Content="登录" Classes="accent" MinWidth="120" VerticalAlignment="Center" Click="ScLogin_Click"/>
+                    </Grid>
+                    <StackPanel x:Name="ScUserPanel" Spacing="12" IsVisible="{Binding IsStarcloudLoggedIn}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource AppAccentBrush}" ClipToBounds="True"><Grid>
+                                <TextBlock Text="{Binding StarcloudInitial}" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasStarcloudAvatar}"/>
+                                <Image Source="{Binding StarcloudAvatar}" Stretch="UniformToFill" IsVisible="{Binding HasStarcloudAvatar}"/>
+                            </Grid></Border>
+                            <StackPanel Spacing="2" VerticalAlignment="Center"><TextBlock x:Name="ScNameText" Text="{Binding StarcloudName}"/><TextBlock x:Name="ScUserSubText" Text="{Binding StarcloudUserId}" Classes="meta"/></StackPanel>
+                        </StackPanel>
+                        <Button Content="退出登录" Height="30" Padding="12,0" Background="Transparent" BorderThickness="0" Foreground="#D92D20" Click="ScLogout_Click"/>
+                        <Border x:Name="ScLogoutConfirmation" IsVisible="False" Padding="12" Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="8"><StackPanel Spacing="10"><TextBlock Text="确定退出 Starcloud ID？本机会话凭据将被清除。" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="退出登录" Click="ConfirmScLogout_Click"/><Button Content="取消" Click="CancelScLogout_Click"/></StackPanel></StackPanel></Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*" RowSpacing="6" MinHeight="240">
+                <Button Content="添加账户" Classes="accent" HorizontalAlignment="Right" Click="AddAccount_Click"/>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                    <Border Width="3" Height="14" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/>
+                    <TextBlock Text="游戏账户" FontSize="14" VerticalAlignment="Center"/>
+                    <Border Classes="chip" Margin="2,0,0,0" IsVisible="{Binding HasAccounts}"><TextBlock Text="{Binding AccountCountText}" Classes="meta"/></Border>
+                </StackPanel>
+                <Grid Grid.Row="2" Margin="0,6,0,0">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
+                    <ItemsControl x:Name="AccountList" ItemsSource="{Binding Rows}" HorizontalAlignment="Stretch">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Button Classes="accountRow" Click="Account_Click" Tag="{Binding Uuid}" AutomationProperties.Name="{Binding Username}">
+                                <Grid ColumnDefinitions="40,12,*,Auto,Auto,20">
+                                    <Border Width="40" Height="40" CornerRadius="8" Background="{DynamicResource AppAccentBrush}" ClipToBounds="True"><Grid>
+                                        <TextBlock Text="{Binding Initial}" FontSize="21" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasHead}"/>
+                                        <Image Source="{Binding Head}" Stretch="UniformToFill" IsVisible="{Binding HasHead}"/>
+                                    </Grid></Border>
+                                    <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Username}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="6"><Border Classes="chip"><TextBlock Text="{Binding TypeLabel}" Classes="meta"/></Border><Border Background="{DynamicResource AppAccentBrush}" CornerRadius="4" Padding="6,1" IsVisible="{Binding IsDefault}"><TextBlock Text="首选" FontSize="12" Foreground="White"/></Border></StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Spacing="2" MinWidth="96" VerticalAlignment="Center" Margin="12,0" IsVisible="{Binding HasSkin}"><TextBlock Text="皮肤" Classes="meta"/><TextBlock Text="{Binding SkinText}" MaxWidth="160" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AppSecondaryTextBrush}"/></StackPanel>
+                                    <Button Grid.Column="4" Content="{Binding DefaultActionText}" Tag="{Binding Uuid}" Height="30" Padding="12,0" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding !IsDefault}" Click="SetDefault_Click"/>
+                                    <TextBlock Grid.Column="5" Text="&#xE904;" FontSize="12" Opacity="0.5" FontFamily="{DynamicResource ScIconFont}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <ctrl:EmptyStateView Glyph="&#xEB8F;" Title="还没有游戏账户" Subtitle="添加 Microsoft 正版、第三方认证服务器或离线账户。离线身份仅用于单人和局域网游戏。" ActionText="添加账户" ActionClick="AddAccount_Click" IsVisible="{Binding IsEmpty}"/>
+                <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsLoading}"/>
+                </Grid>
+            </Grid>
+            <Grid x:Name="ScLoginDialog" Grid.RowSpan="3" IsVisible="False" Background="#45000000">
+                <Border Background="{DynamicResource AppPaneBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="24" Width="420" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="登录 Starcloud ID" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Starcloud ID"/><TextBox x:Name="ScIdBox" Watermark="Starcloud ID" MaxLength="64"/>
+                        <TextBlock Text="密码"/><TextBox x:Name="ScPasswordBox" PasswordChar="●" Watermark="密码" KeyDown="ScPassword_KeyDown"/>
+                        <TextBlock x:Name="ScLoginError" Foreground="#D92D20" FontSize="12" TextWrapping="Wrap"/>
+                        <ProgressBar x:Name="ScLoginProgress" IsVisible="False" IsIndeterminate="True" Height="2"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right"><Button Content="取消" Click="CancelScLogin_Click"/><Button x:Name="ScSubmitLoginBtn" Content="登录" Classes="accent" Click="SubmitScLogin_Click"/></StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </ContentControl>
+</UserControl>

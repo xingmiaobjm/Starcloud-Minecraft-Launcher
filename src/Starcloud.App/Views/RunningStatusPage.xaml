@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.RunningStatusPage" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.runtimeCard">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style Selector="TextBlock.meta"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/></Style>
+        <Style Selector="TextBlock.metric"><Setter Property="FontSize" Value="30"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontFamily" Value="Cascadia Code,Consolas,monospace"/></Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24" MaxWidth="1280" Spacing="16">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,16">
+                <Button Content="↻" Click="Retry_Click" ToolTip.Tip="重新开始采样" AutomationProperties.Name="重新开始采样"/>
+                <Button Content="采样设置⌄" Click="SampleMenu_Click">
+                    <Button.ContextMenu><ContextMenu>
+                        <MenuItem Header="每 1 秒采样" Tag="1000" Click="Interval_Click"/>
+                        <MenuItem Header="每 2 秒采样" Tag="2000" Click="Interval_Click"/>
+                        <MenuItem Header="每 5 秒采样" Tag="5000" Click="Interval_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="GpuMenu" Header="采集 GPU 占用" Click="Gpu_Click"/>
+                    </ContextMenu></Button.ContextMenu>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="RuntimeError" IsVisible="False" Foreground="#BD392E" TextWrapping="Wrap"/>
+            <Border x:Name="EmptyCard" Classes="runtimeCard" MinHeight="150">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                    <TextBlock Text="☰" FontSize="26" Opacity="0.45" HorizontalAlignment="Center"/>
+                    <TextBlock Text="现在没有游戏在运行" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="去首页启动一个版本" Classes="meta" HorizontalAlignment="Center"/>
+                    <Button Content="去首页" Classes="accent" HorizontalAlignment="Center" Click="GoHome_Click"/>
+                </StackPanel>
+            </Border>
+            <Border x:Name="HeroCard" Classes="runtimeCard" IsVisible="False">
+                <StackPanel Spacing="14">
+                    <WrapPanel Orientation="Horizontal">
+                        <Border Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="5" Padding="8,4" VerticalAlignment="Center" Margin="0,0,10,0"><TextBlock Text="运行中" FontWeight="SemiBold"/></Border>
+                        <ComboBox x:Name="InstanceCombo" MinWidth="240" SelectionChanged="Instance_SelectionChanged" AutomationProperties.Name="运行中的实例"/>
+                        <TextBlock x:Name="UptimeText" VerticalAlignment="Center" Margin="16,0,0,0" FontFamily="Cascadia Code,Consolas,monospace"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="SessionText" Classes="meta" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="打开日志" Click="OpenLogs_Click"/>
+                        <Button x:Name="KillButton" Content="结束进程" Foreground="#BD392E" Click="Kill_Click"/>
+                    </StackPanel>
+                    <Border x:Name="KillConfirmation" IsVisible="False" BorderBrush="#60BD392E" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel Spacing="8"><TextBlock x:Name="KillPrompt" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="确认结束" Click="ConfirmKill_Click"/><Button Content="取消" Click="CancelKill_Click"/></StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Grid x:Name="PerfGrid" ColumnDefinitions="*,16,*,16,*" IsVisible="False">
+                <Border Classes="runtimeCard"><StackPanel Spacing="8">
+                    <TextBlock Text="处理器占用" Classes="meta"/><TextBlock x:Name="CpuValue" Text="--" Classes="metric"/>
+                    <Canvas x:Name="CpuCanvas" Height="44" ClipToBounds="True" SizeChanged="Spark_SizeChanged"><Polyline x:Name="CpuSpark" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="1.5"/></Canvas>
+                    <TextBlock x:Name="CpuSub" Classes="meta" TextWrapping="Wrap"/>
+                </StackPanel></Border>
+                <Border Grid.Column="2" Classes="runtimeCard"><StackPanel Spacing="8">
+                    <TextBlock Text="内存占用" Classes="meta"/><TextBlock x:Name="MemoryValue" Text="--" Classes="metric"/>
+                    <Canvas x:Name="MemoryCanvas" Height="44" ClipToBounds="True" SizeChanged="Spark_SizeChanged"><Polyline x:Name="MemorySpark" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="1.5"/></Canvas>
+                    <TextBlock x:Name="MemorySub" Classes="meta" TextWrapping="Wrap"/>
+                </StackPanel></Border>
+                <Border Grid.Column="4" Classes="runtimeCard"><StackPanel Spacing="8">
+                    <TextBlock Text="显卡占用" Classes="meta"/><TextBlock x:Name="GpuValue" Text="--" Classes="metric"/>
+                    <Canvas x:Name="GpuCanvas" Height="44" ClipToBounds="True" SizeChanged="Spark_SizeChanged"><Polyline x:Name="GpuSpark" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="1.5"/></Canvas>
+                    <TextBlock x:Name="GpuSub" Classes="meta" TextWrapping="Wrap"/>
+                </StackPanel></Border>
+            </Grid>
+            <Grid x:Name="DetailGrid" ColumnDefinitions="*,16,*" IsVisible="False">
+                <Border Classes="runtimeCard"><StackPanel Spacing="12">
+                    <TextBlock Text="启动配置与 JVM" FontWeight="SemiBold"/>
+                    <SelectableTextBlock x:Name="ConfigText" TextWrapping="Wrap"/>
+                </StackPanel></Border>
+                <Border Grid.Column="2" Classes="runtimeCard"><StackPanel Spacing="12">
+                    <TextBlock Text="内容与实时日志" FontWeight="SemiBold"/><TextBlock x:Name="ContentText" Classes="meta" TextWrapping="Wrap"/>
+                    <ScrollViewer x:Name="LiveLogScroll" Height="180" HorizontalScrollBarVisibility="Auto">
+                        <SelectableTextBlock x:Name="LiveLogText" FontFamily="Cascadia Code,Consolas,monospace" FontSize="12" TextWrapping="NoWrap"/>
+                    </ScrollViewer>
+                </StackPanel></Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

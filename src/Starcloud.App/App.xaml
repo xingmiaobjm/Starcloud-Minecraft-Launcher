@@ -1,0 +1,90 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             xmlns:stl="https://stellaria.dev/ui"
+             x:Class="Starcloud.App.App"
+             RequestedThemeVariant="Light">
+    <Application.Styles>
+        <!-- 单入口：Fluent + Stellaria 令牌 + 控件主题 -->
+        <stl:StellariaTheme AccentColor="#FFB900" />
+        <StyleInclude Source="avares://Stellaria.Controls/Themes/GlowButton.axaml" />
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="{DynamicResource ScUiFontFamily}" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource ScUiFontFamily}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button, TextBox, ComboBox, ListBoxItem, CheckBox, RadioButton">
+            <Setter Property="FontFamily" Value="{DynamicResource ScUiFontFamily}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="ListBox.segmented > ListBoxItem:selected">
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="TextBox, ComboBox">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="#FFB900" />
+            <Setter Property="Foreground" Value="#171717" />
+            <Setter Property="BorderBrush" Value="#E6A700" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+    </Application.Styles>
+    <Application.Resources>
+      <ResourceDictionary>
+        <FontFamily x:Key="ScUiFontFamily">avares://Starcloud.App/Assets/Fonts#HarmonyOS Sans SC</FontFamily>
+        <FontFamily x:Key="ContentControlThemeFontFamily">avares://Starcloud.App/Assets/Fonts#HarmonyOS Sans SC</FontFamily>
+        <FontFamily x:Key="ScIconFont">avares://Starcloud.App/Assets/Fonts/HarmonyOSIcons.ttf#harmonyos</FontFamily>
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Light">
+                <SolidColorBrush x:Key="AppPaneBackgroundBrush" Color="#F6F6F6" />
+                <SolidColorBrush x:Key="AppSurfaceBrush" Color="#B8FFFFFF" />
+                <sys:Double x:Key="AppAcrylicTintOpacity">0.35</sys:Double>
+                <SolidColorBrush x:Key="AppBorderBrush" Color="#14000000" />
+                <SolidColorBrush x:Key="AppTextBrush" Color="#1B1B1B" />
+                <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#606060" />
+                <LinearGradientBrush x:Key="AppLaunchBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#14FFFFFF" Offset="0.9"/><GradientStop Color="#66000000" Offset="1"/>
+                </LinearGradientBrush>
+                <SolidColorBrush x:Key="AppDialogBackgroundBrush" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="AppDialogFooterBrush" Color="#F3F3F3" />
+                <SolidColorBrush x:Key="AppDialogSecondaryTextBrush" Color="#797979" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="AppPaneBackgroundBrush" Color="#161616" />
+                <SolidColorBrush x:Key="AppSurfaceBrush" Color="#BF2B2B2B" />
+                <sys:Double x:Key="AppAcrylicTintOpacity">1</sys:Double>
+                <SolidColorBrush x:Key="AppBorderBrush" Color="#18FFFFFF" />
+                <SolidColorBrush x:Key="AppTextBrush" Color="#F2FFFFFF" />
+                <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#B3FFFFFF" />
+                <LinearGradientBrush x:Key="AppLaunchBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#14FFFFFF" Offset="0.9"/><GradientStop Color="#24000000" Offset="1"/>
+                </LinearGradientBrush>
+                <SolidColorBrush x:Key="AppDialogBackgroundBrush" Color="#2B2B2B" />
+                <SolidColorBrush x:Key="AppDialogFooterBrush" Color="#202020" />
+                <SolidColorBrush x:Key="AppDialogSecondaryTextBrush" Color="#B3FFFFFF" />
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
+        <SolidColorBrush x:Key="AppAccentBrush" Color="#FFB900" />
+        <SolidColorBrush x:Key="AppAccentSubtleBrush" Color="#15FFB900" />
+        <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#171717" />
+      </ResourceDictionary>
+    </Application.Resources>
+</Application>

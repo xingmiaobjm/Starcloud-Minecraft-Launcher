@@ -1,0 +1,221 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Starcloud.App.Services;
+using Starcloud.App.Views;
+using Stellaria.Controls.Controls;
+
+namespace Starcloud.App;
+
+public sealed record ShellRoute(string Id, string Name, string Glyph, Func<Control> CreatePage, string? IconKind = null)
+{
+    public bool HasGlyph => IconKind is null;
+    public bool IsLab => IconKind == "lab";
+    public bool IsProjection => IconKind == "projection";
+    public bool IsNova => IconKind == "nova";
+    public bool IsSectionStart => Id == "Accounts";
+    public Thickness NavigationMargin => IsSectionStart ? new Thickness(0, 11, 0, 2) : new Thickness(0, 2);
+}
+
+public partial class MainWindow : Window
+{
+    private readonly StellariaList _navigation;
+    private readonly StellariaList _footer;
+    private readonly ContentControl _pageHost;
+    private readonly Dictionary<string, Control> _pages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ShellRoute[] _routes;
+    private bool _navigating;
+    private readonly CancellationTokenSource _windowLifetime = new();
+    private Avalonia.Media.Imaging.Bitmap? _wallpaper;
+    private int _appearanceVersion;
+    private (string? Path, long Stamp, int Width)? _wallpaperKey;
+    private readonly Starcloud.App.ViewModels.ShellAccountViewModel _profile = new();
+
+    public MainWindow()
+    {
+        AvaloniaXamlLoader.Load(this);
+        var version = typeof(MainWindow).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+        this.FindControl<TextBlock>("VersionBadgeText")!.Text = $"开发版 V{version}";
+        AcrylicBorder.SetBackdrop(this, this.FindControl<AcrylicBackdrop>("CardBackdrop"));
+        this.FindControl<Grid>("ShellAccount")!.DataContext = _profile;
+        _navigation = this.FindControl<StellariaList>("NavigationList")!;
+        _footer = this.FindControl<StellariaList>("FooterList")!;
+        _pageHost = this.FindControl<ContentControl>("PageHost")!;
+        _routes =
+        [
+            new("Home", "首页", "\uEC77", () => new HomePage()),
+            new("Versions", "版本", "\uEA94", () => new VersionsPage()),
+            new("Download", "下载", "\uE90C", () => new DownloadPage()),
+            new("Saves", "存档", "\uEA90", () => new SavesPage()),
+            new("Friends", "好友", "\uEB91", () => new FriendsPage()),
+            new("Lab", "实验室", "", () => new LabPage(), "lab"),
+            new("Projections", "投影管理", "", () => new ProjectionManagerPage(), "projection"),
+            new("Running", "运行状态", "\uEC3B", () => new RunningStatusPage()),
+            new("Accounts", "账户", "\uEB8F", () => new AccountsPage()),
+            new("Plugins", "插件", "\uEABC", () => new PluginsPage()),
+            new("Nova", "Nova", "", () => new NovaPage(), "nova"),
+            new("Logs", "启动器日志", "\uEC64", () => new LogsPage()),
+            new("Settings", "设置", "\uEC04", () => new SettingsPage()),
+        ];
+        _navigation.ItemsSource = _routes[..^2];
+        _footer.ItemsSource = _routes[^2..];
+        _navigation.SelectionChanged += OnNavigationChanged;
+        _footer.SelectionChanged += OnNavigationChanged;
+        AppServices.Instance.State.NavigationRequested += OnPageNavigationRequested;
+        AppServices.Instance.SettingsChanged += OnSettingsChanged;
+        Closed += (_, _) =>
+        {
+            _dismissOverlay?.Invoke();
+            AppServices.Instance.State.NavigationRequested -= OnPageNavigationRequested;
+            AppServices.Instance.SettingsChanged -= OnSettingsChanged;
+            _windowLifetime.Cancel();
+            _profile.Dispose();
+            _wallpaper?.Dispose();
+        };
+        NavigateToPage("Home");
+        Opened += async (_, _) =>
+        {
+            ApplyInitialWindowBounds();
+            try { await AppServices.InitializeAsync(); await ApplyAppearanceAsync(); await _profile.InitializeAsync(); }
+            catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                if (_windowLifetime.IsCancellationRequested || !IsVisible) return;
+                var message = new Window
+                {
+                    Title = "无法加载启动器数据", Width = 520, Height = 220,
+                    Content = new TextBlock { Text = error.Message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(24) },
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                };
+                await message.ShowDialog(this);
+            }
+        };
+    }
+
+    public string CurrentPage { get; private set; } = "Home";
+    public bool IsNavigationPaneOpen { get; private set; }
+
+    private void OnSettingsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+    {
+        try { await ApplyAppearanceAsync(); }
+        catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
+        catch (Exception error) { AppServices.Instance.State.ReportError($"应用外观失败：{error.Message}"); }
+    });
+
+    public async Task ApplyAppearanceAsync()
+    {
+        var revision = ++_appearanceVersion;
+        var settings = await AppServices.Instance.ReadSettingsAsync();
+        _windowLifetime.Token.ThrowIfCancellationRequested();
+        new AppearanceService().ApplyTheme(settings.Theme, this);
+        Stellaria.Controls.Controls.HoverSurface.SetIsGlowEnabled(this, settings.UiMotionLevel != "minimal");
+        var path = AppearanceService.ResolveBackgroundPath(settings);
+        var decodeWidth = Math.Clamp((int)(Bounds.Width * RenderScaling), 1024, 2560);
+        var key = (path, path is null ? 0 : File.GetLastWriteTimeUtc(path).Ticks, decodeWidth);
+        var bitmap = _wallpaper;
+        if (_wallpaperKey != key)
+        {
+            bitmap = path is null ? null : await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(path);
+                return Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, decodeWidth);
+            }, _windowLifetime.Token);
+            if (_windowLifetime.IsCancellationRequested || revision != _appearanceVersion) { bitmap?.Dispose(); return; }
+        }
+        if (_windowLifetime.IsCancellationRequested || revision != _appearanceVersion) return;
+        var image = this.FindControl<Image>("WallpaperImage")!;
+        var previous = _wallpaper;
+        _wallpaper = bitmap;
+        _wallpaperKey = key;
+        image.Source = bitmap;
+        image.Opacity = Math.Clamp(settings.BackgroundImageOpacity, 0.2, 1);
+        image.Effect = settings.BackgroundBlurRadius > 0 ? new Avalonia.Media.BlurEffect { Radius = Math.Clamp(settings.BackgroundBlurRadius, 0, 64) } : null;
+        var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        var mask = settings.BackgroundFollowTheme || settings.BackgroundMaskOpacity is null
+            ? dark ? 0.45 : 0.25 : Math.Clamp(settings.BackgroundMaskOpacity.Value, 0, 1);
+        this.FindControl<Border>("WallpaperMask")!.Background = new Avalonia.Media.SolidColorBrush(dark ? Avalonia.Media.Colors.Black : Avalonia.Media.Colors.White, bitmap is null ? 0 : mask);
+        this.FindControl<AcrylicBackdrop>("CardBackdrop")!.InvalidateBackdrop();
+        if (!ReferenceEquals(previous, bitmap)) previous?.Dispose();
+    }
+
+    private async void OnPageNavigationRequested(string destination, string? context)
+    {
+        try { await NavigateToPageAsync(destination, context); }
+        catch (Exception error) { AppServices.Instance.State.ReportError(error.Message); }
+    }
+
+    public void NavigateToPage(string pageName)
+    {
+        // Non-detail routes still commit synchronously when no flush is necessary.
+        // The guarded path is observable through NavigateToPageAsync for callers that await it.
+        var navigation = NavigateToPageAsync(pageName);
+        if (!navigation.IsCompletedSuccessfully) _ = ObserveNavigationAsync(navigation);
+    }
+
+    private void OnNavigationChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_navigating && e.AddedItems.Count > 0 && e.AddedItems[0] is ShellRoute route)
+            NavigateToPage(route.Id);
+    }
+
+    private void Shortcut_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: "Tasks" } tasksButton)
+        {
+            new Avalonia.Controls.Flyout { Content = new Starcloud.App.Views.Controls.TaskCenterView(), Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight }.ShowAt(tasksButton);
+            return;
+        }
+        if (sender is Button { Tag: "Nova" } button)
+        {
+            var panel = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 12, Width = 420, Height = Math.Clamp(Bounds.Height - 110, 300, 650) };
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            header.Children.Add(new TextBlock { Text = "Nova", FontSize = 18, FontWeight = Avalonia.Media.FontWeight.SemiBold, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            var settings = new Button { Content = "设置", Classes = { "subtle" } };
+            Grid.SetColumn(settings, 1);
+            header.Children.Add(settings);
+            panel.Children.Add(header);
+            var chat = new Starcloud.App.Views.Controls.NovaChatView();
+            Grid.SetRow(chat, 1);
+            panel.Children.Add(chat);
+            var flyout = new Avalonia.Controls.Flyout { Content = panel, Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight };
+            settings.Click += (_, _) => { flyout.Hide(); NavigateToPage("Nova"); };
+            flyout.ShowAt(button);
+            return;
+        }
+        if (sender is Button { Tag: string route }) NavigateToPage(route);
+    }
+
+    private void NavigationToggle_Click(object? sender, RoutedEventArgs e)
+        => SetNavigationPaneOpen(!IsNavigationPaneOpen);
+
+    private void NavigationDismiss_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        SetNavigationPaneOpen(false);
+        e.Handled = true;
+    }
+
+    private void SetNavigationPaneOpen(bool open)
+    {
+        IsNavigationPaneOpen = open;
+        var pane = this.FindControl<Grid>("NavigationPane")!;
+        pane.Width = open ? 232 : 48;
+        pane.Classes.Set("expanded", open);
+        this.FindControl<Border>("NavigationDismissLayer")!.IsVisible = open;
+    }
+
+    private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        // The original launcher has a fixed desktop layout; a double click must not maximize it.
+        if (e.ClickCount == 1) BeginMoveDrag(e);
+        e.Handled = true;
+    }
+
+    private void MinimizeButton_Click(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void CloseButton_Click(object? sender, RoutedEventArgs e) => Close();
+}

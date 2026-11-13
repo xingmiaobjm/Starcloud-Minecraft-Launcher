@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.FriendsPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.friendCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/></Style>
+        <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="ListBox#ConversationList ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="4,1"/><Setter Property="CornerRadius" Value="8"/></Style>
+        <Style Selector="ItemsControl.stretchRows ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1500">
+        <TabControl x:Name="SectionSelector" SelectionChanged="Section_SelectionChanged" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <TabItem x:Name="FriendsTab"><TabItem.Header><TextBlock Text="好友" FontSize="14" FontWeight="Medium"/></TabItem.Header>
+                <Grid Margin="0,12,0,0">
+                    <Border x:Name="SignedOutCard" Classes="friendCard" Padding="20" VerticalAlignment="Top" IsVisible="{Binding !IsSignedIn}">
+                        <StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Width="3" Height="14" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/><TextBlock Text="好友"/></StackPanel><TextBlock Text="登录 Starcloud ID 后即可添加好友、聊天和查看联机邀请。" Classes="hint"/><Button Content="去登录" Classes="accent" Click="GoLogin_Click"/></StackPanel>
+                    </Border>
+                    <Grid x:Name="ChatRoot" ColumnDefinitions="300,12,*" IsVisible="{Binding IsSignedIn}">
+                        <Border Classes="friendCard">
+                            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                                <Grid Margin="12,10,8,6" ColumnDefinitions="*,Auto" ColumnSpacing="6"><TextBox x:Name="FilterBox" Watermark="搜索好友" Text="{Binding Filter, Mode=TwoWay}"/><Button x:Name="AddBtn" Grid.Column="1" Width="34" Height="32" Padding="0" Content="＋" FontSize="20" VerticalAlignment="Center" AutomationProperties.Name="添加好友"><Button.Flyout><MenuFlyout><MenuItem Header="创建群聊" IsEnabled="False"/><MenuItem Header="添加好友" Click="OpenAdd_Click"/><MenuItem Header="好友申请" Click="OpenRequests_Click"/></MenuFlyout></Button.Flyout></Button></Grid>
+                                <Grid Grid.Row="1" Margin="14,0,10,4" ColumnDefinitions="*,Auto"><TextBlock Text="{Binding FriendCountText}" Classes="hint" FontSize="11" VerticalAlignment="Center"/><Button Grid.Column="1" Content="↻" Background="Transparent" BorderThickness="0" Padding="4,0" Click="Refresh_Click" AutomationProperties.Name="刷新好友与申请" ToolTip.Tip="刷新好友与申请"/></Grid>
+                                <ListBox Grid.Row="2" x:Name="ConversationList" ItemsSource="{Binding Rows}" SelectionChanged="Conversation_SelectionChanged" Background="Transparent" BorderThickness="0">
+                                    <ListBox.ItemTemplate><DataTemplate>
+                                        <Grid ColumnDefinitions="38,10,*,Auto" Margin="8,7">
+                                            <Border Width="38" Height="38" CornerRadius="19" Background="{DynamicResource AppAccentBrush}"><Grid><TextBlock Text="{Binding Initial}" FontSize="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !IsSystem}"/><Viewbox Width="22" Height="22" IsVisible="{Binding IsRequest}"><Canvas Width="24" Height="24"><Ellipse Canvas.Left="6.7" Canvas.Top="4.9" Width="6.6" Height="6.6" Stroke="White" StrokeThickness="1.6"/><Path Data="M4.2,19.6 C4.2,16.4 6.8,13.8 10,13.8 C13.2,13.8 15.8,16.4 15.8,19.6 M18.4,7.4 L18.4,12.6 M15.8,10 L21,10" Stroke="White" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"/></Canvas></Viewbox><TextBlock Text="{Binding SystemGlyph}" FontFamily="{DynamicResource ScIconFont}" Foreground="White" FontSize="21" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsInvite}"/></Grid></Border>
+                                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Preview}" Classes="hint" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
+                                            <StackPanel Grid.Column="3" Spacing="4" VerticalAlignment="Center" Margin="8,0,0,0"><TextBlock Text="{Binding TimeText}" Classes="hint" FontSize="10"/><Border Background="#D92D20" CornerRadius="8" Padding="5,0" HorizontalAlignment="Right" IsVisible="{Binding HasUnread}"><TextBlock Text="{Binding Unread}" Foreground="White" FontSize="10"/></Border></StackPanel>
+                                        </Grid>
+                                    </DataTemplate></ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Grid.Row="3" Text="还没有好友。点击左上「＋」搜索对方的 Starcloud ID。" Classes="hint" Margin="14,12" IsVisible="{Binding HasNoFriends}"/>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Column="2" Classes="friendCard">
+                            <Grid>
+                                <Grid x:Name="ChatEmpty" IsVisible="{Binding ShowWatermark}"><Path Width="190" Height="190" Stretch="Uniform" Fill="#8A8A8A" Opacity="0.12" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Data="M100,24 L123.1,73.6 L177.6,80.2 L137.6,117.9 L148.1,171.9 L100,146.4 L51.9,171.9 L62.4,117.9 L22.4,80.2 L76.9,73.6 Z" RenderTransformOrigin="50%,50%"><Path.RenderTransform><RotateTransform Angle="12"/></Path.RenderTransform></Path></Grid>
+                                <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasConversation}">
+                                    <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,0,0,1" Padding="14,10"><Grid ColumnDefinitions="38,10,*,Auto"><Border Width="38" Height="38" CornerRadius="19" Background="{DynamicResource AppAccentBrush}"><TextBlock Text="{Binding ChatInitial}" Foreground="White" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center"><TextBlock Text="{Binding ChatName}" FontSize="15"/><TextBlock Text="{Binding ChatId}" Classes="hint" FontSize="11"/></StackPanel><Button Grid.Column="3" Content="更早消息" Click="LoadOlder_Click" IsEnabled="{Binding CanLoadOlder}" VerticalAlignment="Center"/></Grid></Border>
+                                    <ScrollViewer Grid.Row="1" x:Name="MessageScroll" HorizontalScrollBarVisibility="Disabled" Padding="12,6">
+                                        <ItemsControl x:Name="MessageList" Classes="stretchRows" ItemsSource="{Binding Messages}">
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <StackPanel Spacing="5" Margin="0,3">
+                                                    <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Center" Margin="0,6"/>
+                                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left" IsVisible="{Binding !IsMine}"><Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource AppAccentBrush}" VerticalAlignment="Top"><TextBlock Text="{Binding SenderInitial}" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><Border MaxWidth="460" CornerRadius="10" Padding="10,7" Background="#10000000"><SelectableTextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="13"/></Border></StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding IsMine}"><Border MaxWidth="460" CornerRadius="10" Padding="10,7" Background="{DynamicResource AppAccentBrush}"><SelectableTextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="13"/></Border><Border Width="32" Height="32" CornerRadius="16" Background="#10000000" VerticalAlignment="Top"><TextBlock Text="我" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></StackPanel>
+                                                </StackPanel>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <Border Grid.Row="2" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="12,8,12,10">
+                                        <StackPanel Spacing="6"><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="图片" IsEnabled="False" ToolTip.Tip="此页尚未接入图片上传" Padding="4,0"/><Button Content="文件" IsEnabled="False" ToolTip.Tip="此页尚未接入附件上传" Padding="4,0"/></StackPanel><TextBox x:Name="MessageInput" Watermark="输入消息，点击发送" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="130" MaxLength="4000" BorderThickness="0" Background="Transparent" IsEnabled="{Binding CanSend}"/><Button x:Name="SendBtn" Content="发送" Classes="accent" Height="32" Padding="22,0" HorizontalAlignment="Right" IsEnabled="{Binding CanSend}" Click="Send_Click"/></StackPanel>
+                                    </Border>
+                                </Grid>
+                                <ScrollViewer IsVisible="{Binding ShowInvites}" HorizontalScrollBarVisibility="Disabled" Padding="20"><StackPanel Spacing="14"><TextBlock Text="联机邀请" FontSize="18"/><TextBlock Text="当前平台尚未接入房间与联机运行时，可以查看邀请，暂不能加入房间。" Classes="hint"/><TextBlock Text="收到的邀请"/><ItemsControl ItemsSource="{Binding Invites.Incoming}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Spacing="4" Margin="0,8"><TextBlock Text="{Binding User.DisplayName}"/><SelectableTextBlock Text="{Binding ConnectionText}"/><TextBlock Text="{Binding Message}" Classes="hint"/><TextBlock Text="{Binding Status}" Classes="hint"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><TextBlock Text="发出的邀请"/><ItemsControl ItemsSource="{Binding Invites.Outgoing}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Spacing="4" Margin="0,8"><TextBlock Text="{Binding User.DisplayName}"/><SelectableTextBlock Text="{Binding ConnectionText}"/><TextBlock Text="{Binding Status}" Classes="hint"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></ScrollViewer>
+                                <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsReading}"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsLoading}"/>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="MultiplayerTab"><TabItem.Header><TextBlock Text="联机" FontSize="14" FontWeight="Medium"/></TabItem.Header><Border Classes="friendCard" Padding="20" Margin="0,12,0,0" VerticalAlignment="Top"><StackPanel Spacing="12"><TextBlock Text="联机" FontSize="18"/><TextBlock Text="当前平台尚未接入房间服务与联机运行时。创建房间、加入房间和启动联机暂不可用。" Classes="hint"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="创建房间" IsEnabled="False"/><Button Content="加入房间" IsEnabled="False"/></StackPanel></StackPanel></Border></TabItem>
+        </TabControl>
+        <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="660" Margin="0,48,0,0" Spacing="6" IsHitTestVisible="False"><Border Background="#FFFFE9E4" CornerRadius="8" Padding="12" IsVisible="{Binding HasError}"><TextBlock Text="{Binding Error}" Foreground="#9B2618" TextWrapping="Wrap"/></Border><Border Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="8" Padding="12" IsVisible="{Binding HasStatus}"><TextBlock Text="{Binding Status}" TextWrapping="Wrap"/></Border></StackPanel>
+        <Grid x:Name="AddFriendPanel" IsVisible="False" Background="#45000000">
+            <Grid.Styles>
+                <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppDialogSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                <Style Selector="ItemsControl.stretchRows ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+            </Grid.Styles>
+            <Border Background="{DynamicResource AppDialogBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="24" Width="470" MaxWidth="470" MaxHeight="620" BoxShadow="0 16 32 0 #33000000, 0 2 6 0 #14000000" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+                    <TextBlock Text="添加好友" FontSize="20"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox x:Name="SearchBox" Watermark="Starcloud ID 或昵称" KeyDown="SearchBox_KeyDown"/><Button Grid.Column="1" Content="搜索" Classes="accent" Click="Search_Click"/></Grid>
+                    <StackPanel Grid.Row="2" Spacing="6"><TextBlock Text="{Binding Error}" Foreground="#D92D20" TextWrapping="Wrap" IsVisible="{Binding HasError}"/><TextBlock Text="{Binding Status}" Classes="hint" IsVisible="{Binding HasStatus}"/></StackPanel>
+                    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled" MinHeight="140" MaxHeight="360"><ItemsControl ItemsSource="{Binding SearchResults}" Classes="stretchRows"><ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="32,*,Auto" ColumnSpacing="8" Margin="0,4"><Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource AppAccentBrush}"><TextBlock Text="{Binding Initial}" FontSize="14" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center"><TextBlock Text="{Binding DisplayName}" FontSize="13"/><TextBlock Text="{Binding Id}" Classes="hint" FontSize="11"/></StackPanel><Button Grid.Column="2" Content="添加" Height="28" Padding="10,0" IsVisible="{Binding CanAdd}" IsEnabled="{Binding !$parent[ItemsControl].DataContext.IsWriting}" Tag="{Binding Profile}" Click="AddFriend_Click" VerticalAlignment="Center"/><TextBlock Grid.Column="2" Text="{Binding ActionText}" Classes="hint" FontSize="11" IsVisible="{Binding !CanAdd}" VerticalAlignment="Center"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8"><TextBlock Text="搜索中…" Classes="hint" IsVisible="{Binding IsSearching}"/><Button Content="关闭" Click="CloseAdd_Click"/></StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <Grid x:Name="RequestsPanel" IsVisible="False" Background="#45000000">
+            <Grid.Styles>
+                <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppDialogSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                <Style Selector="ItemsControl.stretchRows ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+            </Grid.Styles>
+            <Border Background="{DynamicResource AppDialogBackgroundBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Width="470" MaxWidth="470" MaxHeight="620" BoxShadow="0 16 32 0 #33000000, 0 2 6 0 #14000000" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <TextBlock Text="好友申请" FontSize="20" FontWeight="Medium" Margin="24,24,24,0"/>
+                    <Grid Grid.Row="1" MinHeight="208" Margin="24,0">
+                        <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Top"><ItemsControl ItemsSource="{Binding IncomingRequestRows}" Classes="stretchRows"><ItemsControl.ItemTemplate><DataTemplate>
+                            <Grid ColumnDefinitions="32,*,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+                                <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource AppAccentBrush}"><TextBlock Text="{Binding Initial}" Foreground="White" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center"><TextBlock Text="{Binding DisplayName}" FontSize="13"/><TextBlock Text="{Binding Message}" Classes="hint" FontSize="11"/></StackPanel>
+                                <Button Grid.Column="2" Content="同意" Classes="accent" Height="28" Padding="10,0" Tag="{Binding Request}" IsEnabled="{Binding !$parent[ItemsControl].DataContext.IsWriting}" Click="AcceptRequest_Click"/>
+                                <Button Grid.Column="3" Content="拒绝" Height="28" Padding="10,0" Tag="{Binding Request}" IsEnabled="{Binding !$parent[ItemsControl].DataContext.IsWriting}" Click="RejectRequest_Click"/>
+                            </Grid>
+                        </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+                        <StackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoIncomingRequests}">
+                            <Viewbox Width="30" Height="30" HorizontalAlignment="Center" Opacity="0.7"><Canvas Width="30" Height="30">
+                                <Ellipse Canvas.Left="5" Canvas.Top="1.5" Width="11" Height="11" Stroke="{DynamicResource AppDialogSecondaryTextBrush}" StrokeThickness="1.8"/>
+                                <Ellipse Canvas.Left="19" Canvas.Top="5" Width="7" Height="7" Stroke="{DynamicResource AppDialogSecondaryTextBrush}" StrokeThickness="1.8"/>
+                                <Path Data="M3.5,16 L17.5,16 Q19.5,16 19.5,18 L19.5,19.5 C19.5,24.3 15.5,27 10.5,27 C5.5,27 1.5,24.3 1.5,19.5 L1.5,18 Q1.5,16 3.5,16 Z M22,16 L26.5,16 Q28.5,16 28.5,18 L28.5,19 C28.5,23 25.5,25 21.5,25" Stroke="{DynamicResource AppDialogSecondaryTextBrush}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="暂时没有新的好友申请" Classes="hint" FontSize="13" HorizontalAlignment="Center"/>
+                            <TextBlock Text="对方通过 Starcloud ID 找到你并发送申请后，会出现在这里。" Classes="hint" FontSize="11" Opacity="0.8" MaxWidth="360" TextAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="2" Background="{DynamicResource AppDialogFooterBrush}" CornerRadius="0,0,16,16" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="24"><StackPanel Spacing="8"><TextBlock Text="{Binding Error}" Foreground="#D92D20" TextWrapping="Wrap" IsVisible="{Binding HasError}"/><Button x:Name="CloseRequestsButton" Content="关闭" Width="205" Height="30" CornerRadius="8" HorizontalAlignment="Right" HorizontalContentAlignment="Center" Click="CloseRequests_Click"/></StackPanel></Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
+

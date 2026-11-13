@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.PluginNavPage">
+    <Grid Background="#0D0D0D" Margin="24">
+        <Border Background="#1A1A1A"
+               BorderBrush="#30FFFFFF"
+               BorderThickness="1"
+               CornerRadius="8"
+               Padding="20">
+            <TextBlock Text="PluginNavPage" FontSize="24" FontWeight="Bold" Foreground="White"/>
+        </Border>
+    </Grid>
+</UserControl>
+

@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
+             x:Class="Starcloud.App.Views.Controls.LocalVersionRow"
+             x:Name="RowRoot" x:CompileBindings="False">
+    <UserControl.Styles>
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="#09000000"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+        </Style>
+        <Style Selector="Border.chip TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="Button.rowAction">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="MinWidth" Value="28"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+    <UserControl.ContextMenu>
+        <ContextMenu>
+            <MenuItem Header="启动" Click="Launch_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEBDF;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="版本详情" Click="Detail_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEBA0;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Header="打开版本文件夹" Tag="version" Click="OpenFolder_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEA94;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="打开存档文件夹" Tag="saves" Click="OpenFolder_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEA90;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="打开模组文件夹" Tag="mods" Click="OpenFolder_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEA93;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Header="重命名" Click="Rename_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEA97;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="复制版本" Click="Copy_Click">
+                <MenuItem.Icon><TextBlock Text="&#xEA9F;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
+            </MenuItem>
+            <Separator/>
+            <MenuItem Header="{Binding PinLabel}" Click="Pin_Click"/>
+            <MenuItem Header="{Binding FavoriteLabel}" Click="Favorite_Click"/>
+            <Separator/>
+            <MenuItem Header="删除此版本" Click="Delete_Click"/>
+        </ContextMenu>
+    </UserControl.ContextMenu>
+    <Grid>
+        <s:HoverSurface x:Name="VersionRowGlow" CornerRadius="8" Margin="0,4" GlowRadius="0" GlowIntensity="0.65"
+                        PointerSource="{Binding #RowRoot}" IsHitTestVisible="False"/>
+    <Border x:Name="RowContent" Padding="10,8" Background="Transparent" CornerRadius="8" ClipToBounds="True">
+        <Grid x:Name="RowGrid" ColumnDefinitions="32,12,260,12,*,Auto,Auto,Auto,Auto" MinHeight="44">
+            <Border Width="32" Height="32" CornerRadius="8" VerticalAlignment="Center">
+                <Grid>
+                    <TextBlock Text="&#xEC62;" FontFamily="{DynamicResource ScIconFont}" FontSize="18"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}" IsVisible="{Binding !HasIcon}"/>
+                    <Image Source="{Binding Icon}" Width="32" Height="32" Stretch="Uniform" IsVisible="{Binding HasIcon}"/>
+                </Grid>
+            </Border>
+            <TextBlock Grid.Column="2" Text="{Binding Id}" FontSize="14" FontWeight="Medium"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Id}"/>
+            <StackPanel x:Name="Badges" Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" ClipToBounds="True">
+                <Border Classes="chip"><TextBlock Text="{Binding KindText}"/></Border>
+                <Border Classes="chip" IsVisible="{Binding HasCategory}"><TextBlock Text="{Binding Category}"/></Border>
+                <Border IsVisible="{Binding #RowRoot.Detailed}">
+                    <Border Classes="chip" IsVisible="{Binding Isolated}"><TextBlock Text="版本隔离"/></Border>
+                </Border>
+            </StackPanel>
+            <StackPanel x:Name="VersionFlags" Grid.Column="5" Orientation="Horizontal" Spacing="8"
+                        VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,18,0"
+                        IsVisible="{Binding !Detailed, ElementName=RowRoot}">
+                <TextBlock x:Name="PinMark" Text="&#xE909;" FontFamily="{DynamicResource ScIconFont}"
+                           FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}"
+                           IsVisible="{Binding Pinned, FallbackValue=False, TargetNullValue=False}"
+                           ToolTip.Tip="置顶" AutomationProperties.Name="置顶"/>
+                <TextBlock x:Name="FavoriteMark" Text="&#xEC4D;" FontFamily="{DynamicResource ScIconFont}"
+                           FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}"
+                           IsVisible="{Binding Favorite, FallbackValue=False, TargetNullValue=False}"
+                           ToolTip.Tip="收藏" AutomationProperties.Name="收藏"/>
+            </StackPanel>
+            <Grid x:Name="VersionMetadata" Grid.Column="6" ColumnDefinitions="Auto,8,64" RowDefinitions="Auto,Auto" Margin="12,0"
+                  VerticalAlignment="Center" IsVisible="{Binding #RowRoot.Detailed}">
+                <TextBlock Text="上次启动" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                <TextBlock Grid.Column="2" Text="{Binding LastPlayedText}" FontSize="13" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                <TextBlock Grid.Row="1" Text="大小" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding SizeText}" FontSize="13" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+            </Grid>
+            <Button x:Name="MoreAction" Grid.Column="7" Classes="rowAction" Click="More_Click" IsVisible="{Binding #RowRoot.Detailed}"
+                    ToolTip.Tip="更多操作" AutomationProperties.Name="更多版本操作" VerticalAlignment="Center">
+                <TextBlock Text="&#xEAA7;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
+            </Button>
+            <Button x:Name="DeleteAction" Grid.Column="8" Classes="rowAction" Click="Delete_Click" IsVisible="{Binding #RowRoot.Detailed}"
+                    ToolTip.Tip="删除该版本" AutomationProperties.Name="删除该版本" VerticalAlignment="Center">
+                <TextBlock Text="&#xEAA5;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
+            </Button>
+        </Grid>
+    </Border>
+    </Grid>
+</UserControl>

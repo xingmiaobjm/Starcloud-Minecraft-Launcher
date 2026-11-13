@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Starcloud.App/Starcloud.App.csproj" />
+    <Project Path="src/Starcloud.Core/Starcloud.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Starcloud.Core.Tests/Starcloud.Core.Tests.csproj" />
+    <Project Path="tests/Starcloud.App.Tests/Starcloud.App.Tests.csproj" />
+    <Project Path="tests/Starcloud.NovaSettings.Tests/Starcloud.NovaSettings.Tests.csproj" />
+    <Project Path="tests/PluginsPageScope.Tests/PluginsPageScope.Tests.csproj" />
+    <Project Path="tests/AppServicesKernelScope.Tests/AppServicesKernelScope.Tests.csproj" />
+  </Folder>
+</Solution>

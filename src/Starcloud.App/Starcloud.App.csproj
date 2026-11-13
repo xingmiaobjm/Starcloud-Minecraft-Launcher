@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Starcloud.App</RootNamespace>
+    <ApplicationManifest Condition="$([MSBuild]::IsOSPlatform('Windows'))">app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefaultLanguage>zh-CN</DefaultLanguage>
+    <Version>0.4.0-beta.1</Version>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+    <!-- 强制排除旧备份目录 -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj_old_backup*\**;bin_old_backup*\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Avalonia 核心 -->
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Controls.WebView" />
+    
+    <!-- WinUI3 风格组件库 -->
+    <PackageReference Include="FluentAvaloniaUI" />
+    
+    <!-- MVVM 框架 -->
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    
+    <!-- Starcloud 依赖 -->
+    <PackageReference Include="Jint" />
+    <PackageReference Include="SharpCompress" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+    <PackageReference Include="System.Text.Encoding.CodePages" />
+    <PackageReference Include="Vortice.Direct3D11" />
+    <PackageReference Include="Vortice.DXGI" />
+    <PackageReference Include="Vortice.D3DCompiler" />
+    <PackageReference Include="Vortice.Mathematics" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Starcloud.Core\Starcloud.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Stellaria 框架：NuGet 包（2.0.0），本地源见仓库根 nuget.config -->
+    <PackageReference Include="Stellaria.Controls" />
+  </ItemGroup>
+
+  <!-- XAML 编译为资源 -->
+  <ItemGroup>
+    <AvaloniaResource Include="**\*.xaml" Exclude="bin\**;obj\**;obj_old_backup*\**;bin_old_backup*\**" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\*.xaml" />
+  </ItemGroup>
+
+  <!-- 资源文件 -->
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" Exclude="Assets\*.xaml" />
+  </ItemGroup>
+
+  <!-- 本地化 -->
+  <ItemGroup>
+    <EmbeddedResource Include="Strings\*.json" />
+  </ItemGroup>
+
+</Project>

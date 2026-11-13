@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Starcloud.App.Views.NovaPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Starcloud.App.Views"
+    xmlns:beh="using:Starcloud.App.Views.Behaviors"
+    xmlns:ctrl="using:Starcloud.App.Views.Controls"
+    xmlns:core="using:Starcloud.Core.Services"
+    xmlns:loc="using:Starcloud.App.Localization"
+    NavigationCacheMode="Enabled">
+
+    <!-- Nova 设置页：账户 / 模型设置（第三方 LLM · 多模型）/ 游戏内辅助 / 游戏记录记忆 /
+     录屏许可 / 电脑操控与游戏接管许可。
+         对话入口在顶栏 NovaOrb 面板与游戏内浮窗（共用 NovaRuntime 同一份消息流），本页只管设置。
+
+         ── 本页排版约定（全页统一，别再逐卡各写一套）─────────────────────────────
+         卡片外壳 = ScCard（毛玻璃 + 1px 描边 + 16 圆角 + 16 内边距）
+         卡片抬头 = ScSectionSpine + ScSectionTitle
+         卡片说明 = ScCardHint
+         状态芯片 = ScChip / ScChipAccent
+         块内顺序 = 卡片抬头 → 卡片说明 → 控件：从上往下读就是「这是什么 → 有什么用 → 怎么改」。 -->
+    <Grid MaxWidth="1080" HorizontalAlignment="Stretch">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+            <StackPanel Spacing="16">
+
+                <!-- ═══ 账户：登录引导（文案 + 登录按钮 → 弹窗）；登录表单收口到 StarcloudLoginDialog ═══ -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <!-- 未登录：一行引导 -->
+                        <Grid x:Name="LoginForm" ColumnSpacing="12" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="3">
+                                <TextBlock loc:Loc.Text="登录 Starcloud ID，立即使用全部功能"
+                                           FontWeight="Medium" FontSize="14" TextWrapping="Wrap" />
+                                <TextBlock loc:Loc.Text="云端模型与邀请、时刻等在线能力即刻可用；凭据只保存在本机。"
+                                           Style="{StaticResource ScCardHint}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" x:Name="LoginBtn" Style="{StaticResource ScAccentButtonStyle}"
+                                    loc:Loc.Text="登录" FontWeight="Medium" MinWidth="120"
+                                    VerticalAlignment="Center" Click="Login_Click" />
+                        </Grid>
+
+                        <!-- 已登录：Starcloud ID 头像 + 账户信息 + 退出 -->
+                        <Grid x:Name="AccountInfo" ColumnSpacing="12" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="36" Height="36" CornerRadius="18"
+                                    Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                <Grid>
+                                    <Image x:Name="AccountAvatar" Width="36" Height="36" Visibility="Collapsed" />
+                                    <TextBlock x:Name="AccountAvatarText" FontSize="15" FontWeight="Medium"
+                                               Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock loc:Loc.Text="已登录" FontWeight="Medium" FontSize="13" />
+                                <TextBlock x:Name="UserSub" FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <ctrl:GlowButton Grid.Column="2" loc:Loc.Text="退出登录" Click="Logout_Click"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══ 云端模型：Starcloud ID 下发的 Key（服务端记账，额度按账号按周重置） ═══
+                     额度只由服务端算：响应头带回限额，客户端负责「显示 + 讲清楚 + 降级」。 -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock Grid.Column="1" loc:Loc.Text="云端模型"
+                                       Style="{StaticResource ScSectionTitle}" />
+                            <ctrl:GlowButton Grid.Column="2" x:Name="QuotaRefreshBtn" loc:Loc.Text="刷新"
+                                    FontSize="12" Padding="10,4" MinWidth="0"
+                                    Click="QuotaRefresh_Click" />
+                        </Grid>
+                        <TextBlock loc:Loc.Text="登录 Starcloud ID 后 Nova 默认走云端模型，不用自己填 Key；用量记在账号上，按周重置。"
+                                   Style="{StaticResource ScCardHint}" />
+
+                        <!-- 已登录（云端通道）：本周用量 -->
+                        <StackPanel x:Name="QuotaBody" Spacing="8" Visibility="Collapsed">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="QuotaUsedText" FontSize="13" FontWeight="Medium"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Border x:Name="QuotaChip" Grid.Column="1"
+                                        Style="{StaticResource ScChipAccent}">
+                                    <TextBlock x:Name="QuotaRemainingText"
+                                               Style="{StaticResource ScChipAccentText}" />
+                                </Border>
+                            </Grid>
+                            <ProgressBar x:Name="QuotaBar" Minimum="0" Maximum="100" Value="0" />
+                            <TextBlock x:Name="QuotaResetText" Style="{StaticResource ScCardHint}" />
+                        </StackPanel>
+
+                        <!-- 未登录：没有可用数值时说明原因，不留空行 -->
+                        <TextBlock x:Name="QuotaHintText" Style="{StaticResource ScCardHint}"
+                                   Visibility="Collapsed" />
+
+                        <ToggleSwitch x:Name="GatewaySwitch" MinWidth="0" OnContent="" OffContent=""
+                                      loc:Loc.Header="使用云端模型"
+                                      Toggled="Gateway_Toggled" />
+                        <TextBlock loc:Loc.Text="关掉后 Nova 只用下面接入的模型；云端额度仍记在账号上，不浪费。"
+                                   Style="{StaticResource ScCardHint}" Opacity="0.8" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══ 模型设置：第三方 LLM 添加 + 多模型支持 ═══ -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock loc:Loc.Text="模型设置" Style="{StaticResource ScSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="接入任意 OpenAI 兼容服务：选服务商 → 填 Key → 选模型。可添加多个模型并随时切换；接了自己的模型就优先用它，不可用时走上面的云端模型，最后才落到本地模板。Key 只保存在本机。"
+                                   Style="{StaticResource ScCardHint}" />
+
+                        <!-- 已添加的模型档案 -->
+                        <ListView x:Name="ProfileList" SelectionMode="None"
+                                  ItemContainerStyle="{StaticResource ScPlainListItem}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:NovaLlmProfileRow">
+                                    <Grid ColumnSpacing="8" Padding="10,8" CornerRadius="8"
+                                          beh:CardHoverBehavior.IsEnabled="True"
+                                          Background="{ThemeResource LayerFillColorDefaultBrush}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="{x:Bind Name}" FontSize="12" FontWeight="Medium" />
+                                                <Border Style="{StaticResource ScChipAccent}"
+                                                        Visibility="{x:Bind ActiveVisibility}">
+                                                    <TextBlock loc:Loc.Text="当前使用"
+                                                               Style="{StaticResource ScChipAccentText}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind Detail}" FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <ctrl:GlowButton Grid.Column="1" loc:Loc.Text="设为当前" FontSize="12" Padding="10,4"
+                                                VerticalAlignment="Center" Tag="{x:Bind Id}"
+                                                Visibility="{x:Bind ActiveVisibility}"
+                                                Click="ProfileActivate_Click" />
+                                        <ctrl:GlowButton Grid.Column="2" loc:Loc.Text="删除" FontSize="12" Padding="10,4"
+                                                VerticalAlignment="Center" Tag="{x:Bind Id}"
+                                                Click="ProfileDelete_Click" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <ctrl:EmptyStateView x:Name="ProfileEmptyText"
+                                              HorizontalAlignment="Left" Margin="0,4,0,0"
+                                              IconImage="{StaticResource NovaMarkSmall}"
+                                              loc:Loc.Title="还没有添加模型"
+                                              loc:Loc.Subtitle="接一个 OpenAI 兼容服务作为备用；不接也能用上面的云端模型" />
+
+                        <!-- 新增模型：预设模板流程（选服务商 → 填 Key → 选模型） -->
+                        <Button x:Name="LlmAddOpenBtn" loc:Loc.Text="新增模型"
+                                Style="{StaticResource ScAccentButtonStyle}" FontWeight="Medium"
+                                MinWidth="120" HorizontalAlignment="Left"
+                                Margin="0,4,0,0" Click="LlmAddOpen_Click" />
+
+                        <!-- 添加面板（点「新增模型」展开；预设自动带出地址与模型列表） -->
+                        <StackPanel x:Name="LlmAddPanel" Spacing="8" Padding="12,10"
+                                    CornerRadius="8" Visibility="Collapsed"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1">
+                            <ComboBox x:Name="LlmPresetBox"
+                                      HorizontalAlignment="Stretch" SelectedIndex="-1"
+                                      SelectionChanged="LlmPreset_SelectionChanged" />
+                            <TextBlock x:Name="PresetUrlText" FontSize="11" Opacity="0.7"
+                                       TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBox x:Name="LlmBaseUrlBox"
+                                     loc:Loc.Placeholder="例如 https://api.example.com/v1"
+                                     Visibility="Collapsed" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ProfileNameBox" Grid.Column="0"
+                                         loc:Loc.Placeholder="自动带出，可改" MinWidth="140" />
+                                <PasswordBox x:Name="LlmKeyBox" Grid.Column="1" Header="API Key"
+                                             PlaceholderText="sk-…" LostFocus="LlmKey_LostFocus" />
+                            </Grid>
+                            <ComboBox x:Name="LlmModelBox" IsEditable="True"
+                                      HorizontalAlignment="Stretch" />
+                            <TextBlock FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       loc:Loc.Text="模型名以服务商实时提供的为准：填好 Key 后会按 /models 自动拉取，也可以点「测试连接」手动刷新。" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="LlmSaveBtn" Style="{StaticResource ScAccentButtonStyle}"
+                                        loc:Loc.Text="保存" MinWidth="120" FontWeight="Medium" Click="LlmAdd_Click" />
+                                <ctrl:GlowButton x:Name="LlmTestBtn" loc:Loc.Text="测试连接" MinWidth="100"
+                                        Click="LlmTest_Click" />
+                                <ctrl:GlowButton loc:Loc.Text="取消" MinWidth="80" Click="LlmAddCancel_Click" />
+                                <TextBlock x:Name="LlmSaveHint" FontSize="11"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Visibility="Collapsed" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <!-- 自检结果：失败时把上游状态码与原文摆出来（模型名 / Key / 地址三选一） -->
+                            <TextBlock x:Name="LlmTestHint" FontSize="12" TextWrapping="Wrap"
+                                       Visibility="Collapsed"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══ 游戏记录记忆：战报 / 时刻统计 ═══ -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock loc:Loc.Text="游戏记录记忆" Style="{StaticResource ScSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="Nova 从游戏日志里记录进度与挑战，退出后生成一局回顾。"
+                                   Style="{StaticResource ScCardHint}" />
+                        <TextBlock x:Name="MemoryStatsText" FontSize="12" FontWeight="Medium" />
+                        <TextBlock x:Name="MemoryReportText" Style="{StaticResource ScCardHint}"
+                                   IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══ 录屏许可：默认关闭，开启 = 显式授权（先弹确认），开启后游戏启动即自动录 ═══ -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock loc:Loc.Text="录屏" Style="{StaticResource ScSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="默认关闭。未开启时不会读取屏幕内容；开启前会先向你确认。"
+                                   Style="{StaticResource ScCardHint}" />
+                        <ToggleSwitch x:Name="RecordingSwitch" Tag="recording" MinWidth="0"
+                                      OnContent="" OffContent=""
+                                      loc:Loc.Name="录屏许可"
+                                      Toggled="Permission_Toggled" />
+                        <TextBlock loc:Loc.Text="只在游戏运行时采集画面并硬件编码，写入本地磁盘；不采集其他窗口。"
+                                   Style="{StaticResource ScCardHint}" Opacity="0.8" />
+                        <!-- 手动录制：游戏没开时录主显示器，游戏开着时录游戏窗口 -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ctrl:GlowButton x:Name="RecordNowBtn" loc:Loc.Text="立即录屏" Click="RecordNow_Click" />
+                            <ctrl:GlowButton x:Name="OpenRecordingsBtn" loc:Loc.Text="录像目录" Click="OpenRecordings_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="RecordingStatusText" Style="{StaticResource ScCardHint}"
+                                   IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══ 每日签到：签到领云端 token 额度 ═══ -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock loc:Loc.Text="每日签到" Style="{StaticResource ScSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="每天签到一次，领取云端 token 额度；连续签到可累积。"
+                                   Style="{StaticResource ScCardHint}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button x:Name="CheckinPageBtn" MinWidth="140"
+                                    Style="{StaticResource ScAccentButtonStyle}"
+                                    Click="CheckinPageBtn_Click" />
+                            <TextBlock x:Name="CheckinPageStatus" VerticalAlignment="Center"
+                                       FontSize="12" Opacity="0.8" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ═══ 操控电脑 / 临时接管游戏：默认关闭，开启 = 显式授权，每步先列清单 ═══ -->
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock loc:Loc.Text="操控电脑" Style="{StaticResource ScSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="允许 Nova 移动/点击鼠标、模拟打字与按键、打开网址或本地文件、切换窗口。默认关闭，开启前会先向你确认。"
+                                   Style="{StaticResource ScCardHint}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ToggleSwitch x:Name="ComputerSwitch" Tag="computer" MinWidth="0"
+                                          OnContent="允许" OffContent="不允许"
+                                          loc:Loc.Name="操控电脑许可"
+                                          Toggled="Permission_Toggled" />
+                            <ComboBox x:Name="ComputerLevelBox" Tag="computer" MinWidth="140"
+                                      VerticalAlignment="Center"
+                                      loc:Loc.Name="操控电脑权限级别"
+                                      IsEnabled="False"
+                                      SelectionChanged="PermissionLevel_Changed">
+                                <ComboBoxItem Tag="1" loc:Loc.Text="变更前确认" />
+                                <ComboBoxItem Tag="2" loc:Loc.Text="自主模式" />
+                                <ComboBoxItem Tag="3" loc:Loc.Text="完全访问" />
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="不注入进程、不装钩子、不读剪贴板或密码；每次动作都会先列出清单再执行。"
+                                   Style="{StaticResource ScCardHint}" Opacity="0.8" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource ScCard}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Style="{StaticResource ScSectionSpine}" />
+                            <TextBlock loc:Loc.Text="临时接管游戏" Style="{StaticResource ScSectionTitle}" />
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="允许 Nova 把 Minecraft 切到前台，并在游戏窗口内点击/按键（点菜单、开背包、按 F3 看坐标）。"
+                                   Style="{StaticResource ScCardHint}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <ToggleSwitch x:Name="GameSwitch" Tag="game" MinWidth="0"
+                                          OnContent="允许" OffContent="不允许"
+                                          loc:Loc.Name="临时接管游戏许可"
+                                          Toggled="Permission_Toggled" />
+                            <ComboBox x:Name="GameLevelBox" Tag="game" MinWidth="140"
+                                      VerticalAlignment="Center"
+                                      loc:Loc.Name="临时接管游戏权限级别"
+                                      IsEnabled="False"
+                                      SelectionChanged="PermissionLevel_Changed">
+                                <ComboBoxItem Tag="1" loc:Loc.Text="变更前确认" />
+                                <ComboBoxItem Tag="2" loc:Loc.Text="自主模式" />
+                                <ComboBoxItem Tag="3" loc:Loc.Text="完全访问" />
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock loc:Loc.Text="只做输入，不改游戏文件、不代替你保存世界；每次动作都会先列出清单再执行。"
+                                   Style="{StaticResource ScCardHint}" Opacity="0.8" />
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

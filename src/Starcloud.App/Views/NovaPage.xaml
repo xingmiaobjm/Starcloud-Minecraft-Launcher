@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.NovaPage" Foreground="{DynamicResource AppTextBrush}">
+  <UserControl.Styles>
+    <Style Selector="Border.novaCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="20"/></Style>
+    <Style Selector="TextBlock.novaTitle"><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.novaHint"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="Border.novaSpine"><Setter Property="Width" Value="4"/><Setter Property="Height" Value="16"/><Setter Property="CornerRadius" Value="3"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
+    <Style Selector="Button.novaAccent"><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/><Setter Property="Foreground" Value="#171717"/><Setter Property="MinWidth" Value="120"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Height" Value="36"/><Setter Property="Padding" Value="16,8"/></Style>
+    <Style Selector="Button"><Setter Property="CornerRadius" Value="8"/></Style>
+    <Style Selector="TextBox, ComboBox"><Setter Property="CornerRadius" Value="8"/></Style>
+  </UserControl.Styles>
+  <Grid Margin="24" MaxWidth="1080" HorizontalAlignment="Stretch">
+    <Grid.Transitions>
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+      </Transitions>
+    </Grid.Transitions>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="0,0,8,16">
+      <StackPanel Spacing="16">
+        <TextBlock x:Name="PageStatus" Classes="novaHint" IsVisible="False"/>
+        <StackPanel x:Name="SettingsBody" Spacing="16" IsEnabled="False">
+          <Border Classes="novaCard">
+            <Grid>
+              <Grid x:Name="LoginForm" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="3" VerticalAlignment="Center">
+                  <TextBlock Text="登录 Starcloud ID，立即使用全部功能" Classes="novaTitle" TextWrapping="Wrap"/>
+                  <TextBlock Text="云端模型与邀请、时刻等在线能力即刻可用；凭据只保存在本机。" Classes="novaHint"/>
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="LoginBtn" Classes="novaAccent" Content="登录" VerticalAlignment="Center" Click="Login_Click"/>
+              </Grid>
+              <Grid x:Name="AccountInfo" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="False">
+                <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource AppAccentBrush}"><TextBlock x:Name="AccountAvatarText" FontSize="15" FontWeight="Medium" Foreground="#171717" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center"><TextBlock Text="已登录" FontWeight="Medium" FontSize="13"/><TextBlock x:Name="UserSub" Classes="novaHint"/></StackPanel>
+                <Button Grid.Column="2" Content="退出登录" VerticalAlignment="Center" Click="Logout_Click"/>
+              </Grid>
+            </Grid>
+          </Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"><Border Classes="novaSpine"/><TextBlock Grid.Column="1" Text="云端模型" Classes="novaTitle" VerticalAlignment="Center"/><Button Grid.Column="2" x:Name="QuotaRefreshBtn" Content="刷新" FontSize="12" Padding="10,4" Click="QuotaRefresh_Click"/></Grid>
+            <TextBlock Text="登录 Starcloud ID 后 Nova 默认走云端模型，不用自己填 Key；用量记在账号上，按周重置。" Classes="novaHint"/>
+            <StackPanel x:Name="QuotaBody" Spacing="8" IsVisible="False">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><TextBlock x:Name="QuotaUsedText" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center"/><Border Grid.Column="1" x:Name="QuotaChip" CornerRadius="5" Padding="7,2" Background="{DynamicResource AppAccentBrush}"><TextBlock x:Name="QuotaRemainingText" FontSize="11" Foreground="#171717"/></Border></Grid>
+              <ProgressBar x:Name="QuotaBar" Minimum="0" Maximum="100" Height="3" Foreground="{DynamicResource AppAccentBrush}"/>
+              <TextBlock x:Name="QuotaResetText" Classes="novaHint"/>
+            </StackPanel>
+            <TextBlock x:Name="QuotaHintText" Text="正在读取账户状态…" Classes="novaHint"/>
+            <TextBlock Text="使用云端模型" FontWeight="Medium" FontSize="13"/>
+            <ToggleSwitch x:Name="GatewaySwitch" OnContent="" OffContent="" AutomationProperties.Name="使用云端模型" IsCheckedChanged="Gateway_Toggled"/>
+            <TextBlock Text="关掉后 Nova 只用下面接入的模型；云端额度仍记在账号上，不浪费。" Classes="novaHint" Opacity="0.8"/>
+          </StackPanel></Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="novaSpine"/><TextBlock Text="模型设置" Classes="novaTitle"/></StackPanel>
+            <TextBlock Text="接入任意 OpenAI 兼容服务：选服务商 → 填 Key → 选模型。可添加多个模型并随时切换；接了自己的模型就优先用它，不可用时走上面的云端模型，最后才落到本地模板。Key 只保存在本机。" Classes="novaHint"/>
+            <StackPanel x:Name="ProfileList" Spacing="6"/>
+            <StackPanel x:Name="ProfileEmptyText" Spacing="7" HorizontalAlignment="Left" Margin="0,8,0,2">
+              <Border Width="22" Height="22" CornerRadius="5" Background="{DynamicResource AppAccentBrush}" HorizontalAlignment="Center" Margin="0,4,0,4"><TextBlock Text="★" Foreground="#171717" FontSize="17" HorizontalAlignment="Center"/></Border>
+              <TextBlock Text="还没有添加模型" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+              <TextBlock Text="接一个 OpenAI 兼容服务作为备用；不接也能用上面的云端模型" Classes="novaHint"/>
+            </StackPanel>
+            <Button x:Name="LlmAddOpenBtn" Content="新增模型" Classes="novaAccent" HorizontalAlignment="Left" Margin="0,4,0,0" Click="LlmAddOpen_Click"/>
+            <Border x:Name="LlmAddPanel" IsVisible="False" Padding="12,10" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AppBorderBrush}"><StackPanel Spacing="8">
+              <TextBlock Text="服务商预设" Classes="novaHint"/><ComboBox x:Name="LlmPresetBox" HorizontalAlignment="Stretch" SelectionChanged="LlmPreset_SelectionChanged"/>
+              <TextBlock Text="接入地址（Base URL）" Classes="novaHint"/><TextBox x:Name="LlmBaseUrlBox" PlaceholderText="例如 https://api.example.com/v1"/>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><StackPanel Spacing="4"><TextBlock Text="备注名" Classes="novaHint"/><TextBox x:Name="ProfileNameBox" PlaceholderText="自动带出，可改"/></StackPanel><StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="API Key" Classes="novaHint"/><TextBox x:Name="LlmKeyBox" PasswordChar="●" PlaceholderText="仅在本机保存"/></StackPanel></Grid>
+              <TextBlock Text="模型" Classes="novaHint"/><ComboBox x:Name="LlmModelSuggestions" HorizontalAlignment="Stretch" SelectionChanged="LlmModel_SelectionChanged"/><TextBox x:Name="LlmModelBox" PlaceholderText="选择上方模型，或填写服务商的模型名"/>
+              <TextBlock Text="预设模型仅供参考。点击「测试连接」读取 /models 获取当前列表；保存不会发送对话。" Classes="novaHint"/>
+              <WrapPanel><Button x:Name="LlmSaveBtn" Classes="novaAccent" Content="保存" Margin="0,0,8,0" Click="LlmAdd_Click"/><Button x:Name="LlmTestBtn" Content="测试连接" Margin="0,0,8,0" Click="LlmTest_Click"/><Button Content="取消" Click="LlmAddCancel_Click"/></WrapPanel>
+              <TextBlock x:Name="LlmTestHint" Classes="novaHint" IsVisible="False"/>
+            </StackPanel></Border>
+            <TextBlock x:Name="LlmSaveHint" Classes="novaHint" IsVisible="False"/>
+          </StackPanel></Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"><Border Classes="novaSpine"/><TextBlock Grid.Column="1" Text="游戏记录记忆" Classes="novaTitle" VerticalAlignment="Center"/><Button Grid.Column="2" Content="刷新" FontSize="12" Padding="10,4" Click="MemoryRefresh_Click"/></Grid>
+            <TextBlock Text="Nova 从游戏日志里记录进度与挑战，退出后生成一局回顾。" Classes="novaHint"/>
+            <TextBlock x:Name="MemoryStatsText" FontSize="13" FontWeight="Medium" TextWrapping="Wrap"/><SelectableTextBlock x:Name="MemoryReportText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+            <TextBlock Text="这里显示本机已保存的回顾；当前 Avalonia 宿主尚未接入游戏日志观察与自动生成。" Classes="novaHint" Opacity="0.8"/>
+          </StackPanel></Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="novaSpine"/><TextBlock Text="录屏" Classes="novaTitle"/></StackPanel>
+            <TextBlock Text="默认关闭。只在游戏运行时采集画面并写入本地磁盘，不采集其他窗口。" Classes="novaHint"/>
+            <ToggleSwitch x:Name="RecordingSwitch" IsEnabled="False" OnContent="" OffContent="" AutomationProperties.Name="录屏许可"/>
+            <TextBlock x:Name="RecordingPermissionText" Classes="novaHint"/>
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="立即录屏" IsEnabled="False"/><Button Content="录像目录" IsEnabled="False"/></StackPanel>
+            <TextBlock Text="当前 Avalonia 宿主尚未接入录屏服务，无法开始或查询录制状态。" Classes="novaHint"/>
+          </StackPanel></Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"><Border Classes="novaSpine"/><TextBlock Grid.Column="1" Text="每日签到" Classes="novaTitle" VerticalAlignment="Center"/><Button Grid.Column="2" x:Name="CheckinRefreshBtn" Content="刷新状态" Click="CheckinRefresh_Click"/></Grid>
+            <TextBlock Text="每天签到一次，领取云端 token 额度；连续签到可累积。" Classes="novaHint"/>
+            <WrapPanel><Button x:Name="CheckinPageBtn" Classes="novaAccent" Content="签到领 token" Click="Checkin_Click" Margin="0,0,10,0"/><TextBlock x:Name="CheckinPageStatus" Text="点击刷新查询签到状态。" Classes="novaHint" VerticalAlignment="Center"/></WrapPanel>
+          </StackPanel></Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="novaSpine"/><TextBlock Text="操控电脑" Classes="novaTitle"/></StackPanel>
+            <TextBlock Text="允许 Nova 移动或点击鼠标、模拟键盘输入、打开网址或本地文件、切换窗口。" Classes="novaHint"/><TextBlock x:Name="ComputerPermissionText" Classes="novaHint"/>
+            <StackPanel Orientation="Horizontal" Spacing="10"><ToggleSwitch IsEnabled="False" OnContent="" OffContent="" AutomationProperties.Name="操控电脑许可"/><ComboBox IsEnabled="False" SelectedIndex="0"><ComboBoxItem Content="变更前确认"/><ComboBoxItem Content="自主模式"/><ComboBoxItem Content="完全访问"/></ComboBox></StackPanel>
+            <TextBlock Text="当前宿主尚未接入电脑操控执行器；此处只读取已有许可，不能授予或执行操控。" Classes="novaHint"/>
+          </StackPanel></Border>
+          <Border Classes="novaCard"><StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="novaSpine"/><TextBlock Text="临时接管游戏" Classes="novaTitle"/></StackPanel>
+            <TextBlock Text="允许 Nova 把 Minecraft 切到前台，并在游戏窗口内点击或按键。" Classes="novaHint"/><TextBlock x:Name="GamePermissionText" Classes="novaHint"/>
+            <StackPanel Orientation="Horizontal" Spacing="10"><ToggleSwitch IsEnabled="False" OnContent="" OffContent="" AutomationProperties.Name="临时接管游戏许可"/><ComboBox IsEnabled="False" SelectedIndex="0"><ComboBoxItem Content="变更前确认"/><ComboBoxItem Content="自主模式"/><ComboBoxItem Content="完全访问"/></ComboBox></StackPanel>
+            <TextBlock Text="当前宿主尚未接入游戏操控执行器；此处只读取已有许可，不能授予或执行接管。" Classes="novaHint"/>
+          </StackPanel></Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
+

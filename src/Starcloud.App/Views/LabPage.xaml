@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:preview="clr-namespace:Starcloud.App.Views.Controls"
+             x:Class="Starcloud.App.Views.LabPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.labCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+        <Style Selector="TextBlock.labHint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="TextBlock.labLabel"><Setter Property="Width" Value="86"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style Selector="Border.labSpine"><Setter Property="Width" Value="3"/><Setter Property="Height" Value="14"/><Setter Property="CornerRadius" Value="2"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
+        <Style Selector="ListBox.labTools ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="9"/></Style>
+        <Style Selector="ListBox.labProjections ListBoxItem"><Setter Property="MinHeight" Value="48"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,2"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+    </UserControl.Styles>
+    <Grid x:Name="LabRoot" Margin="24" MaxWidth="1280" ColumnDefinitions="180,16,*" RowDefinitions="Auto,*">
+        <StackPanel Grid.ColumnSpan="3" Spacing="8">
+            <TextBlock x:Name="LabStatus" IsVisible="False" Classes="labHint" Margin="0,0,0,8"/>
+            <Border x:Name="ConfirmPanel" IsVisible="False" BorderBrush="#80BD392E" BorderThickness="1" CornerRadius="8" Padding="12"><StackPanel Spacing="8"><TextBlock x:Name="ConfirmText" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="确认写入" Click="Confirm_Click"/><Button Content="取消" Click="Cancel_Click"/></StackPanel></StackPanel></Border>
+        </StackPanel>
+        <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,12,0,0">
+            <ListBox x:Name="ToolList" Classes="labTools" Background="Transparent" SelectedIndex="0" SelectionChanged="Tool_SelectionChanged">
+                <ListBoxItem Tag="projection"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEA94;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="投影工坊"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="text"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEC04;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="彩色文字"/></StackPanel></ListBoxItem>
+            </ListBox>
+        </Border>
+        <ScrollViewer x:Name="ToolScroll" Grid.Row="1" Grid.Column="2" Margin="0,12,0,12" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="16">
+                <StackPanel x:Name="SectionProjection" Spacing="16">
+                    <Border x:Name="ProjectionListCard" Classes="labCard"><StackPanel Spacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="labSpine"/><TextBlock Text="投影工坊" FontWeight="SemiBold"/><TextBlock x:Name="ProjectionDirectory" Classes="labHint" FontSize="11" VerticalAlignment="Center" MaxWidth="600" TextTrimming="CharacterEllipsis"/></StackPanel>
+                        <StackPanel x:Name="ProjectionToolbar" Orientation="Horizontal" Spacing="8"><Button Content="刷新列表" Click="Refresh_Click"/><Button Content="打开文件…" Click="OpenProjection_Click"/><Button Content="打开投影目录" Click="OpenDirectory_Click"/></StackPanel>
+                        <Grid MinHeight="150" MaxHeight="260"><ListBox x:Name="ProjectionList" Classes="labProjections" Background="Transparent" SelectionChanged="Projection_SelectionChanged"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding WorkshopLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding FilePath}"/></DataTemplate></ListBox.ItemTemplate></ListBox><StackPanel x:Name="ProjectionEmpty" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"><TextBlock Text="还没有投影文件" HorizontalAlignment="Center"/><TextBlock Text="将 .litematic / .nbt / .schematic / .schem 放进 schematics，或用「打开文件…」选择" Classes="labHint" MaxWidth="560"/></StackPanel></Grid>
+                    </StackPanel></Border>
+                    <Border x:Name="ProjectionDetailCard" Classes="labCard" IsVisible="False"><StackPanel x:Name="ProjectionCardStack" Spacing="12">
+                      <StackPanel x:Name="ProjectionMetaBlock" Spacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="labSpine"/><TextBlock x:Name="ProjectionTitle" FontWeight="SemiBold"/></StackPanel>
+                        <StackPanel x:Name="MetadataEditor" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="名称" Classes="labLabel"/><TextBox x:Name="NameBox" Width="320"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="作者" Classes="labLabel"/><TextBox x:Name="AuthorBox" Width="320"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="描述" Classes="labLabel"/><TextBox x:Name="DescriptionBox" Width="320" AcceptsReturn="True" TextWrapping="Wrap" Height="64"/></StackPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="ProjectionMetadata" Classes="labHint"/>
+                        <WrapPanel x:Name="DetailActions" Orientation="Horizontal"><Button x:Name="SaveMetadataButton" Content="保存元数据" Margin="0,0,8,4" Click="SaveMetadata_Click"/><Button x:Name="ConvertNbtButton" Content="另存为结构 .nbt" Margin="0,0,8,4" Click="ConvertNbt_Click"/><Button x:Name="ConvertLitematicButton" Content="另存为 .litematic" Margin="0,0,8,4" Click="ConvertLitematic_Click"/><Button Content="在文件夹中显示" Margin="0,0,0,4" Click="Reveal_Click"/></WrapPanel>
+                      </StackPanel>
+                        <TextBlock x:Name="PreviewLabel" Text="3D 预览" FontSize="12"/>
+                        <Border x:Name="PreviewHost" CornerRadius="10" ClipToBounds="True"><preview:ProjectionPreview x:Name="VoxelPreview" Height="380"/></Border>
+                      <StackPanel x:Name="ProjectionStatBlock" Spacing="8">
+                        <TextBlock x:Name="PreviewStatus" Classes="labHint"/>
+                        <TextBlock Text="方块统计（Top 24，不含空气）" FontSize="12"/>
+                        <ItemsControl x:Name="BlockStatistics"/>
+                      </StackPanel>
+                    </StackPanel></Border>
+                </StackPanel>
+                <Border x:Name="SectionText" Classes="labCard" IsVisible="False"><StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="labSpine"/><TextBlock Text="彩色文字生成器" FontWeight="SemiBold"/></StackPanel>
+                    <WrapPanel Orientation="Horizontal"><Button Content="粗体" Tag="bold" Click="Format_Click"/><Button Content="斜体" Tag="italic" Click="Format_Click"/><Button Content="下划线" Tag="underline" Click="Format_Click"/><Button Content="删除线" Tag="strike" Click="Format_Click"/><Button Content="清除格式" Tag="clear" Click="Format_Click"/><ComboBox x:Name="PrecisionCombo" MinWidth="200" SelectedIndex="0" SelectionChanged="Precision_Changed"><ComboBoxItem Content="逐字符精确色（1.16+）"/><ComboBoxItem Content="16 原版色（兼容旧版本）"/></ComboBox></WrapPanel>
+                    <StackPanel x:Name="ColorPalette" Orientation="Horizontal" Spacing="6"/>
+                    <WrapPanel Orientation="Horizontal"><TextBlock Text="渐变　" VerticalAlignment="Center"/><TextBox x:Name="FromColorBox" Text="#55FFFF" Width="104"/><TextBox x:Name="ToColorBox" Text="#FF55FF" Width="104"/><Button Content="应用渐变" Click="Gradient_Click"/><Button Content="应用彩虹" Click="Rainbow_Click"/></WrapPanel>
+                    <TextBlock Text="选中一段文字再点色块或格式按钮；修改会保留选区外的颜色和格式。" Classes="labHint"/>
+                    <Grid ColumnDefinitions="*,16,360">
+                        <StackPanel Spacing="8"><TextBox x:Name="TextEditor" AcceptsReturn="True" TextWrapping="Wrap" Height="220" FontSize="16" TextChanged="TextEditor_Changed" Watermark="输入要生成的文字，然后选择一段进行着色"/><Border Background="#191D25" CornerRadius="8" Padding="12" MinHeight="100"><SelectableTextBlock x:Name="TextPreview" TextWrapping="Wrap" FontSize="18" Foreground="White"/></Border></StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="8"><TextBlock Text="输出（直接粘贴到游戏）" FontSize="12"/><TextBox x:Name="TextOutput" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Height="280" FontFamily="Consolas,monospace" FontSize="12"/><Button Content="复制输出" Click="CopyText_Click"/><TextBlock x:Name="TextHint" Classes="labHint"/></StackPanel>
+                    </Grid>
+                </StackPanel></Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
+

@@ -1,0 +1,103 @@
+<Window xmlns='https://github.com/avaloniaui'
+        xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+        x:Class='StarcloudMinimal.MainWindow'
+        Title='Starcloud Launcher - Avalonia Edition'
+        Width='1200' Height='700'
+        MinWidth='800' MinHeight='600'
+        WindowStartupLocation='CenterScreen'>
+
+    <Window.Styles>
+        <Style Selector='Button.NavButton'>
+            <Setter Property='Background' Value='Transparent'/>
+            <Setter Property='BorderThickness' Value='0'/>
+            <Setter Property='Padding' Value='12,10'/>
+            <Setter Property='HorizontalContentAlignment' Value='Left'/>
+            <Setter Property='Foreground' Value='#E0E0E0'/>
+            <Setter Property='FontSize' Value='14'/>
+        </Style>
+        <Style Selector='Button.NavButton:pointerover'>
+            <Setter Property='Background' Value='#2F2F2F'/>
+            <Setter Property='Foreground' Value='White'/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Background='#1E1E1E'>
+        <Grid.RowDefinitions>
+            <RowDefinition Height='*'/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width='200'/>
+            <ColumnDefinition Width='*'/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左侧导航栏 -->
+        <Border Grid.Column='0' Background='#252526' BorderBrush='#3E3E42' BorderThickness='0,0,1,0'>
+            <ScrollViewer VerticalScrollBarVisibility='Auto'>
+                <StackPanel Spacing='4' Margin='12'>
+                    <!-- 品牌标题 -->
+                    <TextBlock Text='🎮 Starcloud' 
+                              FontSize='16' 
+                              FontWeight='Bold'
+                              Foreground='White'
+                              Margin='8,16,8,24'
+                              HorizontalAlignment='Center'/>
+
+                    <!-- 导航按钮 -->
+                    <Button Classes='NavButton' Content='🏠 首页' Tag='Home'/>
+                    <Button Classes='NavButton' Content='📦 版本管理' Tag='Versions'/>
+                    <Button Classes='NavButton' Content='👤 账户' Tag='Accounts'/>
+                    <Button Classes='NavButton' Content='📥 下载' Tag='Download'/>
+                    
+                    <Separator Margin='0,12' Height='1' Background='#3E3E42'/>
+                    
+                    <Button Classes='NavButton' Content='🔧 模组' Tag='Mods'/>
+                    <Button Classes='NavButton' Content='⚙️ 设置' Tag='Settings'/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 右侧内容区 -->
+        <Border Grid.Column='1' Background='#2D2D30'>
+            <Grid>
+                <StackPanel VerticalAlignment='Center' 
+                           HorizontalAlignment='Center'
+                           Spacing='24'>
+                    <!-- 欢迎标题 -->
+                    <TextBlock Text='🎮 欢迎使用 Starcloud Launcher' 
+                              FontSize='42' 
+                              FontWeight='Bold'
+                              Foreground='White'
+                              HorizontalAlignment='Center'
+                              TextAlignment='Center'/>
+                    
+                    <!-- 副标题 -->
+                    <TextBlock Text='Minecraft 启动器 · 基于 Avalonia UI' 
+                              FontSize='18'
+                              Foreground='#AAAAAA'
+                              HorizontalAlignment='Center'/>
+                    
+                    <!-- 迁移成功提示 -->
+                    <StackPanel Orientation='Horizontal' 
+                               Spacing='8' 
+                               HorizontalAlignment='Center'
+                               Margin='0,8,0,0'>
+                        <TextBlock Text='✅' FontSize='18' VerticalAlignment='Center'/>
+                        <TextBlock Text='从 WinUI3 成功迁移到 Avalonia' 
+                                  FontSize='16'
+                                  Foreground='#4EC9B0'
+                                  VerticalAlignment='Center'/>
+                    </StackPanel>
+                    
+                    <!-- 启动按钮 -->
+                    <Button Content='🚀 启动游戏' 
+                           FontSize='18' 
+                           Padding='40,15'
+                           Background='#0E639C'
+                           Foreground='White'
+                           HorizontalAlignment='Center'
+                           Margin='0,20,0,0'/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

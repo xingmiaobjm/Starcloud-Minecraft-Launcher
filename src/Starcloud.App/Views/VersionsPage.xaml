@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
+             xmlns:ctrl="clr-namespace:Starcloud.App.Views.Controls"
+             x:Class="Starcloud.App.Views.VersionsPage" x:CompileBindings="False"
+             Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="ListBox.localVersions ListBoxItem">
+            <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,1"/>
+            <Setter Property="MinHeight" Value="64"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="10">
+                        <Grid>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.localVersions ListBoxItem:selected"><Setter Property="Background" Value="Transparent"/></Style>
+        <Style Selector="ListBox.localVersions ListBoxItem:pointerover">
+            <Setter Property="Background" Value="#08000000"/>
+        </Style>
+        <Style Selector="ListBox.localVersions /template/ ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="ListBox.localVersions:pointerover /template/ ScrollViewer /template/ ScrollBar:vertical">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="TextBox.versionToolbarInput">
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBox.versionToolbarInput /template/ TextBlock#PART_Placeholder">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.toolbar">
+            <Setter Property="Height" Value="36"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Button.toolbar:pointerover"><Setter Property="Background" Value="#F5FFFFFF"/></Style>
+        <Style Selector="Button.toolbar:pressed"><Setter Property="Background" Value="#DFFFFFFF"/></Style>
+        <Style Selector="TextBox.versionToolbarInput, ComboBox.versionToolbarInput">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch" RowDefinitions="Auto,Auto,*">
+        <Grid.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Grid.Transitions>
+        <Grid ColumnDefinitions="*,12,Auto" Margin="0,0,0,16">
+            <Grid ColumnDefinitions="14,8,*" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center" HorizontalAlignment="Left">
+                <Button Classes="subtle" Width="14" MinWidth="0" Padding="0" Background="Transparent" BorderThickness="0" Click="ChooseDirectory_Click" ToolTip.Tip="添加游戏目录" AutomationProperties.Name="添加游戏目录">
+                    <TextBlock Text="&#xEA90;" FontFamily="{DynamicResource ScIconFont}" FontSize="14" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                </Button>
+                <ComboBox Grid.Column="2" x:Name="DirectoryPicker" Classes="versionToolbarInput" ItemsSource="{Binding KnownDirectories}" SelectedItem="{Binding Directory, Mode=OneWay}"
+                          SelectionChanged="Directory_SelectionChanged" Height="36" MinWidth="180" MaxWidth="420" HorizontalAlignment="Stretch"
+                          FontSize="12" CornerRadius="8" ToolTip.Tip="{Binding Directory}" AutomationProperties.Name="游戏目录">
+                    <ComboBox.ItemTemplate><DataTemplate><Grid ColumnDefinitions="14,8,*"><TextBlock Text="&#xEA90;" FontFamily="{DynamicResource ScIconFont}" FontSize="14" VerticalAlignment="Center"/><TextBlock Grid.Column="2" Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Grid></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+            </Grid>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Classes="toolbar" Click="Import_Click" IsEnabled="{Binding CanEdit}">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="&#xE90C;" FontFamily="{DynamicResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="导入整合包"/></StackPanel>
+                </Button>
+                <TextBox Classes="versionToolbarInput" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="搜索版本 / 类别" Width="180" Height="36" CornerRadius="8" VerticalContentAlignment="Center" Padding="10,7,10,6" AutomationProperties.Name="搜索版本或类别"/>
+                <ComboBox Classes="versionToolbarInput" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}" Width="130" Height="36" CornerRadius="8" AutomationProperties.Name="版本分类"/>
+                <Button Classes="toolbar" Command="{Binding RefreshCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="&#xE918;" FontFamily="{DynamicResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="刷新"/></StackPanel>
+                </Button>
+                <Button Classes="toolbar" Click="OpenDirectory_Click" IsEnabled="{Binding CanEdit}">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="&#xEA90;" FontFamily="{DynamicResource ScIconFont}" FontSize="14" VerticalAlignment="Center"/><TextBlock Text="打开游戏目录"/></StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,12" IsVisible="{Binding HasError}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding ErrorText}" FontSize="12" Foreground="#9B2618" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Content="×" Command="{Binding DismissErrorCommand}" Background="Transparent" BorderThickness="0" AutomationProperties.Name="关闭错误提示"/>
+            </Grid>
+        </Border>
+        <s:AcrylicBorder Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" TintOpacity="{DynamicResource AppAcrylicTintOpacity}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="4">
+            <Grid>
+                <s:StellariaList Classes="localVersions" ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding VersionsSelection, Mode=TwoWay}"
+                                ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
+                                AutomationProperties.Name="已安装版本列表" Tapped="Version_Tapped">
+                    <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>
+                    <s:StellariaList.ItemTemplate><DataTemplate><ctrl:LocalVersionRow Detailed="True"/></DataTemplate></s:StellariaList.ItemTemplate>
+                </s:StellariaList>
+                <StackPanel IsVisible="{Binding VersionsIsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360" Spacing="12">
+                    <Path Width="36" Height="36" Stretch="Uniform" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.3" Opacity="0.45" HorizontalAlignment="Center" Data="M2,5 Q2,3 4,3 H8 L10,5 H18 Q20,5 20,7 V17 Q20,19 18,19 H4 Q2,19 2,17 Z M2,8 H20"/>
+                    <TextBlock Text="{Binding VersionsEmptyTitle}" FontSize="16" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding VersionsEmptyHint}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <Button Content="前往下载" Click="Download_Click" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <ProgressBar IsVisible="{Binding IsRefreshing}" IsIndeterminate="True" Height="2" VerticalAlignment="Top"/>
+            </Grid>
+        </s:AcrylicBorder>
+        <Border Grid.RowSpan="3" Background="#55000000" IsVisible="{Binding HasPendingDeletion}" CornerRadius="16">
+            <Border Classes="surface" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="16" Padding="24" MaxWidth="480" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="删除此版本？" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding DeletionDescription}" TextWrapping="Wrap" FontSize="13"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="取消" Command="{Binding CancelDeleteCommand}"/>
+                        <Button Content="永久删除" Command="{Binding ConfirmDeleteCommand}" Background="#C42B1C" Foreground="White"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>
+

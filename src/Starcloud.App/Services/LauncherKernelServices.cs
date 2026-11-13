@@ -1,0 +1,124 @@
+using Starcloud.App.Shell;
+using Starcloud.App.Views;
+using Starcloud.Core.Kernel;
+using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Core.Kernel.Plugins;
+using Starcloud.Core.Plugins;
+using Starcloud.Core.Services;
+
+namespace Starcloud.App.Services;
+
+/// <summary>One real kernel graph. Startup constructs capabilities but performs no discovery, listening, or external plugin execution.</summary>
+public sealed class LauncherKernelServices : IAsyncDisposable
+{
+    private readonly object _hostGate = new();
+    private PluginHost? _host;
+    private bool _disposed;
+    private Task? _shutdown;
+    public KernelHost Kernel { get; }
+    public DownloadService Download { get; }
+    public ResourceCacheService ResourceCache { get; }
+    public ManifestService Manifest { get; }
+    public SkinLibraryService Skins { get; }
+    public IconCacheService IconCache => Kernel.Get<IconCacheService>();
+    public SearchTranslationService SearchTranslation => Kernel.Get<SearchTranslationService>();
+    public IProjectionLibrary ProjectionLibrary => Kernel.Get<IProjectionLibrary>();
+    public IProjectionEngine Projections => Kernel.Get<IProjectionEngine>();
+    public ILlmGateway LlmGateway => Kernel.Get<ILlmGateway>();
+    public IReadOnlyDictionary<string, string> DeferredPlugins { get; }
+
+    private LauncherKernelServices(KernelHost kernel, SkinLibraryService skins, IReadOnlyDictionary<string, string> deferred)
+    {
+        Kernel = kernel; Skins = skins; DeferredPlugins = deferred;
+        Download = kernel.Get<DownloadService>();
+        ResourceCache = kernel.Get<ResourceCacheService>();
+        Manifest = kernel.Get<ManifestService>();
+    }
+
+    public static async Task<LauncherKernelServices> StartAsync(string dataRoot, Func<LauncherSettings> settings,
+        ISaveSync? existingSaveSync = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ct.ThrowIfCancellationRequested();
+        var kernel = new KernelHost(new KernelOptions { DataRoot = dataRoot });
+        var skins = new SkinLibraryService();
+        var deferred = new Dictionary<string, string>(StringComparer.Ordinal);
+        kernel.Register(BuiltinDownloadPlugin.Descriptor, _ => new BuiltinDownloadPlugin(settings));
+        kernel.Register(BuiltinVersionPlugin.Descriptor, _ => new BuiltinVersionPlugin());
+        kernel.Register(BuiltinTranslatePlugin.Descriptor, _ => new BuiltinTranslatePlugin());
+        kernel.Register(BuiltinIconCachePlugin.Descriptor, _ => new BuiltinIconCachePlugin(settings));
+        kernel.Register(BuiltinProjectionPlugin.Descriptor, _ => new BuiltinProjectionPlugin(settings));
+        kernel.Register(BuiltinProjectionEnginePlugin.Descriptor, _ => new BuiltinProjectionEnginePlugin(settings));
+        kernel.Register(BuiltinLlmGatewayPlugin.Descriptor, _ => new BuiltinLlmGatewayPlugin(settings));
+        kernel.Register(BuiltinSkinPlugin.Descriptor, _ => new BuiltinSkinPlugin(skins));
+        kernel.Register(BuiltinShellPlugin.Descriptor, _ => new BuiltinShellPlugin());
+        var syncDescriptor = BuiltinSaveSyncPlugin.Descriptor;
+        if (existingSaveSync is null)
+        {
+            const string reason = "尚未启用跨设备链路；等待用户明确启用后提供共享存档同步服务。";
+            deferred[syncDescriptor.Id] = reason;
+            syncDescriptor = syncDescriptor with { Activation = PluginActivation.Lazy, Description = syncDescriptor.Description + "（" + reason + "）" };
+        }
+        kernel.Register(syncDescriptor, _ => new BuiltinSaveSyncPlugin(existingSaveSync
+            ?? throw new KernelException(deferred[BuiltinSaveSyncPlugin.PluginId])));
+        try
+        {
+            await kernel.StartAsync(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            return new LauncherKernelServices(kernel, skins, deferred);
+        }
+        catch
+        {
+            await kernel.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>Attach the application's existing higher-level services to exactly one external-plugin host.</summary>
+    public PluginHost CreatePluginHost(string launcherVersion, string logDirectory, string sdkPath, PluginHostServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        if (!ReferenceEquals(services.Download, Download) || !ReferenceEquals(services.Manifest, Manifest))
+            throw new ArgumentException("插件宿主必须复用当前内核的 Download 和 Manifest 实例。", nameof(services));
+        lock (_hostGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            // Constructing PluginHost does not load enabled entries or execute any third-party code.
+            return _host ??= new PluginHost(launcherVersion, logDirectory, sdkPath, services);
+        }
+    }
+
+    public void BindPluginPage(PluginHost host)
+    {
+        lock (_hostGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (!ReferenceEquals(host, _host)) throw new ArgumentException("只能绑定当前服务图创建的共享插件宿主。", nameof(host));
+            PluginsPageRuntimeBinding.Bind(Kernel, host);
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (_hostGate)
+        {
+            _disposed = true;
+            return new ValueTask(_shutdown ??= Task.Run(ShutdownCoreAsync));
+        }
+    }
+
+    private async Task ShutdownCoreAsync()
+    {
+        var errors = new List<Exception>();
+        try { _host?.Dispose(); } catch (Exception ex) { errors.Add(ex); }
+        try
+        {
+            if (ReferenceEquals(PluginsPageRuntimeBinding.Current?.Kernel, Kernel))
+                PluginsPageRuntimeBinding.Bind(null, null);
+        }
+        catch (Exception ex) { errors.Add(ex); }
+        try { await Kernel.StopAsync(CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) { errors.Add(ex); }
+        if (errors.Count > 0) throw new AggregateException("关闭插件运行服务时出现错误。", errors);
+    }
+}

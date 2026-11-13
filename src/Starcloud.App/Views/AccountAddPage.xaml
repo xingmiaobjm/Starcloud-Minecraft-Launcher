@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.AccountAddPage" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.form"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="20"/></Style>
+        <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="12"/></Style>
+        <Style Selector="ListBox#KindList ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,*">
+        <Button Click="Back_Click" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="8,4" Margin="-8,0,0,16"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="&#xE908;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/><TextBlock Text="返回账户列表"/></StackPanel></Button>
+        <Border Grid.Row="1" x:Name="ErrorPanel" IsVisible="False" Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,16"><TextBlock x:Name="ErrorText" Foreground="#9B2618" TextWrapping="Wrap"/></Border>
+        <Grid Grid.Row="2" ColumnDefinitions="200,16,*">
+            <Border Classes="form" Background="{DynamicResource AppPaneBackgroundBrush}" Padding="8" CornerRadius="8" VerticalAlignment="Top">
+                <ListBox x:Name="KindList" SelectionChanged="Kind_SelectionChanged" Background="Transparent" BorderThickness="0">
+                    <ListBoxItem Tag="microsoft"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEB8F;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="微软账户"/></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="external"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEB91;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="第三方账户"/></StackPanel></ListBoxItem>
+                    <ListBoxItem Tag="offline"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEC62;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="离线账户"/></StackPanel></ListBoxItem>
+                </ListBox>
+            </Border>
+            <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
+                    <Border Classes="form" x:Name="MsPanel" VerticalAlignment="Top">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Microsoft 正版账户（在线验证）" FontWeight="Medium"/>
+                            <TextBlock Text="通过微软设备码授权，完成 Xbox 与 Minecraft: Java 版档案验证后保存账户。需要拥有 Java 版游戏。" TextWrapping="Wrap"/>
+                            <TextBlock Classes="hint" Text="获取验证码后，在浏览器中完成微软授权。登录成功后会保存凭据，供下次启动时续期。"/>
+                            <Button x:Name="MsLoginBtn" Content="使用浏览器设备码登录" Classes="accent" Click="MsLogin_Click"/>
+                            <StackPanel x:Name="DeviceCodePanel" IsVisible="False" Spacing="10">
+                                <TextBlock Text="在微软验证网站输入一次性验证码："/>
+                                <SelectableTextBlock x:Name="DeviceCodeText" FontSize="30" FontWeight="Medium"/>
+                                <SelectableTextBlock x:Name="VerificationUriText" TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="复制验证码并打开网站" Click="OpenVerification_Click"/><Button Content="取消登录" Click="CancelLogin_Click"/></StackPanel>
+                            </StackPanel>
+                            <TextBlock x:Name="MsStatus" Classes="hint"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="form" x:Name="ExternalPanel" IsVisible="False" VerticalAlignment="Top">
+                        <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+                            <TextBlock Text="第三方认证服务器账户（外置登录）" FontWeight="Medium"/>
+                            <TextBlock Text="填写认证服务器提供的 Yggdrasil API 地址和账户信息，验证成功后保存游戏角色。" TextWrapping="Wrap"/>
+                            <TextBlock Text="认证服务器地址"/><TextBox x:Name="ExtUrlBox" Watermark="https://…/api/yggdrasil" MinWidth="300"/>
+                            <TextBlock Text="用户名"/><TextBox x:Name="ExtNameBox" Watermark="邮箱或用户名"/>
+                            <TextBlock Text="密码"/><TextBox x:Name="ExtPwdBox" PasswordChar="●" Watermark="密码" KeyDown="External_KeyDown"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="ExtLoginBtn" Content="登录" Classes="accent" Click="External_Click"/><Button x:Name="ExtCancelBtn" Content="取消" Click="CancelLogin_Click" IsVisible="False"/></StackPanel>
+                            <TextBlock x:Name="ExtStatus" Classes="hint"/>
+                            <TextBlock Classes="hint" Text="密码仅用于本次登录，不会保存。LittleSkin 等皮肤站可填写其提供的 Yggdrasil 认证地址。"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="form" x:Name="OfflinePanel" IsVisible="False" VerticalAlignment="Top">
+                        <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+                            <TextBlock Text="离线账户（无需登录，仅单人 / 局域网）" FontWeight="Medium"/>
+                            <TextBlock Text="离线身份无需登录，无法通过正版服务器的在线验证。" TextWrapping="Wrap"/>
+                            <TextBlock Text="玩家名"/>
+                            <TextBox x:Name="OfflineNameBox" MinWidth="300" MaxLength="16" Watermark="玩家名（3–16 位字母、数字或下划线）" TextChanged="OfflineName_TextChanged" KeyDown="Offline_KeyDown"/>
+                            <TextBlock x:Name="OfflineTip" Classes="hint"/>
+                            <Button x:Name="OfflineAddBtn" Content="添加离线账户" Classes="accent" Click="OfflineAdd_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

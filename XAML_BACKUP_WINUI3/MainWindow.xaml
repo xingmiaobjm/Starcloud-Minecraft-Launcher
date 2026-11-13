@@ -1,0 +1,227 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+        x:Class="Starcloud.App.MainWindow"
+        Title="Starcloud Minecraft Launcher"
+        Width="1200" Height="700"
+        MinWidth="800" MinHeight="600"
+        TransparencyLevelHint="AcrylicBlur"
+        Background="Transparent"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="48">
+
+    <Window.Styles>
+        <!-- 导航按钮样式 -->
+        <Style Selector="Button.NavButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.NavButton:pointerover">
+            <Setter Property="Background" Value="#10FFFFFF"/>
+        </Style>
+        <Style Selector="Button.NavButton:pressed">
+            <Setter Property="Background" Value="#20FFFFFF"/>
+        </Style>
+        
+        <!-- 标题栏按钮样式 -->
+        <Style Selector="Button.CaptionButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.CaptionButton:pointerover">
+            <Setter Property="Background" Value="#20FFFFFF"/>
+        </Style>
+        <Style Selector="Button.CaptionButton:pressed">
+            <Setter Property="Background" Value="#30FFFFFF"/>
+        </Style>
+        <Style Selector="Button.CaptionButton.CloseButton:pointerover">
+            <Setter Property="Background" Value="#E81123"/>
+        </Style>
+    </Window.Styles>
+
+    <Panel>
+        <!-- 背景层 -->
+        <Panel x:Name="BackgroundLayer" ZIndex="0">
+            <ExperimentalAcrylicBorder IsHitTestVisible="False">
+                <ExperimentalAcrylicBorder.Material>
+                    <ExperimentalAcrylicMaterial BackgroundSource="Digger"
+                                                  TintColor="#F3000000"
+                                                  TintOpacity="0.8"
+                                                  MaterialOpacity="0.85"/>
+                </ExperimentalAcrylicBorder.Material>
+            </ExperimentalAcrylicBorder>
+            
+            <!-- 自定义背景图层（可选） -->
+            <Image x:Name="BackgroundImage" 
+                   Stretch="UniformToFill" 
+                   Opacity="0.7"
+                   IsVisible="False"/>
+        </Panel>
+
+        <!-- 主内容 -->
+        <Grid ZIndex="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="48"/> <!-- 标题栏 -->
+                <RowDefinition Height="*"/>   <!-- 内容区域 -->
+            </Grid.RowDefinitions>
+
+            <!-- 标题栏 -->
+            <Grid x:Name="TitleBar" Grid.Row="0" Background="#CC000000">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- 左侧品牌区域 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" 
+                           Margin="16,0,0,0" 
+                           VerticalAlignment="Center"
+                           Spacing="10">
+                    <Image Source="/Assets/AppIcon.png" 
+                           Width="24" Height="24"
+                           IsVisible="False"/>
+                    <TextBlock Text="Starcloud" 
+                              FontSize="14" 
+                              FontWeight="SemiBold"
+                              VerticalAlignment="Center"
+                              Foreground="White"/>
+                    <TextBlock x:Name="TitleBarSubtitle"
+                              FontSize="12"
+                              VerticalAlignment="Center"
+                              Foreground="#AAFFFFFF"
+                              IsVisible="False"/>
+                </StackPanel>
+
+                <!-- 右侧窗口控制按钮 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="0">
+                    <Button x:Name="MinimizeButton" 
+                            Classes="CaptionButton"
+                            Click="MinimizeButton_Click"
+                            ToolTip.Tip="最小化">
+                        <Path Data="M0,0 L10,0" 
+                              Stroke="White" 
+                              StrokeThickness="1"
+                              VerticalAlignment="Center"/>
+                    </Button>
+                    <Button x:Name="MaximizeButton" 
+                            Classes="CaptionButton"
+                            Click="MaximizeButton_Click"
+                            ToolTip.Tip="最大化">
+                        <Path x:Name="MaximizeIcon"
+                              Data="M0,0 L10,0 L10,10 L0,10 Z" 
+                              Stroke="White" 
+                              StrokeThickness="1"
+                              Fill="Transparent"/>
+                    </Button>
+                    <Button x:Name="CloseButton" 
+                            Classes="CaptionButton CloseButton"
+                            Click="CloseButton_Click"
+                            ToolTip.Tip="关闭">
+                        <Path Data="M0,0 L10,10 M10,0 L0,10" 
+                              Stroke="White" 
+                              StrokeThickness="1"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- 主内容区域 -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200"/> <!-- 导航栏 -->
+                    <ColumnDefinition Width="*"/>   <!-- 内容 -->
+                </Grid.ColumnDefinitions>
+
+                <!-- 左侧导航栏 -->
+                <Border Grid.Column="0" 
+                        Background="#80000000"
+                        BorderBrush="#30FFFFFF"
+                        BorderThickness="0,0,1,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="NavigationPanel" Spacing="2" Margin="8">
+                            <!-- 导航项将在代码中动态添加 -->
+                            <TextBlock Text="主页" 
+                                      Margin="12,8" 
+                                      FontSize="13"
+                                      Foreground="#80FFFFFF"/>
+                            <Button Classes="NavButton" Tag="Home" Click="NavButton_Click">
+                                <TextBlock Text="🏠 首页"/>
+                            </Button>
+                            <Button Classes="NavButton" Tag="Versions" Click="NavButton_Click">
+                                <TextBlock Text="📦 版本"/>
+                            </Button>
+                            <Button Classes="NavButton" Tag="Accounts" Click="NavButton_Click">
+                                <TextBlock Text="👤 账户"/>
+                            </Button>
+                            <Button Classes="NavButton" Tag="Mods" Click="NavButton_Click">
+                                <TextBlock Text="🧩 模组"/>
+                            </Button>
+                            <Button Classes="NavButton" Tag="Friends" Click="NavButton_Click">
+                                <TextBlock Text="👥 好友"/>
+                            </Button>
+                            <Button Classes="NavButton" Tag="Download" Click="NavButton_Click">
+                                <TextBlock Text="⬇️ 下载"/>
+                            </Button>
+                            
+                            <Separator Margin="0,8" Background="#30FFFFFF"/>
+                            
+                            <TextBlock Text="设置" 
+                                      Margin="12,8" 
+                                      FontSize="13"
+                                      Foreground="#80FFFFFF"/>
+                            <Button Classes="NavButton" Tag="Settings" Click="NavButton_Click">
+                                <TextBlock Text="⚙️ 设置"/>
+                            </Button>
+                            <Button Classes="NavButton" Tag="Nova" Click="NavButton_Click">
+                                <TextBlock Text="✨ Nova"/>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- 右侧内容区域 -->
+                <Panel Grid.Column="1" x:Name="ContentPanel">
+                    <TextBlock Text="欢迎使用 Starcloud Launcher"
+                              FontSize="24"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Foreground="White"/>
+                </Panel>
+            </Grid>
+        </Grid>
+
+        <!-- 通知横幅（可选） -->
+        <Border x:Name="NotificationBanner"
+                ZIndex="100"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,56,16,0"
+                Padding="16,12"
+                CornerRadius="8"
+                Background="#CC000000"
+                BorderBrush="#30FFFFFF"
+                BorderThickness="1"
+                IsVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Ellipse x:Name="NotificationDot" 
+                        Width="8" Height="8" 
+                        Fill="#4CAF50"
+                        VerticalAlignment="Center"/>
+                <TextBlock x:Name="NotificationText" 
+                          FontSize="13"
+                          Foreground="White"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Panel>
+</Window>

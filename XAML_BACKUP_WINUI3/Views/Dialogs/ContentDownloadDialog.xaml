@@ -1,0 +1,119 @@
+<Window
+    x:Class="Starcloud.App.Views.Dialogs.ContentDownloadDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrl="using:Starcloud.App.Views.Controls"
+    xmlns:loc="using:Starcloud.App.Localization"
+    SizeToContent="WidthAndHeight"
+    CanResize="False"
+    WindowStartupLocation="CenterOwner">
+    <Window.Styles>
+        <!-- 版本芯片样式 -->
+        <Style Selector="Button.chip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,Auto" Margin="24" Width="1240">
+        <!-- 顶行：左 = 安装目标 + 返回搜索结果，右 = 搜索框 -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                <TextBlock x:Name="DlTarget" FontSize="12" Opacity="0.85" VerticalAlignment="Center" />
+                <Button x:Name="DownloadBack" Click="DownloadBack_Click" Content="返回搜索结果"
+                        Background="Transparent" BorderThickness="0" Padding="6,2" Margin="-6,0,0,0"
+                        VerticalAlignment="Center" IsVisible="False" />
+            </StackPanel>
+        </Grid>
+        
+        <!-- InfoBar替代品 - 简单的消息栏 -->
+        <Border Grid.Row="1" x:Name="DlInfoBar" IsVisible="False" 
+                Background="LightYellow" CornerRadius="4" Padding="12,8">
+            <TextBlock x:Name="DlInfoBarText" TextWrapping="Wrap" />
+        </Border>
+        
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" MaxHeight="760">
+            <StackPanel Spacing="12">
+                <!-- 项目详情卡 -->
+                <StackPanel x:Name="DownloadDetail" Spacing="12" IsVisible="False">
+                    <Border Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                            CornerRadius="12" Padding="12">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border Width="56" Height="56" CornerRadius="10" Grid.Column="0">
+                                    <Panel>
+                                        <Image x:Name="DlIcon" Width="56" Height="56" Stretch="Uniform" IsVisible="False" />
+                                        <TextBlock x:Name="DlIconFallback" Text="📦" FontSize="22" 
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Panel>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="4" Margin="12,0,0,0">
+                                    <TextBlock x:Name="DlTitle" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="DlAuthor" FontSize="12" Opacity="0.7" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock x:Name="DlDownloads" FontSize="12" Opacity="0.7" />
+                                        <TextBlock x:Name="DlUpdated" FontSize="12" Opacity="0.7" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="DlDesc" FontSize="13" TextWrapping="Wrap" MaxHeight="120" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Click="DlModrinth_Click" Content="转到 Modrinth" />
+                                <Button Click="DlWiki_Click" Content="转到 MC 百科" />
+                                <Button Click="DlCopy_Click" Content="复制名称" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 前置资源 -->
+                    <StackPanel x:Name="DlDepsSection" Spacing="6" IsVisible="False">
+                        <TextBlock Text="前置资源" FontSize="13" FontWeight="Medium" Margin="2,0,0,0" />
+                        <StackPanel x:Name="DlDepsList" Spacing="6" />
+                    </StackPanel>
+
+                    <!-- 版本芯片行 -->
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="DlVersionChips" Orientation="Horizontal" Spacing="4" />
+                    </ScrollViewer>
+
+                    <!-- 版本分组 -->
+                    <StackPanel x:Name="DlVersionList" Spacing="8" />
+                </StackPanel>
+
+                <!-- 搜索结果列表 -->
+                <StackPanel x:Name="DownloadResults" Spacing="8" />
+                <TextBlock x:Name="DlEmpty" Text="没有找到匹配的资源" FontSize="12" Margin="0,4"
+                           HorizontalAlignment="Center" IsVisible="False" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 缺少前置的确认层 -->
+        <Panel x:Name="DepPrompt" Grid.RowSpan="3" IsVisible="False" Background="#80000000" ZIndex="10">
+            <Border Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}" 
+                    BorderThickness="1" CornerRadius="16" Padding="28,24" Width="620" MaxHeight="640"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="缺少前置模组" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Text="当前的模组需要前置模组" FontSize="13" />
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="380">
+                        <StackPanel x:Name="DepPromptList" Spacing="4" />
+                    </ScrollViewer>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                        <Button Click="DepPromptCancel_Click" Content="取消" MinWidth="96" Height="36" />
+                        <Button Click="DepPromptSkip_Click" Content="不安装前置模组" MinWidth="148" Height="36" />
+                        <Button Click="DepPromptAuto_Click" Content="自动安装前置模组" 
+                                MinWidth="164" Height="36" Classes="accent" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Panel>
+    </Grid>
+</Window>

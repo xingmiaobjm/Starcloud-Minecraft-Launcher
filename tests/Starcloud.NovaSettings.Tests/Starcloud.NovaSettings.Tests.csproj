@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultAvaloniaItems>false</EnableDefaultAvaloniaItems>
+  </PropertyGroup>
+  <!-- Isolated page check: no project references and no parent application build. -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit"/>
+    <PackageReference Include="Avalonia.Themes.Fluent"/>
+    <PackageReference Include="Microsoft.NET.Test.Sdk"/>
+    <PackageReference Include="xunit.v3"/>
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all"/>
+    <Reference Include="Starcloud.Core"><HintPath>../../src/Starcloud.Core/bin/Debug/net10.0/Starcloud.Core.dll</HintPath></Reference>
+    <Compile Include="../../src/Starcloud.App/Views/NovaPage.xaml.cs" Link="NovaPage.xaml.cs"/>
+    <Compile Include="../../src/Starcloud.App/ViewModels/NovaSettingsData.cs" Link="NovaSettingsData.cs"/>
+    <Compile Include="../../src/Starcloud.App/Services/NovaSettingsCheckinClient.cs" Link="NovaSettingsCheckinClient.cs"/>
+    <Compile Include="../../src/Starcloud.App/Views/Dialogs/ThemedDialog.cs" Link="ThemedDialog.cs"/>
+    <AvaloniaResource Include="../../src/Starcloud.App/Views/NovaPage.xaml" Link="NovaPage.xaml"/>
+  </ItemGroup>
+</Project>

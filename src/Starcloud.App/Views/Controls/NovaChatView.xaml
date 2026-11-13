@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:Starcloud.App.Services"
+             xmlns:vm="using:Starcloud.App.ViewModels"
+             xmlns:ctrl="using:Starcloud.App.Views.Controls"
+             xmlns:core="using:Starcloud.Core.Services"
+             x:Class="Starcloud.App.Views.Controls.NovaChatView"
+             x:DataType="svc:NovaRuntime">
+  <UserControl.Resources>
+    <DataTemplate x:Key="MessageTemplate" x:DataType="vm:NovaChatMessageViewModel">
+      <Border MaxWidth="720" HorizontalAlignment="{Binding Align}" Padding="14,10" Margin="0,4"
+              Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}"
+              BorderThickness="1" CornerRadius="10">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Text="{Binding Speaker}" FontSize="12" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="{Binding TimeText}" FontSize="11" Opacity="0.6" />
+          </Grid>
+          <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsPending}" />
+          <TextBlock Text="{Binding ToolStatus}" IsVisible="{Binding HasToolStatus}" TextWrapping="Wrap" FontSize="12" />
+          <SelectableTextBlock ctrl:NovaMarkdown.Text="{Binding Content}" IsVisible="{Binding HasContent}"
+                               TextWrapping="Wrap" FontSize="14" />
+          <TextBlock Text="{Binding Notice}" IsVisible="{Binding HasNotice}" TextWrapping="Wrap" FontSize="12" />
+          <StackPanel Spacing="8" IsVisible="{Binding HasPlan}">
+            <TextBlock Text="{Binding Plan.Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Plan.Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:NovaActionItem">
+                  <StackPanel Spacing="3" Margin="0,4">
+                    <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding PlanStateText}" TextWrapping="Wrap" FontSize="12" />
+            <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsPlanRunning}" />
+            <WrapPanel IsVisible="{Binding IsPlanPending}" Orientation="Horizontal">
+              <Button Content="确认执行" Classes="accent" IsEnabled="{Binding CanConfirm}" Click="PlanConfirm_Click" Margin="0,0,8,0" />
+              <Button Content="取消" IsEnabled="{Binding CanConfirm}" Click="PlanCancel_Click" />
+            </WrapPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <StackPanel Spacing="4">
+        <TextBlock Text="{Binding ProviderText}" TextWrapping="Wrap" FontSize="12" />
+        <TextBlock Text="{Binding StateText}" Opacity="0.7" FontSize="12" />
+      </StackPanel>
+      <Button Grid.Column="1" Content="新对话" Click="Clear_Click" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Top" />
+    </Grid>
+    <Border Grid.Row="1" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="10">
+      <Grid>
+        <ScrollViewer x:Name="ChatScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <ItemsControl x:Name="ChatList" ItemsSource="{Binding Messages}" ItemTemplate="{StaticResource MessageTemplate}" />
+        </ScrollViewer>
+        <TextBlock Text="描述你的问题" FontSize="18" Opacity="0.6" IsVisible="{Binding IsEmpty}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <StackPanel Grid.Row="2" Spacing="6">
+      <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" FontSize="12" />
+      <CheckBox x:Name="FullLogSwitch" Content="发送完整日志（会增加模型用量）" IsEnabled="{Binding !IsBusy}" />
+    </StackPanel>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBox x:Name="InputBox" PlaceholderText="描述你的问题；Enter 发送，Shift+Enter 换行"
+               AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" MaxHeight="140"
+               KeyDown="InputBox_KeyDown" />
+      <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+        <Button x:Name="SendButton" Content="发送" Classes="accent" IsVisible="{Binding !IsBusy}" Click="Send_Click" MinWidth="76" />
+        <Button Content="停止" IsVisible="{Binding IsBusy}" Click="Stop_Click" MinWidth="76" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>
+

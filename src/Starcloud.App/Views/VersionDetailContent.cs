@@ -1,0 +1,82 @@
+using Starcloud.App.ViewModels;
+using Starcloud.Core.Services;
+
+namespace Starcloud.App.Views;
+
+public sealed record VersionDetailContentEntry(string Path, string Name, string Detail, bool Disabled, bool CanToggle, long Size, DateTime Modified);
+
+/// <summary>Local content operations for one resolved instance, with no dependency on the global service graph.</summary>
+public static class VersionDetailContent
+{
+    private static readonly string[] Directories = ["mods", "resourcepacks", "shaderpacks", "saves"];
+    public static string DirectoryFor(string gameRoot, int category) =>
+        Path.Combine(gameRoot, Directories[Math.Clamp(category, 0, 3)]);
+
+    public static IReadOnlyList<VersionDetailContentEntry> Read(string gameRoot, int category, CancellationToken ct = default)
+    {
+        var directory = DirectoryFor(gameRoot, category);
+        if (!Directory.Exists(directory)) return [];
+        var result = new List<VersionDetailContentEntry>();
+        foreach (var path in category == 3 ? Directory.EnumerateDirectories(directory) : Directory.EnumerateFiles(directory))
+        {
+            ct.ThrowIfCancellationRequested();
+            var disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+            var enabledPath = disabled ? path[..^9] : path;
+            if (category != 3 && !enabledPath.EndsWith(category == 0 ? ".jar" : ".zip", StringComparison.OrdinalIgnoreCase)) continue;
+            if (category == 3)
+            {
+                result.Add(new(path, Path.GetFileName(path), "存档文件夹", false, false, 0, Directory.GetLastWriteTimeUtc(path)));
+                continue;
+            }
+            var file = new FileInfo(path);
+            var meta = category == 0 ? ModConflictService.Read(path) : null;
+            var title = string.IsNullOrWhiteSpace(meta?.ModName) ? file.Name : meta.ModName;
+            var details = meta is null ? file.Name : $"{file.Name} · {meta.ModVersion ?? "版本未知"} · {meta.Loader}";
+            if (meta?.Error is { } error) details += $" · 无法解析：{error}";
+            result.Add(new(path, title!, details + (disabled ? " · 已停用" : ""), disabled, true, file.Length, file.LastWriteTimeUtc));
+        }
+        return result.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    public static string Toggle(LocalVersionItem item, LauncherSettings settings, string expectedGameRoot, int category, VersionDetailContentEntry entry)
+    {
+        if (category is < 0 or > 2 || !entry.CanToggle) throw new InvalidOperationException("此内容不支持启停。");
+        var path = ValidateMutation(item, settings, expectedGameRoot, category, entry);
+        var target = entry.Disabled ? path[..^9] : path + ".disabled";
+        File.Move(path, target); // Never overwrite a colliding enabled/disabled copy.
+        return target;
+    }
+
+    public static void Delete(LocalVersionItem item, LauncherSettings settings, string expectedGameRoot, int category, VersionDetailContentEntry entry, bool confirmed)
+    {
+        if (!confirmed) throw new InvalidOperationException("删除内容文件必须明确确认。");
+        if (category is < 0 or > 2 || !entry.CanToggle) throw new InvalidOperationException("此内容不支持删除。");
+        var path = ValidateMutation(item, settings, expectedGameRoot, category, entry);
+        File.Delete(path); // Only the selected file, including its exact .disabled suffix.
+    }
+
+    private static string ValidateMutation(LocalVersionItem item, LauncherSettings settings, string expectedGameRoot, int category, VersionDetailContentEntry entry)
+    {
+        // Re-read isolation and liveness immediately before the filesystem mutation.
+        var profile = new InstanceSettingsStore(item.RootDirectory).Get(item.Id);
+        var currentRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, settings));
+        if (!PlatformInfo.PathComparer.Equals(Path.GetFullPath(currentRoot), Path.GetFullPath(expectedGameRoot)))
+            throw new InvalidOperationException("隔离设置已改变，请刷新内容列表。");
+        if (GameSessionGuard.IsAnyGameAlive(item.RootDirectory)) throw new InvalidOperationException("游戏正在运行，请关闭游戏后再修改内容。");
+        var directory = Path.GetFullPath(DirectoryFor(currentRoot, category));
+        var path = Path.GetFullPath(entry.Path);
+        if (!PlatformInfo.PathComparer.Equals(Path.GetDirectoryName(path), directory))
+            throw new InvalidOperationException("内容路径超出当前分类目录。");
+        // Reject linked ancestors as well as linked files; a lexical child path alone is insufficient.
+        for (var ancestor = new DirectoryInfo(directory); ancestor is not null; ancestor = ancestor.Parent)
+            if ((ancestor.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("链接目录中的内容请在文件管理器中处理。");
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length != entry.Size || info.LastWriteTimeUtc != entry.Modified || (info.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("文件已改变或为链接，请刷新后重试。");
+        var disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+        var enabledPath = disabled ? path[..^9] : path;
+        if (disabled != entry.Disabled || !enabledPath.EndsWith(category == 0 ? ".jar" : ".zip", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("文件类型或启停状态无效。");
+        return path;
+    }
+}

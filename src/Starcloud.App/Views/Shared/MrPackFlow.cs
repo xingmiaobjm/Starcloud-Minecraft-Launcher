@@ -1,0 +1,160 @@
+﻿namespace Starcloud.App.Views.Shared;
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Starcloud.App.Services;
+using Starcloud.App.Views.Dialogs;
+using Starcloud.Core.Services;
+
+public static class MrPackFlow
+{
+    private static readonly SemaphoreSlim ImportGate = new(1, 1);
+
+    public static async Task PickAndImportAsync(Control owner, CancellationToken ct = default)
+    {
+        var services = AppServices.Instance;
+        try
+        {
+            if (TopLevel.GetTopLevel(owner) is not Window window || !window.StorageProvider.CanOpen)
+                throw new InvalidOperationException("当前平台无法打开整合包文件选择器。");
+            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "导入 Modrinth 整合包", AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("Modrinth 整合包") { Patterns = ["*.mrpack", "*.zip"] }]
+            });
+            if (files.Count == 0) return;
+            var path = files[0].TryGetLocalPath() ?? throw new InvalidOperationException("请选择本地整合包文件。");
+            await ImportAsync(path, window, services, ct);
+            await services.State.RefreshAsync();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { services.State.ReportError($"导入整合包失败：{ex.Message}"); }
+    }
+
+    public static async Task<string> ImportAsync(string packPath, Window owner, AppServices services, CancellationToken ct = default)
+    {
+        await services.InitializeCoreAsync();
+        ct.ThrowIfCancellationRequested();
+        var settings = await services.ReadSettingsAsync();
+        var info = await Task.Run(() => new MrPackInstallerService(services.Download).ReadPackageInfo(packPath), ct);
+        ValidateDependencies(info);
+        var name = new TextBox { Text = InstanceLayout.SafeFileName(info.Name), PlaceholderText = "新版本名称" };
+        var error = new TextBlock { Foreground = Brushes.IndianRed, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var body = new StackPanel { Spacing = 12 };
+        body.Children.Add(new TextBlock
+        {
+            Text = $"{info.Name} · {info.VersionId}\nMinecraft {info.GameVersion} · {info.DownloadFileCount} 个下载文件 · {info.OverrideFileCount} 个覆盖文件\n创建独立游戏版本，目录：{settings.DotMinecraft}",
+            TextWrapping = TextWrapping.Wrap
+        });
+        body.Children.Add(name); body.Children.Add(error);
+        var preview = new ThemedDialog { Title = "导入整合包", Content = body, PrimaryButtonText = "开始安装", CloseButtonText = "取消" };
+        preview.PrimaryButtonClick += (_, e) =>
+        {
+            var id = name.Text?.Trim() ?? "";
+            if (!InstanceLayout.IsValidVersionId(id) || Directory.Exists(Path.Combine(settings.DotMinecraft, "versions", id)))
+            { e.Cancel = true; error.Text = "请输入有效且尚未使用的版本名称。"; error.IsVisible = true; }
+        };
+        using var cancellation = ct.Register(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => preview.Close()));
+        if (await preview.ShowAsync(owner) != DialogResult.Primary) throw new OperationCanceledException("已取消导入。", ct);
+        ct.ThrowIfCancellationRequested();
+        var targetId = name.Text!.Trim();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var status = new TextBlock { Text = "准备安装…", TextWrapping = TextWrapping.Wrap };
+        var bar = new ProgressBar { Minimum = 0, Maximum = 100, IsIndeterminate = true };
+        var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(status); panel.Children.Add(bar);
+        var progressDialog = new ThemedDialog { Title = $"正在导入 {targetId}", Content = panel, CloseButtonText = "取消" };
+        var busy = true;
+        progressDialog.Closing += (_, e) => { if (busy) { e.Cancel = true; operation.Cancel(); status.Text = "正在取消…"; } };
+        var shown = progressDialog.ShowAsync(owner);
+        var progress = new Progress<BatchProgress>(p => { status.Text = p.Stage; bar.IsIndeterminate = false; bar.Value = p.Percentage; });
+        try
+        {
+            return await Task.Run(() => InstallPackageAsync(packPath, targetId, settings, services.Download, services.Manifest,
+                services.Installer, services.Java, progress, operation.Token), operation.Token);
+        }
+        finally { busy = false; progressDialog.Close(); await shown; }
+    }
+
+    private static void ValidateDependencies(MrPackPackageInfo info)
+    {
+        if (info.FormatVersion != 1) throw new NotSupportedException($"不支持的 Modrinth 整合包格式版本：{info.FormatVersion}");
+        if (string.IsNullOrWhiteSpace(info.GameVersion)) throw new InvalidDataException("整合包没有声明 Minecraft 版本，无法创建可启动实例。");
+        var loaders = info.Dependencies.Keys.Where(k => k != "minecraft").ToArray();
+        if (loaders.Any(k => k is not ("fabric-loader" or "quilt-loader" or "forge" or "neoforge")) || loaders.Length > 1)
+            throw new NotSupportedException("此整合包声明了不支持的加载器依赖。");
+        if (info.Dependencies.Values.Any(string.IsNullOrWhiteSpace)) throw new InvalidDataException("整合包依赖版本为空。");
+    }
+
+    // Publish a discoverable instance only after files and its actual parent have installed.
+    public static async Task<string> InstallPackageAsync(string packPath, string targetId, LauncherSettings settings,
+        DownloadService download, ManifestService manifest, InstallerService installer, JavaService java,
+        IProgress<BatchProgress>? progress = null, CancellationToken ct = default)
+    {
+        if (!InstanceLayout.IsValidVersionId(targetId)) throw new ArgumentException("无效的实例名称。", nameof(targetId));
+        await ImportGate.WaitAsync(ct);
+        string? staging = null;
+        try
+        {
+            var packs = new MrPackInstallerService(download);
+            var info = packs.ReadPackageInfo(packPath);
+            ValidateDependencies(info);
+            var versions = Path.GetFullPath(Path.Combine(settings.DotMinecraft, "versions"));
+            var destination = Path.Combine(versions, targetId);
+            if (Directory.Exists(destination) || File.Exists(destination)) throw new IOException("同名版本已存在，未覆盖现有内容。");
+            ct.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(versions);
+            staging = Path.Combine(versions, ".starcloud-import-" + Guid.NewGuid().ToString("N"));
+            var result = await packs.InstallAsync(packPath, settings, staging, progress: progress, ct: ct);
+            var game = result.GameVersion;
+            if (!installer.IsInstalled(settings.DotMinecraft, game))
+            {
+                var entry = (await manifest.GetManifestAsync(false, ct)).Versions.FirstOrDefault(v => v.Id == game)
+                    ?? throw new InvalidDataException($"官方版本清单中没有整合包需要的 Minecraft {game}。");
+                await installer.InstallVanillaAsync(game, entry.Url, settings, progress, ct);
+                if (!installer.IsInstalled(settings.DotMinecraft, game)) throw new IOException("Minecraft 依赖安装不完整。");
+                VersionVisibility.MarkDependency(settings.DotMinecraft, game);
+            }
+            var parent = game;
+            if (result.Dependencies.TryGetValue("fabric-loader", out var fabric))
+            {
+                parent = $"fabric-loader-{fabric}-{game}";
+                if (!installer.IsInstalled(settings.DotMinecraft, parent))
+                { await installer.InstallFabricAsync(game, fabric, settings, progress, ct); VersionVisibility.MarkDependency(settings.DotMinecraft, parent); }
+            }
+            else if (result.Dependencies.TryGetValue("quilt-loader", out var quilt))
+            {
+                parent = $"quilt-loader-{quilt}-{game}";
+                if (!installer.IsInstalled(settings.DotMinecraft, parent))
+                { await installer.InstallQuiltAsync(game, quilt, settings, progress, ct); VersionVisibility.MarkDependency(settings.DotMinecraft, parent); }
+            }
+            else if (result.Dependencies.ContainsKey("forge") || result.Dependencies.ContainsKey("neoforge"))
+            {
+                var forge = result.Dependencies.TryGetValue("forge", out var build);
+                build ??= result.Dependencies["neoforge"];
+                var predicted = forge ? $"{game}-forge-{build}" : $"neoforge-{build}";
+                parent = predicted;
+                if (!installer.IsInstalled(settings.DotMinecraft, parent))
+                {
+                    var version = await installer.LoadVersionAsync(settings.DotMinecraft, game);
+                    var major = JavaRequirement.Resolve(game, version.JavaVersion);
+                    var url = forge ? ForgeInstallerService.ForgeInstallerUrl(game, build) : ForgeInstallerService.NeoForgeInstallerUrl(game, build);
+                    parent = await new ForgeInstallerService(download, java).InstallViaInstallerAsync(url, game, major, settings, progress, ct) ?? predicted;
+                    if (installer.IsInstalled(settings.DotMinecraft, parent)) VersionVisibility.MarkDependency(settings.DotMinecraft, parent);
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+            if (!installer.IsInstalled(settings.DotMinecraft, parent)) throw new IOException($"依赖版本 {parent} 没有安装完成，整合包未标记为安装成功。");
+            var json = JsonSerializer.Serialize(new { id = targetId, inheritsFrom = parent, type = "release" });
+            await File.WriteAllTextAsync(Path.Combine(staging, targetId + ".json"), json, ct);
+            ct.ThrowIfCancellationRequested();
+            Directory.Move(staging, destination); staging = null;
+            var profiles = new InstanceSettingsStore(settings.DotMinecraft);
+            profiles.Set(targetId, new VersionProfile { Isolation = "isolated" }); profiles.Save();
+            return targetId;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && staging is not null && Directory.Exists(staging))
+        { throw new IOException($"{ex.Message} 部分文件保留在：{staging}", ex); }
+        finally { ImportGate.Release(); }
+    }
+}

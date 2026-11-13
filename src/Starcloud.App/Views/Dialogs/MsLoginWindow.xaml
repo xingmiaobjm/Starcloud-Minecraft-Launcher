@@ -1,0 +1,29 @@
+<Window x:Class="Starcloud.App.Views.Dialogs.MsLoginWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
+        Title="登录 Microsoft 账户" Width="510" Height="370" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="28" RowDefinitions="Auto,*,Auto" RowSpacing="20">
+    <StackPanel Spacing="8">
+      <TextBlock Text="登录 Microsoft 账户" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="在浏览器中打开微软验证网站，输入下面的设备码并完成授权。"
+                 TextWrapping="Wrap" Classes="secondary" />
+    </StackPanel>
+    <StackPanel Grid.Row="1" Spacing="14" VerticalAlignment="Center">
+      <Border Classes="surface" Padding="16,12">
+        <SelectableTextBlock x:Name="CodeText" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" />
+      </Border>
+      <SelectableTextBlock x:Name="VerificationUriText" HorizontalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+        <Button x:Name="BrowserButton" Content="打开验证网站" Classes="accent" Click="Browser_Click" IsEnabled="False" />
+        <Button x:Name="CopyButton" Content="复制设备码" Click="Copy_Click" IsEnabled="False" />
+      </StackPanel>
+    </StackPanel>
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <s:ProgressRing x:Name="WaitRing" Width="20" Height="20" IsIndeterminate="True" />
+      <TextBlock x:Name="StatusText" Grid.Column="1" Text="正在获取设备码…" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" />
+      <Button Grid.Column="2" Content="取消" Click="Cancel_Click" />
+    </Grid>
+  </Grid>
+</Window>

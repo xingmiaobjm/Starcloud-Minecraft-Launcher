@@ -1,0 +1,149 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Starcloud.App"
+        xmlns:vm="using:Starcloud.App.ViewModels"
+        xmlns:ctrl="using:Starcloud.App.Views.Controls"
+        xmlns:sc="using:Stellaria.Controls.Controls"
+        x:Class="Starcloud.App.MainWindow"
+        Title="Starcloud Minecraft Launcher" Width="1280" Height="800" MinWidth="920" MinHeight="620"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True"
+        CanResize="False" CanMaximize="False" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppPaneBackgroundBrush}">
+  <Window.Styles>
+    <Style Selector="ListBox.shell-nav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.shell-nav > ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="{ReflectionBinding NavigationMargin}" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.shell-nav > ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="ListBox.shell-nav > ListBoxItem /template/ Border#SelectionIndicator">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.caption">
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Height" Value="48" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <sc:HoverSurface Width="32" Height="32" CornerRadius="8"
+                             Background="{DynamicResource AppPaneBackgroundBrush}"
+                             PointerSource="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </sc:HoverSurface>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBlock.navigation-label">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.expanded TextBlock.navigation-label">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </Window.Styles>
+  <Window.Resources>
+    <DataTemplate x:Key="NavigationTemplate" x:DataType="local:ShellRoute">
+      <Grid ColumnDefinitions="20,*" Margin="8,0" Height="32" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+        <TextBlock Grid.Column="1" Classes="navigation-label" Text="{Binding Name}" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="14" TextTrimming="CharacterEllipsis" />
+        <Border Height="1" Background="{DynamicResource AppBorderBrush}" VerticalAlignment="Top" Margin="-8,-10,-8,0" IsVisible="{Binding IsSectionStart}"/>
+        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource ScIconFont}" FontWeight="Normal"
+                   FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasGlyph}" />
+        <ctrl:BrandMark Small="True" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsNova}"/>
+        <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLab}">
+          <Canvas Width="24" Height="24">
+            <Canvas RenderTransformOrigin="12,12"><Canvas.RenderTransform><MatrixTransform Matrix="1.4,0,0,1.4,-4.8,-4.8"/></Canvas.RenderTransform>
+              <Path Data="M9,3.5 L15,3.5 M10,3.5 L10,9.2 L5.6,17.4 A2.4,2.4 0 0 0 7.8,20.5 L16.2,20.5 A2.4,2.4 0 0 0 18.4,17.4 L14,9.2 L14,3.5 M6.9,15.4 L17.1,15.4" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round"/>
+              <Ellipse Canvas.Left="9.5" Canvas.Top="17.1" Width="1.8" Height="1.8" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.3"/>
+              <Ellipse Canvas.Left="13.1" Canvas.Top="17.9" Width="1.4" Height="1.4" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.3"/>
+            </Canvas>
+          </Canvas>
+        </Viewbox>
+        <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsProjection}">
+          <Canvas Width="24" Height="24">
+            <Path Data="M12,2.8 L18.8,6.7 L18.8,14.1 L12,18 L5.2,14.1 L5.2,6.7 Z M5.2,6.7 L12,10.6 L18.8,6.7 M12,10.6 L12,18" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round" RenderTransform="matrix(1.3,0,0,1.3,-3.6,-3.6)"/>
+            <Path Data="M6.4,20.5 L17.6,20.5" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.3" StrokeDashArray="1.7,2" StrokeLineCap="Round" RenderTransform="matrix(1.3,0,0,1.3,-3.6,-3.6)"/>
+          </Canvas>
+        </Viewbox>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
+  <Grid RowDefinitions="48,*">
+    <sc:AcrylicBackdrop x:Name="CardBackdrop" Grid.RowSpan="2" IsHitTestVisible="False">
+      <Grid Background="{DynamicResource AppPaneBackgroundBrush}" RowDefinitions="48,*" ColumnDefinitions="48,*">
+        <Image x:Name="WallpaperImage" Grid.RowSpan="2" Grid.ColumnSpan="2" Stretch="UniformToFill"/>
+        <Border x:Name="WallpaperMask" Grid.RowSpan="2" Grid.ColumnSpan="2"/>
+        <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"/>
+      </Grid>
+    </sc:AcrylicBackdrop>
+    <Grid x:Name="TitleBar" ColumnDefinitions="*,Auto" Background="{DynamicResource AppPaneBackgroundBrush}"
+          PointerPressed="TitleBar_PointerPressed">
+      <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
+        <ctrl:BrandMark Width="22" Height="22" />
+        <TextBlock Text="Starcloud" FontSize="14" VerticalAlignment="Center" />
+        <Border CornerRadius="6" Padding="6,2" Background="{DynamicResource ControlFillColorSecondaryBrush}" VerticalAlignment="Center"><TextBlock x:Name="VersionBadgeText" FontSize="11" Classes="secondary" VerticalAlignment="Center" /></Border>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Nova" Click="Shortcut_Click" ToolTip.Tip="Nova">
+          <Border Width="32" Height="32" CornerRadius="8" Background="#40FFFFFF" BorderBrush="#A0FFFFFF" BorderThickness="1"><ctrl:BrandMark Small="True" Width="15" Height="15" /></Border>
+        </Button>
+        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Tasks" Click="Shortcut_Click" ToolTip.Tip="调度中心" VerticalContentAlignment="Center">
+          <Border Width="32" Height="32" CornerRadius="8" Background="#40FFFFFF" BorderBrush="#14000000" BorderThickness="1"><TextBlock FontFamily="{StaticResource ScIconFont}" Text="&#xEC89;" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+        </Button>
+        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,8,0" Tag="Accounts" Click="Shortcut_Click" ToolTip.Tip="账户" VerticalContentAlignment="Center">
+          <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
+            <Grid x:Name="ShellAccount" x:DataType="vm:ShellAccountViewModel">
+              <TextBlock FontFamily="{StaticResource ScIconFont}" Text="&#xEB8F;" FontSize="15" IsVisible="{Binding !HasSession}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Initial}" FontSize="13" IsVisible="{Binding HasSession}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Source="{Binding Avatar}" IsVisible="{Binding HasAvatar}" Stretch="UniformToFill"/>
+            </Grid>
+          </Border>
+        </Button>
+        <Button x:Name="MinimizeButton" Classes="caption" Click="MinimizeButton_Click" ToolTip.Tip="最小化" AutomationProperties.Name="最小化"><PathIcon Width="10" Height="1" Data="M0,0 H10 V1 H0 Z" /></Button>
+        <Button x:Name="CloseButton" Classes="caption" Click="CloseButton_Click" ToolTip.Tip="关闭" AutomationProperties.Name="关闭"><PathIcon Width="10" Height="10" Data="M0,0 H1.2 L10,8.8 V10 H8.8 L0,1.2 Z M8.8,0 H10 V1.2 L1.2,10 H0 V8.8 Z" /></Button>
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="48,*">
+      <Grid x:Name="NavigationPane" Grid.ColumnSpan="2" ZIndex="2" Width="48" HorizontalAlignment="Left" RowDefinitions="Auto,*,Auto" Background="{DynamicResource AppPaneBackgroundBrush}">
+        <Grid.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Width" Duration="0:0:0.25" Easing="CubicEaseInOut"/>
+          </Transitions>
+        </Grid.Transitions>
+        <Button x:Name="NavigationToggle" Classes="subtle" Width="40" Height="40" HorizontalAlignment="Left" Margin="4,4,4,0" Padding="0" Click="NavigationToggle_Click" ToolTip.Tip="导航" AutomationProperties.Name="展开或收起导航">
+          <Path Width="16" Height="12" Data="M0,1 H16 M0,6 H16 M0,11 H16" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1" Stretch="Fill"/>
+        </Button>
+        <sc:StellariaList x:Name="NavigationList" Grid.Row="1" Classes="shell-nav" Margin="4,0"
+                         ItemTemplate="{StaticResource NavigationTemplate}" ItemFeatherEnter="False"
+                         SelectionBarWidth="3" SelectionBarBrush="#FFB900" />
+        <sc:StellariaList x:Name="FooterList" Grid.Row="2" Classes="shell-nav" Margin="4,0,4,8"
+                         ItemTemplate="{StaticResource NavigationTemplate}" ItemFeatherEnter="False"
+                         SelectionBarWidth="3" SelectionBarBrush="#FFB900" />
+      </Grid>
+      <Grid Grid.Column="1">
+        <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </Grid>
+      <Border x:Name="NavigationDismissLayer" Grid.Column="1" ZIndex="1" Background="Transparent" IsVisible="False" PointerPressed="NavigationDismiss_PointerPressed" />
+    </Grid>
+    <ContentControl x:Name="ModalOverlayHost" Grid.RowSpan="2" ZIndex="10" IsVisible="False" KeyboardNavigation.TabNavigation="Cycle" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  </Grid>
+</Window>

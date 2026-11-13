@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.SettingsPage" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.settingsCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+        <Style Selector="TextBlock.sectionTitle"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="14"/></Style>
+        <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="TextBlock.label"><Setter Property="Width" Value="86"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style Selector="StackPanel.heading"><Setter Property="Orientation" Value="Horizontal"/><Setter Property="Spacing" Value="8"/><Setter Property="Margin" Value="0,0,0,4"/></Style>
+        <Style Selector="Border.spine"><Setter Property="Width" Value="3"/><Setter Property="Height" Value="14"/><Setter Property="CornerRadius" Value="2"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
+        <Style Selector="ListBox.categories ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="9"/></Style>
+        <Style Selector="ListBox.wallpapers ListBoxItem"><Setter Property="Padding" Value="2"/><Setter Property="Margin" Value="0,0,3,0"/><Setter Property="CornerRadius" Value="5"/></Style>
+        <Style Selector="ListBox.wallpapers ListBoxItem:selected"><Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/><Setter Property="BorderThickness" Value="2"/></Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280" ColumnDefinitions="180,16,*" RowDefinitions="Auto,*">
+        <Grid.Transitions>
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Grid.Transitions>
+        <TextBlock x:Name="SettingsError" Grid.ColumnSpan="3" IsVisible="False" Foreground="#BD392E" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,12,0,0">
+            <ListBox x:Name="CategoryList" Classes="categories category-nav" SelectedIndex="0" SelectionChanged="Category_SelectionChanged" Background="Transparent">
+                <ListBoxItem Tag="General"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEC04;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="通用"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="Game"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEC20;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="游戏"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="Java"><StackPanel Orientation="Horizontal" Spacing="12"><Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.25" StrokeJoin="Round" StrokeLineCap="Round" VerticalAlignment="Center" Data="M1.9,7.2 L12.7,7.2 L11.4,13.4 L3.2,13.4 Z M12.3,9 C14.2,9 14.2,12.7 11.5,13.1 M5.3,6 C5.3,4.4 6.5,4.4 6.5,2.6 M8.5,6 C8.5,4.4 9.7,4.4 9.7,2.6"/><TextBlock Text="Java"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="Download"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xE90C;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="下载与资源"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="Cross"><StackPanel Orientation="Horizontal" Spacing="12"><Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource AppTextBrush}" StrokeThickness="1.25" StrokeJoin="Round" StrokeLineCap="Round" VerticalAlignment="Center" Data="M1.5,3.5 L9.5,3.5 L9.5,10.5 L1.5,10.5 Z M4.4,13.5 L6.6,13.5 M5.5,10.5 L5.5,13.5 M11.5,6.5 L14.5,6.5 L14.5,13.5 L11.5,13.5 Z M10,8.2 C11.6,8.6 11.6,11.4 10,11.8"/><TextBlock Text="跨设备"/></StackPanel></ListBoxItem>
+            </ListBox>
+        </Border>
+        <ScrollViewer x:Name="SectionScroll" Grid.Row="1" Grid.Column="2" Margin="0,12,0,12" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="SettingsSections" Spacing="16" IsEnabled="False">
+                <StackPanel x:Name="SectionGeneral" Spacing="16">
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="日志" Classes="sectionTitle"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="日志强度" Classes="label"/><ComboBox x:Name="LogIntensityBox" Width="180"><ComboBoxItem Tag="0" Content="普通"/><ComboBoxItem Tag="1" Content="详细"/><ComboBoxItem Tag="2" Content="调试（全部细节）"/></ComboBox></StackPanel>
+                        <TextBlock Text="详细=关键路径补充来源与耗时；调试=逐请求/逐分片全部细节。日志在 %APPDATA%\starcloud-launcher\logs。" Classes="hint"/>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="主题外观" Classes="sectionTitle"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="外观" Classes="label"/><ComboBox x:Name="ThemeCombo" Width="160"><ComboBoxItem Tag="system" Content="跟随系统"/><ComboBoxItem Tag="light" Content="浅色"/><ComboBoxItem Tag="dark" Content="深色"/></ComboBox></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="界面动效" Classes="label"/><ComboBox x:Name="MotionCombo" Width="160"><ComboBoxItem Tag="minimal" Content="极少"/><ComboBoxItem Tag="lite" Content="较少"/><ComboBoxItem Tag="balanced" Content="均衡"/><ComboBoxItem Tag="full" Content="全部"/></ComboBox></StackPanel>
+                        <TextBlock Text="选择适合当前设备的动效等级。" Classes="hint" Margin="94,0,0,0"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="界面语言" Classes="label"/><ComboBox x:Name="LanguageCombo" Width="160"><ComboBoxItem Tag="zh-CN" Content="简体中文"/><ComboBoxItem Tag="en-US" Content="English"/></ComboBox></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="主页版本列表" Classes="label"/><ComboBox x:Name="HomeModeCombo" Width="160"><ComboBoxItem Tag="installed" Content="已安装的版本"/><ComboBoxItem Tag="favorites" Content="收藏的版本"/><ComboBoxItem Tag="pinned" Content="置顶的版本"/></ComboBox></StackPanel>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="背景与外观" Classes="sectionTitle"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="背景" Classes="label"/><ComboBox x:Name="BackgroundCombo" Width="160"><ComboBoxItem Tag="none" Content="关闭（纯毛玻璃）"/><ComboBoxItem Tag="builtin" Content="内置壁纸"/><ComboBoxItem Tag="file" Content="本地图片"/></ComboBox></StackPanel>
+                        <ListBox x:Name="WallpaperList" Classes="wallpapers" Background="Transparent" SelectionChanged="Wallpaper_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        </ListBox>
+                        <StackPanel x:Name="LocalImagePanel" Orientation="Horizontal" Spacing="8"><TextBlock Text="图片文件" Classes="label"/><Button Content="选择图片…" Click="PickImage_Click"/><TextBlock x:Name="ImagePathText" Classes="hint" VerticalAlignment="Center" MaxWidth="360"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="模糊强度" Classes="label"/><Slider x:Name="BlurSlider" Width="240" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True"/><TextBlock x:Name="BlurText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="不透明度" Classes="label"/><Slider x:Name="OpacitySlider" Width="240" Minimum="0.2" Maximum="1"/><TextBlock x:Name="OpacityText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="毛玻璃强度" Classes="label"/><Slider x:Name="MaskSlider" Width="240" Minimum="0" Maximum="1"/><CheckBox x:Name="MaskFollowCheck" Content="跟随主题"/></StackPanel>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="账户与软件更新" Classes="sectionTitle"/></StackPanel>
+                        <ToggleSwitch x:Name="WalkToggle" Content="账户页走路动画"/><ToggleSwitch x:Name="EmbeddedLoginToggle" Content="使用内置登录窗口"/><ToggleSwitch x:Name="AutoUpdateToggle" Content="自动检查更新"/>
+                    </StackPanel></Border>
+                </StackPanel>
+                <StackPanel x:Name="SectionGame" Spacing="16" IsVisible="False">
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="内存分配" Classes="sectionTitle"/></StackPanel>
+                        <TextBlock Text="最大内存（整数 GB）" FontSize="12"/><Grid ColumnDefinitions="*,Auto"><Slider x:Name="MemorySlider" Minimum="1" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True"/><TextBlock x:Name="MemoryText" Grid.Column="1" Width="72" TextAlignment="Right" VerticalAlignment="Center"/></Grid>
+                        <TextBlock x:Name="MemoryHint" Classes="hint"/>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="启动可靠性" Classes="sectionTitle"/></StackPanel>
+                        <ToggleSwitch x:Name="AutoRetryToggle" Content="启动失败自动重试一次"/><ToggleSwitch x:Name="GameLogToggle" Content="启动后显示游戏日志"/><ToggleSwitch x:Name="IsolationToggle" Content="默认版本隔离"/><ToggleSwitch x:Name="TokenPersistToggle" Content="加密保存正版登录令牌"/>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="默认窗口" Classes="sectionTitle"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="宽 × 高" Classes="label"/><NumericUpDown x:Name="WindowWidthBox" Minimum="320" Maximum="16384" Increment="1" Width="125"/><TextBlock Text="×" VerticalAlignment="Center"/><NumericUpDown x:Name="WindowHeightBox" Minimum="240" Maximum="16384" Increment="1" Width="125"/></StackPanel>
+                        <ToggleSwitch x:Name="FullscreenToggle" Content="默认全屏"/>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="启动参数" Classes="sectionTitle"/></StackPanel>
+                        <ToggleSwitch x:Name="BuiltinJvmToggle" Content="使用内置 JVM 优化参数"/><TextBlock Text="额外 JVM 参数（每行一项）" Classes="hint"/><TextBox x:Name="JvmArgsBox" AcceptsReturn="True" MinHeight="90" TextWrapping="Wrap"/>
+                    </StackPanel></Border>
+                </StackPanel>
+                <StackPanel x:Name="SectionJava" Spacing="16" IsVisible="False">
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="Java 运行时" Classes="sectionTitle"/></StackPanel>
+                        <TextBlock Text="留空时由 Core 按游戏版本自动选择 Java。也可指定本机 java 可执行文件。" Classes="hint"/><TextBox x:Name="JavaPathBox" Watermark="自动选择"/>
+                        <Button x:Name="ScanJavaButton" Content="扫描本机 Java" Click="ScanJava_Click"/><ComboBox x:Name="JavaRuntimeCombo" MinWidth="300" SelectionChanged="JavaRuntime_SelectionChanged" IsVisible="False"/>
+                        <TextBlock x:Name="JavaStatus" Classes="hint"/>
+                    </StackPanel></Border>
+                </StackPanel>
+                <StackPanel x:Name="SectionDownload" Spacing="16" IsVisible="False">
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="下载与资源" Classes="sectionTitle"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="并发下载数" Classes="label"/><NumericUpDown x:Name="ConcurrencyBox" Minimum="1" Maximum="128" Increment="1" Width="140"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="失败重试次数" Classes="label"/><NumericUpDown x:Name="RetriesBox" Minimum="0" Maximum="20" Increment="1" Width="140"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="下载源" Classes="label"/><ComboBox x:Name="DownloadSourceCombo" Width="240"><ComboBoxItem Tag="auto" Content="自动（多源聚合）"/><ComboBoxItem Tag="official" Content="官方"/><ComboBoxItem Tag="fastmirror" Content="FastMirror"/><ComboBoxItem Tag="sjtu" Content="上海交大"/><ComboBoxItem Tag="starcloud" Content="Starcloud"/><ComboBoxItem Tag="custom" Content="自定义"/><ComboBoxItem Tag="bmclapi" Content="BMCLAPI"/><ComboBoxItem Tag="rainyun" Content="Rainyun"/></ComboBox></StackPanel>
+                        <TextBox x:Name="CustomMirrorBox" Watermark="自定义镜像 https://…"/>
+                        <ToggleSwitch x:Name="ResourceCacheToggle" Content="启用资源缓存"/><ToggleSwitch x:Name="ModDependenciesToggle" Content="自动安装模组依赖"/>
+                    </StackPanel></Border>
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="网络代理" Classes="sectionTitle"/></StackPanel>
+                        <ComboBox x:Name="ProxyModeCombo" Width="200"><ComboBoxItem Tag="system" Content="跟随系统"/><ComboBoxItem Tag="direct" Content="直接连接"/><ComboBoxItem Tag="custom" Content="自定义代理"/></ComboBox>
+                        <TextBox x:Name="ProxyUrlBox" Watermark="http://127.0.0.1:7890"/>
+                    </StackPanel></Border>
+                </StackPanel>
+                <StackPanel x:Name="SectionCross" Spacing="16" IsVisible="False">
+                    <Border Classes="settingsCard"><StackPanel Spacing="12">
+                        <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="跨设备与 P2P" Classes="sectionTitle"/></StackPanel>
+                        <TextBlock Text="设备名称" Classes="hint"/><TextBox x:Name="DeviceNameBox"/>
+                        <ToggleSwitch x:Name="DeviceLinkToggle" Content="启用设备互联"/><ToggleSwitch x:Name="P2pToggle" Content="下载时优先从局域网设备取文件"/><ToggleSwitch x:Name="P2pCrossToggle" Content="传递优化（允许跨账号取已校验文件）"/>
+                        <TextBlock Text="此处保存设备互联偏好；在线设备状态由设备页面提供。" Classes="hint"/>
+                    </StackPanel></Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
+

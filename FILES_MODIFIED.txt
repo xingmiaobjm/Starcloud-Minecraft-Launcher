@@ -1,0 +1,24 @@
+修改的 Services 层文件 (共 21 个):
+
+[*] AcrylicBackdropHost.cs - 已迁移
+[✓] AppearanceService.cs - 无需修改
+[*] AppServices.cs - 已迁移
+[✓] DxgiNative.cs - 无需修改
+[*] FrameProbe.cs - 已迁移
+[*] FriendsRuntime.cs - 已迁移
+[*] GameCaptureService.cs - 已迁移
+[✓] IconFont.cs - 无需修改
+[*] LinkProbes.cs - 已迁移
+[*] MotionFx.cs - 已迁移
+[✓] MotionMaterials.cs - 无需修改
+[*] MotionService.cs - 已迁移
+[*] NoticeFx.cs - 已迁移
+[*] NovaHostActions.cs - 已迁移
+[*] NovaRuntime.cs - 已迁移
+[*] PluginHostActions.cs - 已迁移
+[✓] PluginService.cs - 无需修改
+[✓] RecordingService.cs - 无需修改
+[*] RoomRuntime.cs - 已迁移
+[✓] SystemSaveFileDialog.cs - 无需修改
+[*] UpdateStartup.cs - 已迁移
+
