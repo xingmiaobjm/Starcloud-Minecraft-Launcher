@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sc="using:Stellaria.Controls.Controls"
              xmlns:vm="using:Starcloud.App.ViewModels"
@@ -83,9 +83,9 @@
           </Grid>
         </StackPanel>
       </Border>
-      <Border Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
+      <Border x:Name="ListSurface" Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
         <Grid>
-          <sc:StellariaList Classes="downloadEntries" IsVisible="{Binding IsVanilla}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="可安装的 Minecraft 版本">
+          <sc:StellariaList x:Name="VanillaList" Classes="downloadEntries" IsVisible="{Binding IsVanilla}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="可安装的 Minecraft 版本">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:DownloadEntry">
                 <Button Classes="downloadRow" Tag="{Binding}" Click="Entry_Click" ToolTip.Tip="{Binding ActionLabel}">
@@ -98,7 +98,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </sc:StellariaList>
-          <sc:StellariaList Classes="downloadEntries" IsVisible="{Binding IsCommunity}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="社区资源搜索结果">
+          <sc:StellariaList x:Name="CommunityList" Classes="downloadEntries" IsVisible="{Binding IsCommunity}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="社区资源搜索结果">
             <ListBox.ItemTemplate><DataTemplate x:DataType="vm:DownloadEntry">
               <Button Classes="downloadRow" Padding="12,10" MinHeight="68" Tag="{Binding}" Click="Entry_Click" ToolTip.Tip="{Binding ActionLabel}">
                 <Grid ColumnDefinitions="48,12,*">

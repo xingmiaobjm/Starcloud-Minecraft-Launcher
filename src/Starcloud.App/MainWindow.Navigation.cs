@@ -3,8 +3,8 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Threading;
 using Starcloud.App.Services;
+using Starcloud.App.Shell;
 using Starcloud.App.Views;
-using Stellaria.Controls.Animations;
 
 namespace Starcloud.App;
 
@@ -90,7 +90,7 @@ public partial class MainWindow
             if (_shellClosePending || _windowLifetime.IsCancellationRequested) return;
 
             if (route?.Id == "Logs" && context == "game") LogsPage.OpenGameSourceOnNextLoad = true;
-            AnimatePageTransition(target);
+            AnimatePageTransition(target, IsForwardNavigation(route?.Id));
             CurrentPage = route?.Id ?? "VersionDetail";
             if (route is not null)
             {
@@ -149,20 +149,32 @@ public partial class MainWindow
 
 
     /// <summary>
-    /// 页面切换：同步提交内容，入场动画异步播放。
-    /// 导航契约要求普通路由同步完成（无头测试/构造期动画时钟不走），
-    /// 所以这里绝不能 await 动画；StellariaAnim 在结束/取消时都会落到终值。
+    /// 页面切换：同步提交内容，视觉上旧页快照先羽化离场、新页再从相反方向进场。
+    /// 方向由侧栏顺序决定（目标在下 → 旧页向上离开，目标在上 → 旧页向下离开）。
     /// </summary>
-    private void AnimatePageTransition(Control newContent)
+    private void AnimatePageTransition(Control newContent, bool forward)
     {
-        _pageHost.Content = newContent;
+        PageTransitionAnimator.Play(this, _pageHost, _pageHost.Content as Control, newContent, forward);
+    }
 
-        if (newContent is null) return;
-        _ = StellariaAnim.EnterAsync(
-            newContent,
-            MotionPresets.PageEnter.With(
-                duration: TimeSpan.FromMilliseconds(200),
-                distance: 16));
+    /// <summary>目标路由在侧栏中位于当前页之下 → 正向（向下）切换。</summary>
+    private bool IsForwardNavigation(string? targetPage)
+    {
+        static int IndexOf(ShellRoute[] routes, string? id)
+        {
+            if (string.IsNullOrEmpty(id)) return -1;
+            // 版本详情从版本页进入，沿用版本页的顺序位置。
+            if (string.Equals(id, "VersionDetail", StringComparison.OrdinalIgnoreCase)) id = "Versions";
+            for (var i = 0; i < routes.Length; i++)
+            {
+                if (string.Equals(routes[i].Id, id, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+            return -1;
+        }
+
+        var from = IndexOf(_routes, CurrentPage);
+        var to = IndexOf(_routes, targetPage);
+        return from < 0 || to < 0 || to > from;
     }    protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (_allowGuardedClose || (_pageHost.Content is not VersionDetailPage &&
