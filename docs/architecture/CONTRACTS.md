@@ -39,6 +39,8 @@ UI / ViewModel
 | `IVersionSnapshotService` | `LauncherViewModel` | Core 快照 → `LocalVersionItem` + Bitmap |
 | `ILauncherReadModel` | MainWindow/页面 | 只读版本/选中/忙碌状态，替代直接读 `AppServices.State` |
 | `IAppRuntime` | Shell | 初始化、retry、shutdown；页面不再调用 `InitializeCoreAsync` |
+| `IContentDownloadSession` / `IContentDownloadSessionFactory` / `IContentDownloadHost` | `ContentDownloadDialog` | 搜索、版本、依赖、下载、安装、存档列表与原始文件下载 |
+| `IAccountWorkspaceService` | 账户页、账户 VM | 账户列表、Starcloud 会话、持久化变更；不暴露 `AccountStore` |
 
 ---
 
@@ -108,6 +110,8 @@ FakeLaunchCoordinator
 FakeVersionManagementService
 FakeGameSessionRegistry
 FakePreflightService
+FakeContentDownloadSession
+FakeAccountWorkspaceService
 ```
 
 页面/ViewModel 测试必须：

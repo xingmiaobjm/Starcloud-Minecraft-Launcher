@@ -11,6 +11,7 @@ namespace Starcloud.App.Services;
 internal sealed class AppAccountWorkspaceService(AppServices services) : IAccountWorkspaceService
 {
     private static readonly SemaphoreSlim Changes = new(1, 1);
+    private readonly object _sessionGate = new();
     private bool _observingSession;
 
     public IReadOnlyList<StoredAccount> Accounts => services.Accounts is { } store ? store.Accounts : [];
@@ -21,8 +22,9 @@ internal sealed class AppAccountWorkspaceService(AppServices services) : IAccoun
     public async Task EnsureInitializedAsync()
     {
         await services.Runtime.EnsureInitializedAsync().ConfigureAwait(false);
-        if (!_observingSession)
+        lock (_sessionGate)
         {
+            if (_observingSession) return;
             _observingSession = true;
             services.StarcloudId.SessionChanged += OnSessionChanged;
         }

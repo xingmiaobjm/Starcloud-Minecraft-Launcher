@@ -1,7 +1,36 @@
 # SCML 架构收口问题清单
 
-> 状态：执行基线（2026-11-15）  
+> 状态：执行基线（2026-11-15），最近更新（2026-11-16）  
 > 目标：契约倒逼实现、UI 去单例、核心链路可替换可测试；不改 UI 视觉。
+
+## 当前状态（2026-11-16）
+
+已完成：
+
+| 项 | 结果 |
+|---|---|
+| `AppServices.State` | 已移除；UI 状态移入 `LauncherUi`，`AppServices` 不再引用 ViewModel |
+| 快照/设置/版本 CRUD/启动/初始化/头像 | 已由 `LauncherViewModel` 经契约注入 |
+| 内容下载窗口 | 只依赖 `IContentDownloadSession` / `IContentDownloadSessionFactory` / `IContentDownloadHost` |
+| 账户工作区 | 持久化逻辑移入 `AppAccountWorkspaceService`；页面/VM 只依赖 `IAccountWorkspaceService` |
+| `AppServices` 数据层 | 磁盘 gate、设置原子写、JSON 校验移入 `AppDataStore` |
+| `MrPackFlow` | 统一走 `IVersionInstallCoordinator`，删除重复加载器分支 |
+| 版本详情 | 文件校验/profile 读写走 `IVersionManagementService` |
+| Kernel | 失败激活清理、`AsyncLocal` 归属、依赖拓扑停止、`ProviderOf` 优先级、异步 `Get/TryGet/GetAll`、`Depends` 版本范围 |
+| HITL | Bridge 计划走 `ExecuteConfirmedAsync`；工具有 TTL 与审计；插件宿主只读；Auto/Full 显式确认；自动执行写审计 |
+| 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容与账户新增契约 fake |
+
+仍未完成（按优先级）：
+
+| 项 | 现状 |
+|---|---|
+| `DownloadBrowserViewModel` / `DownloadPage` | 仍直接持有 `AppServices`，下载页搜索/安装尚未契约化 |
+| 其它页面 | `SettingsPage`、`FriendsPage`、`NovaPage`、`ProjectionManagerPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
+| `AppServices` 初始化编排 | 仍在 `InitializeCoreAsync`，尚未拆成独立 `AppBootstrap` |
+| 账户/设置事件 | `SettingsChanged` 仍有页面直接订阅 |
+| 跨平台 | 非 Windows 令牌仍是 Base64；录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建 |
+| 页面注入 | `MainWindow` 仍用无参页面构造，未做完整构造函数注入 |
+| 测试反射 | `_diskGate`、`Settings` 仍有反射访问 |
 
 ---
 
@@ -81,17 +110,18 @@
 | `ILoaderDetector` | AppServices snapshot、Nova、Content session | `SecondGenerationLoaderDetector` 插件 | 已有 |
 | `ILoaderOptionCatalog` | DownloadPage | `LoaderOptionCatalog` 插件 | 已有 |
 | `IVersionInstallCoordinator` | DownloadPage、DownloadBrowserViewModel | `VersionInstallCoordinator` 插件 | 已有 |
-| `ILaunchCoordinator` | LauncherViewModel | `LaunchCoordinator`（App） | 已有，未注入 |
-| `ISettingsStore` | SettingsPage、LauncherViewModel、多页面 | `AppSettingsStore` | 已有，未唯一 |
-| `IVersionSnapshotService` | LauncherViewModel | `AppVersionSnapshotService` | 已有 |
-| `IVersionManagementService` | LauncherViewModel | `AppVersionManagementService` | 已有，未覆盖 rename/copy |
+| `ILaunchCoordinator` | LauncherViewModel | `LaunchCoordinator`（App） | 已注入 |
+| `ISettingsStore` | SettingsPage、LauncherViewModel、多页面 | `AppSettingsStore` | 已有；账户写入已统一，页面仍有直接订阅事件 |
+| `IVersionSnapshotService` | LauncherViewModel | `AppVersionSnapshotService` | 已注入 |
+| `IVersionManagementService` | LauncherViewModel、VersionDetailPage | `AppVersionManagementService` | 已注入；rename/copy 仍在 AppServices |
+| `IContentDownloadSession` / 工厂 / 宿主 | ContentDownloadDialog | `ContentDownloadDialogSession` + App 适配器 | 已注入 |
+| `IAccountWorkspaceService` | AccountsPage、AccountAddPage、AccountDetailPage、账户 VM | `AppAccountWorkspaceService` | 已注入；账户页有默认构造入口 |
+| `IAppRuntime` | 页面初始化 | `AppRuntimeAdapter` | 已有；部分页面仍直接调用 |
 | `IVersionCatalog` | 无生产消费者 | `VersionCatalog` 插件 | 已有，未使用 |
 | `IDownloadEngine` | 无生产消费者 | `DownloadEngineAdapter` 插件 | 已有，未使用 |
 | `IGameSession` | 无 | 无 | 待补 |
 | `IPreflightService` | VersionDetailPage | 无 | 待补 |
-| `IAccountService` | 账户页/工作区 | 无 | 待补 |
-| `IContentLibraryService` | 内容下载 | 无 | 待补 |
-| `IAppRuntime` | 页面初始化 | 无 | 待补 |
+| `IContentBrowserService` | DownloadBrowserViewModel/DownloadPage | 无 | 待补 |
 
 ---
 
