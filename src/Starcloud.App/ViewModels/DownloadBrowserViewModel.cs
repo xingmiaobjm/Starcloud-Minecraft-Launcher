@@ -3,11 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Application.Contracts;
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 using Starcloud.App.Views.Dialogs;
-using Starcloud.App.Views.Shared;
 
 namespace Starcloud.App.ViewModels;
 
@@ -27,9 +28,18 @@ public sealed record DownloadEntry(string Id, string Title, string Description, 
 
 public sealed class DownloadBrowserViewModel : ObservableObject
 {
-    private readonly AppServices _services = AppServices.Instance;
+    private readonly IAppRuntime _runtime;
+    private readonly IVersionCatalog _versions;
+    private readonly IContentSearchService _search;
+    private readonly IVersionInstallCoordinator _installer;
+    private readonly ISettingsStore _settings;
+    private readonly IContentDownloadSessionFactory _contentSessions;
+    private readonly IContentDownloadHost _contentHost;
+    private readonly IModpackImportService _modpacks;
+    private readonly Func<LocalVersionItem?> _selectedTarget;
+    private readonly Func<Task> _refreshLauncher;
     private MinecraftManifest? _manifest;
-    private CancellationTokenSource? _search;
+    private CancellationTokenSource? _searchCts;
     private CancellationTokenSource? _install;
     private string _category = "vanilla";
     private string _query = "";
@@ -44,10 +54,27 @@ public sealed class DownloadBrowserViewModel : ObservableObject
     private int _communityCategoryIndex;
     private int _totalHits;
     private bool _hasMore;
-    private ModrinthService? _mods;
     private readonly List<ModrinthCategory> _communityCategories = new();
     public ObservableCollection<DownloadEntry> Entries { get; } = new();
     public ObservableCollection<string> CommunityCategories { get; } = new() { "全部" };
+
+    /// <summary>默认构造：由组合根装配。</summary>
+    public DownloadBrowserViewModel() : this(new AppDownloadBrowserServices(AppServices.Instance)) { }
+
+    /// <summary>契约注入入口：测试或其它宿主可提供 fake，不启动真实服务图。</summary>
+    public DownloadBrowserViewModel(IDownloadBrowserServices services)
+    {
+        _runtime = services.Runtime;
+        _versions = services.Versions;
+        _search = services.Search;
+        _installer = services.Installer;
+        _settings = services.Settings;
+        _contentSessions = services.ContentSessions;
+        _contentHost = services.ContentHost;
+        _modpacks = services.Modpacks;
+        _selectedTarget = services.SelectedTarget;
+        _refreshLauncher = services.RefreshLauncher;
+    }
     public string GameVersion { get => _gameVersion; set => SetProperty(ref _gameVersion, value); }
     public int LoaderIndex { get => _loaderIndex; set => SetProperty(ref _loaderIndex, value); }
     public int SortIndex { get => _sortIndex; set => SetProperty(ref _sortIndex, value); }
@@ -94,11 +121,11 @@ public sealed class DownloadBrowserViewModel : ObservableObject
     {
         CancelSearch();
         var request = new CancellationTokenSource();
-        _search = request;
+        _searchCts = request;
         var category = _category;
         var query = Query;
         var gameVersion = GameVersionFilter.OrNull(GameVersion);
-        var selected = LauncherUi.State.SelectedVersion;
+        var selected = _selectedTarget();
         var loader = IsMod ? LoaderIndex switch
         {
             0 => selected?.Loader is "fabric" or "forge" or "neoforge" or "quilt" ? selected.Loader : null,
@@ -112,29 +139,28 @@ public sealed class DownloadBrowserViewModel : ObservableObject
         if (!IsInstalling) Status = "正在加载…";
         try
         {
-            await _services.Runtime.EnsureInitializedAsync();
+            await _runtime.EnsureInitializedAsync();
             request.Token.ThrowIfCancellationRequested();
             if (category == "vanilla")
             {
-                var result = await Task.Run(() => _services.Manifest.GetManifestAsync(refresh, request.Token));
+                var result = await Task.Run(() => _versions.GetManifestAsync(refresh, request.Token));
                 request.Token.ThrowIfCancellationRequested();
                 _manifest = result;
                 var icons = await Task.Run(() => (
-                    LocalVersionAssets.LoadVersionIcon(_services.Settings.DotMinecraft, "vanilla", "release", null),
-                    LocalVersionAssets.LoadVersionIcon(_services.Settings.DotMinecraft, "vanilla", "snapshot", null)));
+                    LocalVersionAssets.LoadVersionIcon(_settings.Current.DotMinecraft, "vanilla", "release", null),
+                    LocalVersionAssets.LoadVersionIcon(_settings.Current.DotMinecraft, "vanilla", "snapshot", null)));
                 request.Token.ThrowIfCancellationRequested();
                 ReleaseIcon = icons.Item1;
                 SnapshotIcon = icons.Item2;
                 OnPropertyChanged(nameof(ReleaseIcon)); OnPropertyChanged(nameof(SnapshotIcon));
                 foreach (var name in new[] { nameof(LatestRelease), nameof(LatestSnapshot), nameof(LatestReleaseDate), nameof(LatestSnapshotDate), nameof(HasLatestRelease), nameof(HasLatestSnapshot) }) OnPropertyChanged(name);
                 ApplyVanillaFilter();
-                if (!IsInstalling) Status = _services.Manifest.LastLoadFromCache ? "已加载本地缓存" : "版本列表已更新";
+                if (!IsInstalling) Status = _versions.LastLoadFromCache ? "已加载本地缓存" : "版本列表已更新";
             }
             else
             {
-                var api = _mods ??= new ModrinthService(_services.Download, _services.ResourceCache);
-                var result = await Task.Run(() => api.SearchAsync(query, category, loader, gameVersion, offset: offset, limit: 24, index: sort,
-                    category: categoryFilter, ct: request.Token, forceRefresh: refresh));
+                var result = await Task.Run(() => _search.SearchAsync(query, category, loader, gameVersion, offset: offset,
+                    limit: 24, index: sort, categoryFilter: categoryFilter, forceRefresh: refresh, ct: request.Token));
                 request.Token.ThrowIfCancellationRequested();
                 foreach (var hit in result.Hits)
                     Entries.Add(DownloadEntry.FromProject(hit, category));
@@ -144,7 +170,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
                 // Category metadata is optional; a failure must not hide usable search results.
                 try
                 {
-                    var categories = await api.GetCategoriesAsync(request.Token);
+                    var categories = await _search.GetCategoriesAsync(request.Token);
                     request.Token.ThrowIfCancellationRequested();
                     _communityCategories.Clear();
                     _communityCategories.AddRange(categories.Where(c => c.ProjectType == category).OrderBy(c => c.Name));
@@ -158,10 +184,10 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        catch (Exception ex) { if (ReferenceEquals(_search, request)) Status = $"加载失败：{ex.Message}"; }
+        catch (Exception ex) { if (ReferenceEquals(_searchCts, request)) Status = $"加载失败：{ex.Message}"; }
         finally
         {
-            if (ReferenceEquals(_search, request)) { _search = null; IsLoading = false; }
+            if (ReferenceEquals(_searchCts, request)) { _searchCts = null; IsLoading = false; }
             request.Dispose();
             OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(EmptyMessage));
         }
@@ -228,21 +254,21 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             {
                 if (entry.Project is not { } project) throw new InvalidOperationException("缺少资源项目元信息，请刷新列表后重试。");
                 if (owner is not Window projectOwner) throw new InvalidOperationException("当前窗口无法显示下载详情。");
-                await _services.Runtime.EnsureInitializedAsync();
-                var target = LauncherUi.State.SelectedVersion;
-                var projectDialog = new ContentDownloadDialog(_services, _category, target?.Loader,
-                    target?.BaseVersion ?? InstanceVersion.BaseGameVersion(_services.Settings.DotMinecraft, target?.Id), target?.Id ?? "",
+                await _runtime.EnsureInitializedAsync();
+                var target = _selectedTarget();
+                var projectDialog = new ContentDownloadDialog(_contentSessions, _contentHost, _category, target?.Loader,
+                    target?.BaseVersion ?? InstanceVersion.BaseGameVersion(_settings.Current.DotMinecraft, target?.Id), target?.Id ?? "",
                     onInstalled: () => ApplyVanillaFilter(), initialHit: project);
                 projectDialog.ModpackInstaller = async (path, ct) =>
                 {
-                    await MrPackFlow.ImportAsync(path, projectDialog, _services, ct);
-                    await LauncherUi.State.RefreshAsync();
+                    await _modpacks.ImportAsync(path, projectDialog, ct);
+                    await _refreshLauncher();
                 };
                 await projectDialog.ShowAsync(projectOwner);
                 return;
             }
             if (IsInstalling) { Status = "已有下载正在进行。"; return; }
-            if (_services.VersionInstall.IsInstalled(_services.Settings.DotMinecraft, entry.Id)) { Status = $"{entry.Id} 已安装，未覆盖现有版本。"; return; }
+            if (_installer.IsInstalled(_settings.Current.DotMinecraft, entry.Id)) { Status = $"{entry.Id} 已安装，未覆盖现有版本。"; return; }
             if (owner is not Window window) return;
             var dialog = new Window { Title = "安装 Minecraft", Width = 460, Height = 200, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var confirm = new Button { Content = "安装", Classes = { "accent" } };
@@ -250,7 +276,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             var buttons = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
             buttons.Children.Add(confirm); buttons.Children.Add(cancel);
             var content = new StackPanel { Margin = new Avalonia.Thickness(24), Spacing = 16 };
-            content.Children.Add(new TextBlock { Text = $"安装 {entry.Id} 到：\n{_services.Settings.DotMinecraft}", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            content.Children.Add(new TextBlock { Text = $"安装 {entry.Id} 到：\n{_settings.Current.DotMinecraft}", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
             content.Children.Add(buttons); dialog.Content = content;
             confirm.Click += (_, _) => dialog.Close(true); cancel.Click += (_, _) => dialog.Close(false);
             if (!await dialog.ShowDialog<bool>(window)) return;
@@ -263,10 +289,10 @@ public sealed class DownloadBrowserViewModel : ObservableObject
                     if (ReferenceEquals(_install, operation))
                     { InstallProgress = p.Percentage; Status = $"{entry.Id} · {p.Stage} · {p.Percentage}%"; }
                 });
-                var result = await _services.VersionInstall.InstallAsync(
+                var result = await _installer.InstallAsync(
                     new VersionInstallRequest(entry.Id, entry.Url), progress, operation.Token);
                 Status = $"已创建版本 {result.InstanceId}";
-                await LauncherUi.State.RefreshAsync();
+                await _refreshLauncher();
             }
             catch (OperationCanceledException) when (operation.IsCancellationRequested) { Status = "下载已取消。"; }
             finally { IsInstalling = false; _install = null; operation.Dispose(); }
@@ -274,6 +300,6 @@ public sealed class DownloadBrowserViewModel : ObservableObject
         catch (Exception ex) { Status = $"操作失败：{ex.Message}"; }
     }
 
-    public void CancelSearch() { _search?.Cancel(); }
+    public void CancelSearch() { _searchCts?.Cancel(); }
     public void CancelInstall() { _install?.Cancel(); }
 }

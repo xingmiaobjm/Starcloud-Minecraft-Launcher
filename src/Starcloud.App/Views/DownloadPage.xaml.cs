@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Shared;
@@ -46,7 +47,7 @@ public partial class DownloadPage : UserControl
         [LoaderKind.Quilt] = "quilt",
     };
 
-    private readonly AppServices _services = AppServices.Instance;
+    private readonly IDownloadBrowserServices _services;
     private readonly Dictionary<LoaderKind, LoaderUi> _loaderUi = [];
     private readonly Dictionary<LoaderKind, List<LoaderBuild>?> _builds = [];
     private readonly Dictionary<LoaderKind, string?> _picked = [];
@@ -55,13 +56,19 @@ public partial class DownloadPage : UserControl
     private int _detailToken;
     private bool _loaderUiReady;
 
-    public DownloadBrowserViewModel Browser { get; } = new();
+    public DownloadBrowserViewModel Browser { get; }
 
     private bool _loadedOnce;
 
-    public DownloadPage()
+    /// <summary>默认构造：由组合根装配。</summary>
+    public DownloadPage() : this(new AppDownloadBrowserServices(AppServices.Instance)) { }
+
+    /// <summary>契约注入入口：页面与 Browser 共用同一份契约实例。</summary>
+    public DownloadPage(IDownloadBrowserServices services)
     {
         AvaloniaXamlLoader.Load(this);
+        _services = services;
+        Browser = new DownloadBrowserViewModel(services);
         DataContext = Browser;
         this.FindControl<StackPanel>("CategoryPanel")?.Children.OfType<Button>().FirstOrDefault()?.Classes.Add("active");
         AttachedToVisualTree += OnAttached;
@@ -260,7 +267,7 @@ public partial class DownloadPage : UserControl
             Need<TextBlock>("DetailStateText").Text = "";
             return;
         }
-        var copies = _services.VersionInstall.CountInstalledCopies(_services.Settings.DotMinecraft, entry.Id);
+        var copies = _services.Installer.CountInstalledCopies(_services.Settings.Current.DotMinecraft, entry.Id);
         Need<TextBlock>("DetailStateText").Text = copies switch
         {
             0 => "",
@@ -402,11 +409,11 @@ public partial class DownloadPage : UserControl
         {
             var progress = new Progress<BatchProgress>(Browser.ReportInstall);
             // UI 只提交用例请求；原版、Java、加载器、副本命名、Forge 挂接全在协调器内部。
-            var result = await _services.VersionInstall.InstallAsync(
+            var result = await _services.Installer.InstallAsync(
                 new VersionInstallRequest(entry.Id, entry.Url, Loader: loader), progress, cts.Token);
 
             Browser.EndInstall($"已创建版本 {result.InstanceId}");
-            await LauncherUi.State.RefreshAsync();
+            await _services.RefreshLauncher();
             RefreshDetailState();
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)

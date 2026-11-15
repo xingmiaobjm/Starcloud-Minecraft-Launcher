@@ -18,6 +18,9 @@ public interface IVersionCatalog
 
     /// <summary>枚举本地已安装版本</summary>
     IReadOnlyList<InstalledVersionInfo> ListInstalled(string dotMinecraft);
+
+    /// <summary>上一次清单拉取是否命中本地缓存（下载页显示缓存/更新状态）</summary>
+    bool LastLoadFromCache { get; }
 }
 
 /// <summary>搜索词翻译引擎（中文 → 英文；社区只有英文项目名）</summary>
