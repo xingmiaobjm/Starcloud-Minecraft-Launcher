@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Media;
 using Starcloud.App.Views.Dialogs;
+using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
 
@@ -155,7 +156,7 @@ public partial class ProjectionManagerPage : UserControl
             var actual = await Task.Run(() => workspace.Targets().FirstOrDefault(t => t.VersionId == target.VersionId));
             if (actual is null || !Starcloud.Core.Services.PlatformInfo.PathComparer.Equals(actual.Directory, target.Directory)) throw new IOException("目标已改变，请刷新。");
             Directory.CreateDirectory(actual.Directory);
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(actual.Directory) { UseShellExecute = true });
+            PlatformShell.OpenDirectory(actual.Directory);
         }
         catch (Exception ex) { SetStatus($"打开目标目录失败：{ex.Message}"); }
     }

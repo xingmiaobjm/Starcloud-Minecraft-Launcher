@@ -242,7 +242,7 @@ public partial class LabPage : UserControl
     private void OpenDirectory_Click(object? sender, RoutedEventArgs e)
     {
         if (_projections is null) return;
-        try { var dir = _projections.Directories()[0]; Directory.CreateDirectory(dir); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true }); }
+        try { var dir = _projections.Directories()[0]; Directory.CreateDirectory(dir); PlatformShell.OpenDirectory(dir); }
         catch (Exception ex) { Status($"目录无法打开：{ex.Message}"); }
     }
     private void Reveal_Click(object? sender, RoutedEventArgs e)

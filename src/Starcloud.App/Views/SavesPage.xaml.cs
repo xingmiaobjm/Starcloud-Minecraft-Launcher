@@ -7,7 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Media;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
-using System.Diagnostics;
+using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
 
@@ -133,20 +133,5 @@ public partial class SavesPage : UserControl
         await _model.RunOperationAsync("打开存档目录失败", (_, settings) =>
         { var path = SavesLibraryOperations.SharedDirectory(settings); OpenDirectory(path); return $"已打开共享存档目录：{path}"; });
     }
-    private static void OpenDirectory(string path)
-    {
-        var start = new ProcessStartInfo
-        {
-            FileName = OperatingSystem.IsWindows() ? path : OperatingSystem.IsMacOS() ? "open" : "xdg-open",
-            UseShellExecute = OperatingSystem.IsWindows(), CreateNoWindow = true
-        };
-        if (!OperatingSystem.IsWindows()) start.ArgumentList.Add(path);
-        using var process = Process.Start(start);
-        if (!OperatingSystem.IsWindows())
-        {
-            if (process is null) throw new InvalidOperationException("无法打开文件管理器。");
-            process.WaitForExit();
-            if (process.ExitCode != 0) throw new InvalidOperationException($"文件管理器返回错误 {process.ExitCode}。");
-        }
-    }
+    private static void OpenDirectory(string path) => PlatformShell.OpenDirectory(path);
 }

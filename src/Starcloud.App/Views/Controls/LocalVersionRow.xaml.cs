@@ -5,8 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.ViewModels;
+using Starcloud.Core.Services;
 using Stellaria.Controls.Controls;
-using System.Diagnostics;
 
 namespace Starcloud.App.Views.Controls;
 
@@ -121,26 +121,7 @@ public partial class LocalVersionRow : UserControl
 
     internal static async Task OpenDirectoryAsync(string path)
     {
-        try
-        {
-            await Task.Run(async () =>
-            {
-                if (!Directory.Exists(path)) throw new DirectoryNotFoundException($"目录不存在：{path}");
-                var info = new ProcessStartInfo
-                {
-                    FileName = OperatingSystem.IsWindows() ? path : OperatingSystem.IsMacOS() ? "open" : "xdg-open",
-                    UseShellExecute = OperatingSystem.IsWindows(),
-                    CreateNoWindow = true,
-                };
-                if (!OperatingSystem.IsWindows()) info.ArgumentList.Add(path);
-                using var process = Process.Start(info) ?? throw new InvalidOperationException("无法打开文件管理器。");
-                if (!OperatingSystem.IsWindows())
-                {
-                    await process.WaitForExitAsync();
-                    if (process.ExitCode != 0) throw new InvalidOperationException($"文件管理器返回错误 {process.ExitCode}。");
-                }
-            });
-        }
+        try { await PlatformShell.OpenDirectoryAsync(path); }
         catch (Exception ex) { State.ReportError($"打开目录失败：{ex.Message}"); }
     }
 }

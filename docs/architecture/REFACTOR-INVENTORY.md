@@ -19,6 +19,7 @@
 | Kernel | 失败激活清理、`AsyncLocal` 归属、依赖拓扑停止、`ProviderOf` 优先级、异步 `Get/TryGet/GetAll`、`Depends` 版本范围 |
 | HITL | Bridge 计划走 `ExecuteConfirmedAsync`；工具有 TTL 与审计；插件宿主只读；Auto/Full 显式确认；自动执行写审计 |
 | 令牌保护 | Windows 用 DPAPI；其它平台用 AES-GCM + 用户级密钥文件（Unix 0600），旧 `plain:` 可迁移 |
+| 打开目录/链接 | 统一走 `PlatformShell`（Windows 资源管理器 / macOS open / Linux xdg-open） |
 | 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容与账户新增契约 fake |
 
 仍未完成（按优先级）：

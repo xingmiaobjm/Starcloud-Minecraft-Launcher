@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -529,7 +528,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         try { if (Clipboard is null) throw new NotSupportedException("系统剪贴板不可用。"); await Clipboard.SetTextAsync(hit.Title); Info("已复制名称。"); }
         catch (Exception ex) { Info($"复制失败：{ex.Message}", true); }
     }
-    private void OpenUrl(string url) { try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception ex) { Info($"无法打开链接：{ex.Message}", true); } }
+    private void OpenUrl(string url) { try { PlatformShell.OpenUrl(url); } catch (Exception ex) { Info($"无法打开链接：{ex.Message}", true); } }
     private void Info(string text, bool error = false) { DlInfoBarText.Text = text; DlInfoBarText.Foreground = error ? Brushes.OrangeRed : Foreground; DlInfoBar.IsVisible = true; }
     private static string Count(long value) => value >= 1_000_000 ? $"{value / 1_000_000d:0.#}M" : value >= 1000 ? $"{value / 1000d:0.#}K" : value.ToString();
     private static string Size(long value) => value >= 1024 * 1024 ? $"{value / 1024d / 1024d:0.##} MB" : $"{value / 1024d:0.#} KB";

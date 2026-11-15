@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Projection;
@@ -162,14 +161,7 @@ public sealed class ProjectionPageWorkspace
     public static bool Supported(string path) => Path.GetExtension(path).ToLowerInvariant() is ".litematic" or ".nbt" or ".schematic" or ".schem";
     public static void Reveal(string path)
     {
-        if (!File.Exists(path)) throw new FileNotFoundException("投影文件不存在。", path);
-        if (PlatformInfo.IsWindows)
-        {
-            var info = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-            info.ArgumentList.Add("/select," + Path.GetFullPath(path));
-            Process.Start(info);
-        }
-        else Process.Start(new ProcessStartInfo(Path.GetDirectoryName(Path.GetFullPath(path))!) { UseShellExecute = true });
+        PlatformShell.RevealFile(path);
     }
 
     public static void SaveMetadata(ProjectionInfo source, string name, string author, string description)

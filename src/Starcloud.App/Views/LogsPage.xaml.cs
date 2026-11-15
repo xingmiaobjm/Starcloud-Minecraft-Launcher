@@ -1,6 +1,5 @@
 ﻿using Avalonia.Controls;
 
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Avalonia.Controls.Documents;
 using Avalonia.Interactivity;
@@ -157,7 +156,7 @@ public partial class LogsPage : UserControl
         {
             var directory = IsGame ? LauncherPaths.GameLogsDir : LauncherPaths.LogsDir;
             Directory.CreateDirectory(directory);
-            Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
+            PlatformShell.OpenDirectory(directory);
         }
         catch (Exception ex) { this.FindControl<TextBlock>("LogStatus")!.Text = $"打开日志目录失败：{ex.Message}"; }
     }
