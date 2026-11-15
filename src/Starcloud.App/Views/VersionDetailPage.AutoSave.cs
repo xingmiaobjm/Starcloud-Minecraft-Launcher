@@ -1,3 +1,4 @@
+using Starcloud.App.Services;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -143,7 +144,7 @@ public partial class VersionDetailPage
         if (_autoSaveNeedsRefresh)
         {
             _autoSaveNeedsRefresh = false;
-            try { await Services.State.RefreshAsync(); }
+            try { await LauncherUi.State.RefreshAsync(); }
             catch (Exception error)
             {
                 if (ReferenceEquals(session, _autoSaveSession) && AutoSaveIsCurrent)

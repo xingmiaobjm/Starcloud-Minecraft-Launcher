@@ -35,6 +35,8 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // UI 组合根先于任何页面创建 VM；AppServices 不再持有/创建 ViewModel。
+        LauncherUi.EnsureCreated(AppServices.Instance);
         AvaloniaXamlLoader.Load(this);
         var version = typeof(MainWindow).Assembly
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
@@ -66,12 +68,12 @@ public partial class MainWindow : Window
         _footer.ItemsSource = _routes[^2..];
         _navigation.SelectionChanged += OnNavigationChanged;
         _footer.SelectionChanged += OnNavigationChanged;
-        AppServices.Instance.State.NavigationRequested += OnPageNavigationRequested;
+        LauncherUi.State.NavigationRequested += OnPageNavigationRequested;
         AppServices.Instance.SettingsStore.Changed += OnSettingsChanged;
         Closed += (_, _) =>
         {
             _dismissOverlay?.Invoke();
-            AppServices.Instance.State.NavigationRequested -= OnPageNavigationRequested;
+            LauncherUi.State.NavigationRequested -= OnPageNavigationRequested;
             AppServices.Instance.SettingsStore.Changed -= OnSettingsChanged;
             _windowLifetime.Cancel();
             _profile.Dispose();
@@ -104,7 +106,7 @@ public partial class MainWindow : Window
     {
         try { await ApplyAppearanceAsync(); }
         catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
-        catch (Exception error) { AppServices.Instance.State.ReportError($"应用外观失败：{error.Message}"); }
+        catch (Exception error) { LauncherUi.State.ReportError($"应用外观失败：{error.Message}"); }
     });
 
     public async Task ApplyAppearanceAsync()
@@ -146,7 +148,7 @@ public partial class MainWindow : Window
     private async void OnPageNavigationRequested(string destination, string? context)
     {
         try { await NavigateToPageAsync(destination, context); }
-        catch (Exception error) { AppServices.Instance.State.ReportError(error.Message); }
+        catch (Exception error) { LauncherUi.State.ReportError(error.Message); }
     }
 
     public void NavigateToPage(string pageName)

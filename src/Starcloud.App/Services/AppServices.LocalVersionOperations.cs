@@ -14,7 +14,7 @@ public sealed partial class AppServices
         // The same gate also protects launch/preflight, deletion, profile writes and root changes.
         await OnDiskAsync(() =>
         {
-            if (State.IsBusy) throw new InvalidOperationException("启动器有其他活动操作，请稍后重试。");
+            if (LauncherUi.State.IsBusy) throw new InvalidOperationException("启动器有其他活动操作，请稍后重试。");
             LocalVersionOperations.Apply(source, Settings, newId, copy, copyContent, confirmed);
         });
         if (copy) return;

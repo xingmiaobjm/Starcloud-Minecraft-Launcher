@@ -41,7 +41,7 @@ public sealed class VersionDetailParityTests
     {
         using var fixture = new Fixture();
         await AppServices.InitializeAsync();
-        var state = AppServices.Instance.State;
+        var state = LauncherUi.State;
         try
         {
             var page = new VersionDetailPage();

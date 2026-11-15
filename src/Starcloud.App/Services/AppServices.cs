@@ -25,7 +25,6 @@ public sealed partial class AppServices
     public LaunchAccountService LaunchAccount { get; private set; } = null!;
     public LaunchPreflightService Preflight { get; private set; } = null!;
     public StarcloudIdService StarcloudId { get; private set; } = null!;
-    public LauncherViewModel State { get; }
     public ILaunchCoordinator LaunchCoordinator { get; }
     public ISettingsStore SettingsStore { get; }
     public IVersionSnapshotService Snapshots { get; }
@@ -44,10 +43,10 @@ public sealed partial class AppServices
         Initialization = new AppInitialization(this);
         AccountAvatars = new AppAccountAvatarService(this);
         Runtime = new AppRuntimeAdapter(this);
-        State = new LauncherViewModel(SettingsStore, Snapshots, VersionManagement,
-            LaunchCoordinator, Initialization, AccountAvatars);
     }
-    public static Task InitializeAsync() => Instance.State.InitializeAsync();
+
+    public static Task InitializeAsync() =>
+        LauncherUi.EnsureCreated(Instance).InitializeAsync();
 
     internal Task InitializeCoreAsync()
     {

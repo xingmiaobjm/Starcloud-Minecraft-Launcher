@@ -27,10 +27,10 @@ public static class MrPackFlow
             if (files.Count == 0) return;
             var path = files[0].TryGetLocalPath() ?? throw new InvalidOperationException("请选择本地整合包文件。");
             await ImportAsync(path, window, services, ct);
-            await services.State.RefreshAsync();
+            await LauncherUi.State.RefreshAsync();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { services.State.ReportError($"导入整合包失败：{ex.Message}"); }
+        catch (Exception ex) { LauncherUi.State.ReportError($"导入整合包失败：{ex.Message}"); }
     }
 
     public static async Task<string> ImportAsync(string packPath, Window owner, AppServices services, CancellationToken ct = default)

@@ -29,7 +29,7 @@ public partial class HomePage : UserControl
     private bool _accountCollapsed;
     private HomeLayoutConfig _layout = HomeLayoutConfig.Default();
     private ToolboxWindow? _toolbox;
-    private LauncherViewModel State => AppServices.Instance.State;
+    private LauncherViewModel State => LauncherUi.State;
     public HomePage()
     {
         AvaloniaXamlLoader.Load(this);

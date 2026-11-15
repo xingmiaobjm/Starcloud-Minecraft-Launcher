@@ -75,8 +75,8 @@ public class LauncherSmokeTests
             await AppServices.InitializeAsync();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("Home", window.CurrentPage);
-            Assert.Single(AppServices.Instance.State.InstalledVersions);
-            Assert.Equal("1.20.1", AppServices.Instance.State.InstalledVersions[0].Id);
+            Assert.Single(LauncherUi.State.InstalledVersions);
+            Assert.Equal("1.20.1", LauncherUi.State.InstalledVersions[0].Id);
             var home = Assert.Single(window.GetVisualDescendants().OfType<HomePage>());
             window.NavigateToPage("Versions");
             window.UpdateLayout();

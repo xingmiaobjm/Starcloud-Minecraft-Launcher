@@ -75,7 +75,7 @@ public partial class ContentDownloadDialog : ThemedDialog
     public IReadOnlyList<string> InstalledPaths => _session?.InstalledPaths.AsReadOnly() ?? (IReadOnlyList<string>)Array.Empty<string>();
 
     public ContentDownloadDialog() : this(AppServices.Instance, "mod", null, null,
-        AppServices.Instance.State.SelectedVersion?.Id ?? "", null) { }
+        LauncherUi.State.SelectedVersion?.Id ?? "", null) { }
 
     public ContentDownloadDialog(ModrinthHit initialHit, string kind, string versionId, string? loader = null,
         string? mcVersion = null, Action? onInstalled = null, Func<string, Task>? installModpack = null)

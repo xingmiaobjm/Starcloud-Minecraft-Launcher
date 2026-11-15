@@ -1,3 +1,4 @@
+using Starcloud.App.Services;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -155,7 +156,7 @@ public partial class SettingsPage : UserControl
             await _services.SettingsStore.UpdateAsync(update);
             Starcloud.Core.Services.LauncherLog.ApplyIntensity((Starcloud.Core.Services.LauncherLog.LogIntensity)_services.Settings.LogIntensity);
             if (proxy) _services.Download.ApplyProxySettings();
-            if (refresh) await _services.State.RefreshAsync();
+            if (refresh) await LauncherUi.State.RefreshAsync();
             ShowError(null);
         }
         catch (Exception ex) { ShowError($"设置未能应用：{ex.Message}"); }

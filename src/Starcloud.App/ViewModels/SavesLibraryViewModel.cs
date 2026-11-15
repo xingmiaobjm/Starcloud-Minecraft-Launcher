@@ -64,7 +64,7 @@ public sealed class SavesLibraryViewModel : ObservableObject
     }
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorText);
     public bool HasStatus => !string.IsNullOrWhiteSpace(StatusText);
-    public bool IsBusy => _working || _refreshing || _services.State.IsBusy;
+    public bool IsBusy => _working || _refreshing || LauncherUi.State.IsBusy;
     public bool CanEdit => _loaded && !IsBusy;
     public bool CanAct => CanEdit && SelectedSave is not null;
     public bool IsEmpty => _filtered.Count == 0;
@@ -77,14 +77,14 @@ public sealed class SavesLibraryViewModel : ObservableObject
     {
         if (_attached) return;
         _attached = true;
-        _services.State.PropertyChanged += StateChanged;
+        LauncherUi.State.PropertyChanged += StateChanged;
         _services.SettingsStore.Changed += SettingsChanged;
     }
     public void Detach()
     {
         if (!_attached) return;
         _attached = false;
-        _services.State.PropertyChanged -= StateChanged;
+        LauncherUi.State.PropertyChanged -= StateChanged;
         _services.SettingsStore.Changed -= SettingsChanged;
     }
     private void SettingsChanged() => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
@@ -92,8 +92,8 @@ public sealed class SavesLibraryViewModel : ObservableObject
     {
         if (e.PropertyName is nameof(LauncherViewModel.Directory) or nameof(LauncherViewModel.InstalledVersions))
             _ = RefreshAsync();
-        if (_launching && e.PropertyName == nameof(LauncherViewModel.StatusText)) StatusText = _services.State.StatusText;
-        if (_launching && e.PropertyName == nameof(LauncherViewModel.ErrorText)) ErrorText = _services.State.ErrorText;
+        if (_launching && e.PropertyName == nameof(LauncherViewModel.StatusText)) StatusText = LauncherUi.State.StatusText;
+        if (_launching && e.PropertyName == nameof(LauncherViewModel.ErrorText)) ErrorText = LauncherUi.State.ErrorText;
         if (e.PropertyName == nameof(LauncherViewModel.IsBusy))
         {
             NotifyActions();
@@ -103,12 +103,12 @@ public sealed class SavesLibraryViewModel : ObservableObject
 
     public async Task RefreshAsync()
     {
-        if (_refreshing || _working || _services.State.IsBusy) { _refreshAgain = true; return; }
+        if (_refreshing || _working || LauncherUi.State.IsBusy) { _refreshAgain = true; return; }
         _refreshing = true; NotifyActions();
         try
         {
-            await _services.State.InitializeAsync();
-            if (!_services.State.IsInitialized) throw new InvalidOperationException(_services.State.ErrorText ?? "启动器服务尚未初始化。");
+            await LauncherUi.State.InitializeAsync();
+            if (!LauncherUi.State.IsInitialized) throw new InvalidOperationException(LauncherUi.State.ErrorText ?? "启动器服务尚未初始化。");
             do
             {
                 _refreshAgain = false;
@@ -186,12 +186,12 @@ public sealed class SavesLibraryViewModel : ObservableObject
         try
         {
             _ = SavesLibraryOperations.WorldDirectory(_services.Settings, row.Info);
-            var item = _services.State.InstalledVersions.FirstOrDefault(v => v.Id == row.Info.VersionId
+            var item = LauncherUi.State.InstalledVersions.FirstOrDefault(v => v.Id == row.Info.VersionId
                 && PlatformInfo.PathComparer.Equals(Path.GetFullPath(v.RootDirectory), Path.GetFullPath(_services.Settings.DotMinecraft)));
             if (item is null) throw new InvalidOperationException("存档对应版本未出现在可启动列表中，请刷新版本列表。");
             ErrorText = null; StatusText = null; _launching = true;
-            await _services.State.LaunchVersionAsync(item);
-            ErrorText = _services.State.ErrorText; StatusText = _services.State.StatusText;
+            await LauncherUi.State.LaunchVersionAsync(item);
+            ErrorText = LauncherUi.State.ErrorText; StatusText = LauncherUi.State.StatusText;
         }
         catch (Exception ex) { ReportError($"启动失败：{ex.Message}"); }
         finally { _launching = false; NotifyActions(); }

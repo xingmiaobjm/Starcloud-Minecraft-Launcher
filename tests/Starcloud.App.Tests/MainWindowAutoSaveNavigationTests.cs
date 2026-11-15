@@ -50,7 +50,7 @@ public sealed class MainWindowAutoSaveNavigationTests
         var detail = f.Detail;
         var navigationBefore = f.Navigation.SelectedItem;
         var footerBefore = f.Footer.SelectedItem;
-        var selectedVersionBefore = AppServices.Instance.State.SelectedVersion?.Id;
+        var selectedVersionBefore = LauncherUi.State.SelectedVersion?.Id;
         var profileBefore = File.ReadAllText(f.StorePath);
         ExpandNavigation(f.Window);
         Text(detail, "NoteInput").Text = "retained draft";
@@ -62,7 +62,7 @@ public sealed class MainWindowAutoSaveNavigationTests
         Assert.Equal(f.FirstId, detail.CurrentVersionId);
         Assert.Same(navigationBefore, f.Navigation.SelectedItem);
         Assert.Same(footerBefore, f.Footer.SelectedItem);
-        Assert.Equal(selectedVersionBefore, AppServices.Instance.State.SelectedVersion?.Id);
+        Assert.Equal(selectedVersionBefore, LauncherUi.State.SelectedVersion?.Id);
         Assert.True(f.Window.IsNavigationPaneOpen);
         Assert.True(f.Host.IsEnabled);
         Assert.Equal("retained draft", Text(detail, "NoteInput").Text);
@@ -131,13 +131,13 @@ public sealed class MainWindowAutoSaveNavigationTests
         var first = f.Detail;
         Text(first, "NoteInput").Text = "request draft";
         Text(first, "ServerInput").Text = "bad host";
-        AppServices.Instance.State.RequestNavigation("version-detail", f.SecondId);
+        LauncherUi.State.RequestNavigation("version-detail", f.SecondId);
         if (NavigationInFlight(f.Window) is { } rejected) Assert.False(await rejected.WaitAsync(Timeout));
         Assert.Same(first, f.Host.Content);
         Assert.Equal(f.FirstId, first.CurrentVersionId);
 
         Text(first, "ServerInput").Text = null;
-        AppServices.Instance.State.RequestNavigation("version-detail", f.SecondId);
+        LauncherUi.State.RequestNavigation("version-detail", f.SecondId);
         if (NavigationInFlight(f.Window) is { } switching) Assert.True(await switching.WaitAsync(Timeout));
         Assert.Equal(f.SecondId, f.Detail.CurrentVersionId);
         Assert.Equal("request draft", f.Profile(f.FirstId).Note);
@@ -214,7 +214,7 @@ public sealed class MainWindowAutoSaveNavigationTests
                 Assert.False(f.Host.IsEnabled);
                 Assert.False(await f.Window.NavigateToPageAsync("Settings"));
                 f.Footer.SelectedItem = Route(f.Footer, "Settings");
-                AppServices.Instance.State.RequestNavigation("accounts");
+                LauncherUi.State.RequestNavigation("accounts");
                 Assert.Same(firstNavigation, NavigationInFlight(f.Window));
                 Assert.Equal("Versions", Assert.IsType<ShellRoute>(f.Navigation.SelectedItem).Id);
                 Assert.Null(f.Footer.SelectedItem);
@@ -265,7 +265,7 @@ public sealed class MainWindowAutoSaveNavigationTests
                 Assert.True(f.Window.IsVisible);
                 Assert.False(f.Host.IsEnabled);
                 Assert.False(await f.Window.NavigateToPageAsync("Home"));
-                AppServices.Instance.State.RequestNavigation("versions");
+                LauncherUi.State.RequestNavigation("versions");
                 Assert.Same(detail, f.Host.Content);
             }
             Assert.True(await closing.WaitAsync(Timeout));
@@ -350,7 +350,7 @@ public sealed class MainWindowAutoSaveNavigationTests
             case "void": f.Window.NavigateToPage(target); break;
             case "sidebar": f.Navigation.SelectedItem = Route(f.Navigation, target); break;
             case "footer": f.Footer.SelectedItem = Route(f.Footer, target); break;
-            case "request": AppServices.Instance.State.RequestNavigation(target.ToLowerInvariant()); break;
+            case "request": LauncherUi.State.RequestNavigation(target.ToLowerInvariant()); break;
             case "shortcut":
                 var button = f.Window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, target));
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -447,9 +447,9 @@ public sealed class MainWindowAutoSaveNavigationTests
                     }
                     store.Save();
                 }
-                await AppServices.Instance.State.RefreshAsync().WaitAsync(Timeout);
-                Assert.Contains(AppServices.Instance.State.InstalledVersions, item => item.Id == f.FirstId);
-                Assert.Contains(AppServices.Instance.State.InstalledVersions, item => item.Id == f.SecondId);
+                await LauncherUi.State.RefreshAsync().WaitAsync(Timeout);
+                Assert.Contains(LauncherUi.State.InstalledVersions, item => item.Id == f.FirstId);
+                Assert.Contains(LauncherUi.State.InstalledVersions, item => item.Id == f.SecondId);
                 f.Window = new MainWindow();
                 f.Window.Show();
                 Assert.True(await f.Window.NavigateToPageAsync("Versions").WaitAsync(Timeout));
@@ -493,7 +493,7 @@ public sealed class MainWindowAutoSaveNavigationTests
                 }
                 store.Save();
             }
-            await AppServices.Instance.State.RefreshAsync().WaitAsync(Timeout);
+            await LauncherUi.State.RefreshAsync().WaitAsync(Timeout);
         }
     }
 }

@@ -305,7 +305,7 @@ public sealed class VersionDetailContentDeletionTests
     private static Task InvokeDelete(VersionDetailPage page, VersionDetailContentEntry entry, string root, int category) =>
         (Task)typeof(VersionDetailPage).GetMethod("DeleteContentAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(page, [entry, root, category, Field("_generation").GetValue(page), Field("_contentGeneration").GetValue(page)])!;
-    private static void SetStateWorking(bool value) => typeof(LauncherViewModel).GetProperty(nameof(LauncherViewModel.IsWorking))!.SetValue(AppServices.Instance.State, value);
+    private static void SetStateWorking(bool value) => typeof(LauncherViewModel).GetProperty(nameof(LauncherViewModel.IsWorking))!.SetValue(LauncherUi.State, value);
     private static Button? TryDeleteButton(VersionDetailPage page) => page.FindControl<StackPanel>("ContentRows")!.GetVisualDescendants().OfType<Button>().SingleOrDefault(b => Equals(b.Content, "删除"));
     private static Button DeleteButton(VersionDetailPage page) => Assert.IsType<Button>(TryDeleteButton(page));
     private static Button DialogButtonControl(ThemedDialog dialog, string name) => dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);

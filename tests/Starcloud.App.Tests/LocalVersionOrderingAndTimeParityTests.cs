@@ -52,7 +52,10 @@ public sealed class LocalVersionOrderingAndTimeParityTests
         // Isolate view-model state with the actual service type; no shared settings or disk writes.
         var services = (AppServices)Activator.CreateInstance(typeof(AppServices), nonPublic: true)!;
         services.Settings.LastVersion = "a-match";
-        var state = services.State;
+        // 独立 VM：不污染 LauncherUi 的全局状态。
+        var state = new LauncherViewModel(services.SettingsStore, services.Snapshots,
+            services.VersionManagement, services.LaunchCoordinator,
+            services.Initialization, services.AccountAvatars);
         LocalVersionItem[] scanned =
         [
             Item("m-match", "packs", false, false),

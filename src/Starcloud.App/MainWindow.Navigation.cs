@@ -35,7 +35,7 @@ public partial class MainWindow
             return Task.FromResult(false);
         if (detailRoute && string.IsNullOrWhiteSpace(context))
         {
-            AppServices.Instance.State.ReportError("未指定要打开的版本。");
+            LauncherUi.State.ReportError("未指定要打开的版本。");
             return Task.FromResult(false);
         }
 
@@ -60,7 +60,7 @@ public partial class MainWindow
         {
             var oldDetail = _pageHost.Content as VersionDetailPage;
             var item = route is null
-                ? AppServices.Instance.State.InstalledVersions.FirstOrDefault(v => v.Id == context)
+                ? LauncherUi.State.InstalledVersions.FirstOrDefault(v => v.Id == context)
                   ?? throw new InvalidOperationException($"未找到已安装版本 {context}。")
                 : null;
             if (oldDetail is not null && !await oldDetail.FlushAutoSaveAsync()) return;
@@ -114,7 +114,7 @@ public partial class MainWindow
         }
         catch (Exception error)
         {
-            AppServices.Instance.State.ReportError(error.Message);
+            LauncherUi.State.ReportError(error.Message);
         }
         finally
         {
@@ -156,7 +156,7 @@ public partial class MainWindow
     private static async Task ObserveNavigationAsync(Task<bool> navigation)
     {
         try { await navigation; }
-        catch (Exception error) { AppServices.Instance.State.ReportError(error.Message); }
+        catch (Exception error) { LauncherUi.State.ReportError(error.Message); }
     }
 
 
@@ -234,7 +234,7 @@ public partial class MainWindow
         }
         catch (Exception error)
         {
-            AppServices.Instance.State.ReportError(error.Message);
+            LauncherUi.State.ReportError(error.Message);
         }
         finally
         {

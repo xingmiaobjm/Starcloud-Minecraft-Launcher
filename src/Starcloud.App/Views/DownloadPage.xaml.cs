@@ -95,7 +95,7 @@ public partial class DownloadPage : UserControl
         }
         catch (Exception ex)
         {
-            AppServices.Instance.State.ReportError(ex.Message);
+            LauncherUi.State.ReportError(ex.Message);
         }
         finally
         {
@@ -406,7 +406,7 @@ public partial class DownloadPage : UserControl
                 new VersionInstallRequest(entry.Id, entry.Url, Loader: loader), progress, cts.Token);
 
             Browser.EndInstall($"已创建版本 {result.InstanceId}");
-            await _services.State.RefreshAsync();
+            await LauncherUi.State.RefreshAsync();
             RefreshDetailState();
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)

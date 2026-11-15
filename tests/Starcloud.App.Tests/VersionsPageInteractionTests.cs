@@ -18,7 +18,7 @@ public sealed class VersionsPageInteractionTests
     public async Task Row_click_and_keyboard_open_details_without_action_buttons_or_selection_changes_navigating()
     {
         await AppServices.InitializeAsync();
-        var state = AppServices.Instance.State;
+        var state = LauncherUi.State;
         var page = new VersionsPage();
         var window = new Window { Width = 1280, Height = 800, Content = page };
         var requests = new List<(string Route, string? Context)>();

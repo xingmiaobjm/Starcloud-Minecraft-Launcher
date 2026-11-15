@@ -105,7 +105,7 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
     public static async Task RefreshLauncherAccountsAsync()
     {
         Dispatcher.UIThread.VerifyAccess();
-        var state = AppServices.Instance.State;
+        var state = LauncherUi.State;
         // If a refresh is in flight, follow it with a fresh snapshot of the committed accounts.
         var wasRefreshing = state.IsRefreshing;
         await state.RefreshAsync();
@@ -120,11 +120,11 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         {
             var services = AppServices.Instance;
             await services.Runtime.EnsureInitializedAsync();
-            if (services.State.IsLaunching || services.State.IsWorking)
+            if (LauncherUi.State.IsLaunching || LauncherUi.State.IsWorking)
                 throw new InvalidOperationException("启动或修改游戏期间无法更改账户，请稍后重试。");
             // Finish any Core snapshot before mutating its List<StoredAccount> on the UI thread.
-            if (services.State.IsRefreshing) await services.State.RefreshAsync();
-            if (services.State.IsLaunching || services.State.IsWorking)
+            if (LauncherUi.State.IsRefreshing) await LauncherUi.State.RefreshAsync();
+            if (LauncherUi.State.IsLaunching || LauncherUi.State.IsWorking)
                 throw new InvalidOperationException("启动或修改游戏期间无法更改账户，请稍后重试。");
             var lastName = services.Settings.LastUsername;
             var result = change(services);
@@ -180,7 +180,7 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         {
             s.Settings.LastUsername = LaunchAccountService.PrefixFor(account.Type) + account.Username;
             // Keep Home's active selection aligned with the newly chosen default.
-            s.State.SelectedAccount = account;
+            LauncherUi.State.SelectedAccount = account;
         }
         return true;
     });
@@ -211,7 +211,7 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
             s.Accounts.SetSkin(uuid, skinId, model);
             return true;
         });
-        var state = AppServices.Instance.State;
+        var state = LauncherUi.State;
         if (state.SelectedAccount is { } selected && selected.Uuid == uuid)
         {
             // The Core identity is mutable; refresh cannot detect a skin change by identity.

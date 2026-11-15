@@ -1,3 +1,4 @@
+using Starcloud.App.Services;
 using Avalonia.Controls;
 using Starcloud.App.Views.Dialogs;
 
@@ -11,7 +12,7 @@ public partial class VersionDetailPage
             generation != _generation || contentGeneration != _contentGeneration ||
             category is < 0 or > 2 || !entry.CanToggle ||
             TopLevel.GetTopLevel(this) is not Window { IsVisible: true } owner) return;
-        if (Services.State.IsBusy)
+        if (LauncherUi.State.IsBusy)
         {
             Named<TextBlock>("StatusText").Text = "有活动操作，请稍后再删除内容。";
             return;
@@ -36,7 +37,7 @@ public partial class VersionDetailPage
             if (result != DialogResult.Primary || generation != _generation ||
                 operationContentGeneration != _contentGeneration || !ReferenceEquals(_item, item) ||
                 category != Named<ListBox>("ContentCategories").SelectedIndex) return;
-            if (Services.State.IsBusy) throw new InvalidOperationException("有活动操作，请稍后再删除内容。");
+            if (LauncherUi.State.IsBusy) throw new InvalidOperationException("有活动操作，请稍后再删除内容。");
             // Stay on the UI thread between the final page check and the small filesystem mutation.
             // Core liveness, isolation, file metadata and link checks run again after confirmation.
             VersionDetailContent.Delete(item, Services.Settings, root, category, entry, confirmed: true);

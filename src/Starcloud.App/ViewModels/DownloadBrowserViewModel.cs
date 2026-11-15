@@ -98,7 +98,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
         var category = _category;
         var query = Query;
         var gameVersion = GameVersionFilter.OrNull(GameVersion);
-        var selected = _services.State.SelectedVersion;
+        var selected = LauncherUi.State.SelectedVersion;
         var loader = IsMod ? LoaderIndex switch
         {
             0 => selected?.Loader is "fabric" or "forge" or "neoforge" or "quilt" ? selected.Loader : null,
@@ -229,14 +229,14 @@ public sealed class DownloadBrowserViewModel : ObservableObject
                 if (entry.Project is not { } project) throw new InvalidOperationException("缺少资源项目元信息，请刷新列表后重试。");
                 if (owner is not Window projectOwner) throw new InvalidOperationException("当前窗口无法显示下载详情。");
                 await _services.Runtime.EnsureInitializedAsync();
-                var target = _services.State.SelectedVersion;
+                var target = LauncherUi.State.SelectedVersion;
                 var projectDialog = new ContentDownloadDialog(_services, _category, target?.Loader,
                     target?.BaseVersion ?? InstanceVersion.BaseGameVersion(_services.Settings.DotMinecraft, target?.Id), target?.Id ?? "",
                     onInstalled: () => ApplyVanillaFilter(), initialHit: project);
                 projectDialog.ModpackInstaller = async (path, ct) =>
                 {
                     await MrPackFlow.ImportAsync(path, projectDialog, _services, ct);
-                    await _services.State.RefreshAsync();
+                    await LauncherUi.State.RefreshAsync();
                 };
                 await projectDialog.ShowAsync(projectOwner);
                 return;
@@ -266,7 +266,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
                 var result = await _services.VersionInstall.InstallAsync(
                     new VersionInstallRequest(entry.Id, entry.Url), progress, operation.Token);
                 Status = $"已创建版本 {result.InstanceId}";
-                await _services.State.RefreshAsync();
+                await LauncherUi.State.RefreshAsync();
             }
             catch (OperationCanceledException) when (operation.IsCancellationRequested) { Status = "下载已取消。"; }
             finally { IsInstalling = false; _install = null; operation.Dispose(); }

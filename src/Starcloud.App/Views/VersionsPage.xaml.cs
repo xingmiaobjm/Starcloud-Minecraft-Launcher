@@ -14,7 +14,7 @@ namespace Starcloud.App.Views;
 
 public partial class VersionsPage : UserControl
 {
-    private LauncherViewModel State => AppServices.Instance.State;
+    private LauncherViewModel State => LauncherUi.State;
     public VersionsPage()
     {
         AvaloniaXamlLoader.Load(this);

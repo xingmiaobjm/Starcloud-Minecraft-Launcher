@@ -145,11 +145,11 @@ public partial class RunningStatusPage : UserControl
     private void SampleMenu_Click(object? sender, RoutedEventArgs e) { if (sender is Button button) button.ContextMenu?.Open(button); }
     private void Interval_Click(object? sender, RoutedEventArgs e) { if (int.TryParse((sender as MenuItem)?.Tag?.ToString(), out var value)) _monitor.IntervalMs = value; Render(); }
     private void Gpu_Click(object? sender, RoutedEventArgs e) { _monitor.CollectGpu = !_monitor.CollectGpu; Render(); }
-    private void GoHome_Click(object? sender, RoutedEventArgs e) => AppServices.Instance.State.RequestNavigation("home");
+    private void GoHome_Click(object? sender, RoutedEventArgs e) => LauncherUi.State.RequestNavigation("home");
     private void OpenLogs_Click(object? sender, RoutedEventArgs e)
     {
         LogsPage.OpenGameSourceOnNextLoad = true;
-        AppServices.Instance.State.RequestNavigation("logs", "game");
+        LauncherUi.State.RequestNavigation("logs", "game");
     }
     private void Kill_Click(object? sender, RoutedEventArgs e)
     {

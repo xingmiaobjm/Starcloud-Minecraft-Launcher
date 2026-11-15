@@ -44,7 +44,7 @@ public partial class FriendsPage : UserControl
             if (!_subscribed) { AppServices.Instance.StarcloudId.SessionChanged += OnSessionChanged; _subscribed = true; }
             await RefreshAsync();
         }
-        catch (Exception ex) { AppServices.Instance.State.ReportError($"读取好友服务失败：{ex.Message}"); }
+        catch (Exception ex) { LauncherUi.State.ReportError($"读取好友服务失败：{ex.Message}"); }
     }
     private void OnSessionChanged() => Dispatcher.UIThread.Post(async () =>
     {

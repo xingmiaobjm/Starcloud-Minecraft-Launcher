@@ -77,7 +77,7 @@ public partial class LocalVersionRow : UserControl
             _rowGrid.ColumnDefinitions[2].Width = length;
         return base.MeasureOverride(availableSize);
     }
-    private static LauncherViewModel State => AppServices.Instance.State;
+    private static LauncherViewModel State => LauncherUi.State;
     private async void Launch_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is LocalVersionItem item) await State.LaunchVersionAsync(item);

@@ -63,7 +63,7 @@ public partial class VersionDetailPage : UserControl
         {
             await AppServices.InitializeAsync();
             if (generation != _generation) return;
-            var item = suppliedItem ?? Services.State.InstalledVersions.FirstOrDefault(v => v.Id == versionId)
+            var item = suppliedItem ?? LauncherUi.State.InstalledVersions.FirstOrDefault(v => v.Id == versionId)
                 ?? throw new InvalidOperationException($"未找到已安装版本 {versionId}。");
             var profile = await Services.VersionManagement.ReadProfileAsync(item);
             if (generation != _generation) return;
@@ -174,10 +174,10 @@ public partial class VersionDetailPage : UserControl
         Named<StackPanel>("Editor").IsEnabled = available;
         Named<Button>("ChangeIconButton").IsEnabled = available;
         Named<Button>("VerifyButton").IsEnabled = available;
-        Named<Button>("LaunchButton").IsEnabled = available && Services.State.CanEdit && Services.State.SelectedAccount is not null && _item?.MetadataError is null;
+        Named<Button>("LaunchButton").IsEnabled = available && LauncherUi.State.CanEdit && LauncherUi.State.SelectedAccount is not null && _item?.MetadataError is null;
         Named<Button>("DeleteButton").IsEnabled = available && !Named<Border>("RunningBadge").IsVisible;
-        Named<Button>("RenameButton").IsEnabled = available && Services.State.CanEdit && !Named<Border>("RunningBadge").IsVisible;
-        Named<Button>("CopyButton").IsEnabled = available && Services.State.CanEdit && !Named<Border>("RunningBadge").IsVisible;
+        Named<Button>("RenameButton").IsEnabled = available && LauncherUi.State.CanEdit && !Named<Border>("RunningBadge").IsVisible;
+        Named<Button>("CopyButton").IsEnabled = available && LauncherUi.State.CanEdit && !Named<Border>("RunningBadge").IsVisible;
     }
     private async Task RefreshRunningAsync()
     {
@@ -280,8 +280,8 @@ public partial class VersionDetailPage : UserControl
         finally { _working = false; UpdateAvailability(); }
     }
     private async void RefreshContent_Click(object? sender, RoutedEventArgs e) => await RefreshContentAsync();
-    private void Back_Click(object? sender, RoutedEventArgs e) => Services.State.RequestNavigation("versions");
-    private void Download_Click(object? sender, RoutedEventArgs e) => Services.State.RequestNavigation("download");
+    private void Back_Click(object? sender, RoutedEventArgs e) => LauncherUi.State.RequestNavigation("versions");
+    private void Download_Click(object? sender, RoutedEventArgs e) => LauncherUi.State.RequestNavigation("download");
     private async void Verify_Click(object? sender, RoutedEventArgs e)
     {
         if (_item is not { } item || _working || _saving || _loading || TopLevel.GetTopLevel(this) is not Window owner) return;
@@ -379,7 +379,7 @@ public partial class VersionDetailPage : UserControl
             Named<Image>("IconImage").IsVisible = true;
             Named<TextBlock>("IconFallback").IsVisible = false;
             Named<TextBlock>("StatusText").Text = "版本图标已更新。";
-            try { await Services.State.RefreshAsync(); }
+            try { await LauncherUi.State.RefreshAsync(); }
             catch (Exception error) { if (generation == _generation) Named<TextBlock>("StatusText").Text = $"图标已保存；列表刷新失败：{error.Message}"; }
         }
         catch (Exception error) { if (generation == _generation) Named<TextBlock>("StatusText").Text = $"更换图标失败：{error.Message}"; }
@@ -390,7 +390,7 @@ public partial class VersionDetailPage : UserControl
         }
     }
     private void Delete_Click(object? sender, RoutedEventArgs e)
-    { if (_item is { } item && !_working && !_saving) Services.State.RequestDelete(item); }
+    { if (_item is { } item && !_working && !_saving) LauncherUi.State.RequestDelete(item); }
     private async void Folder_Click(object? sender, RoutedEventArgs e)
     {
         if (_item is not { } item) return;
@@ -402,7 +402,7 @@ public partial class VersionDetailPage : UserControl
     {
         if (_item is not { } item || _saving || _working || _loading) return;
         if (!await FlushAutoSaveAsync()) return;
-        await Services.State.LaunchVersionAsync(item);
+        await LauncherUi.State.LaunchVersionAsync(item);
         await RefreshRunningAsync();
     }
 

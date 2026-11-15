@@ -461,7 +461,7 @@ public sealed class LocalVersionOperationsTests
         try
         {
             typeof(AppServices).GetProperty(nameof(AppServices.Settings))!.SetValue(services, f.Settings);
-            await services.State.RefreshAsync();
+            await LauncherUi.State.RefreshAsync();
             owner.Show();
             owner.UpdateLayout();
             await action(row, owner);
@@ -472,7 +472,7 @@ public sealed class LocalVersionOperationsTests
             owner.Close();
             typeof(AppServices).GetProperty(nameof(AppServices.Settings))!.SetValue(services, originalSettings);
             File.WriteAllBytes(LauncherPaths.SettingsFile, originalFile);
-            await services.State.RefreshAsync();
+            await LauncherUi.State.RefreshAsync();
         }
     }
 
