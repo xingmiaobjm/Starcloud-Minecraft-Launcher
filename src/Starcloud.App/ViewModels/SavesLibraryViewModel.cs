@@ -4,13 +4,14 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.ViewModels;
 
 public sealed class SavesLibraryViewModel : ObservableObject
 {
-    private readonly AppServices _services;
+    private readonly ISavesLibraryServices _services;
     private IReadOnlyList<SavesLibraryRow> _rows = [];
     private IReadOnlyList<SavesLibraryRow> _filtered = [];
     private IReadOnlyList<SavesLibraryFilter> _filters = [new(null, "全部"), new("", "共享")];
@@ -20,8 +21,8 @@ public sealed class SavesLibraryViewModel : ObservableObject
     private string _search = "";
     private string? _error, _status;
 
-    public SavesLibraryViewModel() : this(AppServices.Instance) { }
-    public SavesLibraryViewModel(AppServices services)
+    public SavesLibraryViewModel() : this(new AppSavesLibraryServices(AppServices.Instance)) { }
+    public SavesLibraryViewModel(ISavesLibraryServices services)
     {
         _services = services;
         _filter = _filters[0];
@@ -78,14 +79,14 @@ public sealed class SavesLibraryViewModel : ObservableObject
         if (_attached) return;
         _attached = true;
         LauncherUi.State.PropertyChanged += StateChanged;
-        _services.SettingsStore.Changed += SettingsChanged;
+        _services.Settings.Changed += SettingsChanged;
     }
     public void Detach()
     {
         if (!_attached) return;
         _attached = false;
         LauncherUi.State.PropertyChanged -= StateChanged;
-        _services.SettingsStore.Changed -= SettingsChanged;
+        _services.Settings.Changed -= SettingsChanged;
     }
     private void SettingsChanged() => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
     private void StateChanged(object? sender, PropertyChangedEventArgs e)
@@ -107,15 +108,14 @@ public sealed class SavesLibraryViewModel : ObservableObject
         _refreshing = true; NotifyActions();
         try
         {
-            await LauncherUi.State.InitializeAsync();
-            if (!LauncherUi.State.IsInitialized) throw new InvalidOperationException(LauncherUi.State.ErrorText ?? "启动器服务尚未初始化。");
+            await _services.RefreshLauncher();
             do
             {
                 _refreshAgain = false;
-                var settings = _services.Settings;
+                var settings = _services.Settings.Current;
                 var selected = SelectedSave?.Info;
-                var snapshot = await Task.Run(() => new SavesLibraryOperations(_services.Manifest).Scan(settings));
-                if (!PlatformInfo.PathComparer.Equals(snapshot.Root, Path.GetFullPath(_services.Settings.DotMinecraft)))
+                var snapshot = await Task.Run(() => _services.Operations().Scan(settings));
+                if (!PlatformInfo.PathComparer.Equals(snapshot.Root, Path.GetFullPath(_services.Settings.Current.DotMinecraft)))
                 { _refreshAgain = true; continue; }
                 var rows = await Task.Run(() => snapshot.Saves.Select(s => new SavesLibraryRow(s)).ToArray());
                 var previous = _rows;
@@ -163,8 +163,8 @@ public sealed class SavesLibraryViewModel : ObservableObject
         _working = true; ErrorText = null; StatusText = null; NotifyActions();
         try
         {
-            var settings = _services.Settings;
-            StatusText = await Task.Run(() => operation(new SavesLibraryOperations(_services.Manifest), settings));
+            var settings = _services.Settings.Current;
+            StatusText = await Task.Run(() => operation(_services.Operations(), settings));
         }
         catch (Exception ex) { ErrorText = $"{failure}：{ex.Message}"; }
         finally
@@ -185,9 +185,9 @@ public sealed class SavesLibraryViewModel : ObservableObject
         if (string.IsNullOrEmpty(row.Info.VersionId)) { ReportError("这个存档在共享目录里，没有对应的版本。请在版本页选择使用共享目录的游戏版本。"); return; }
         try
         {
-            _ = SavesLibraryOperations.WorldDirectory(_services.Settings, row.Info);
+            _ = SavesLibraryOperations.WorldDirectory(_services.Settings.Current, row.Info);
             var item = LauncherUi.State.InstalledVersions.FirstOrDefault(v => v.Id == row.Info.VersionId
-                && PlatformInfo.PathComparer.Equals(Path.GetFullPath(v.RootDirectory), Path.GetFullPath(_services.Settings.DotMinecraft)));
+                && PlatformInfo.PathComparer.Equals(Path.GetFullPath(v.RootDirectory), Path.GetFullPath(_services.Settings.Current.DotMinecraft)));
             if (item is null) throw new InvalidOperationException("存档对应版本未出现在可启动列表中，请刷新版本列表。");
             ErrorText = null; StatusText = null; _launching = true;
             await LauncherUi.State.LaunchVersionAsync(item);
