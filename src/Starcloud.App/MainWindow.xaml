@@ -88,8 +88,10 @@
     </DataTemplate>
   </Window.Resources>
   <Grid RowDefinitions="48,*">
+    <!-- 背景层不放不透明底色：无壁纸时直接透出亚克力（桌面/窗口背后模糊），有壁纸时由壁纸 + 遮罩接管；
+         内容区保留半透明 LayerFillColor 轻纱，卡片与文字仍可读。标题栏与导航栏保持实心（见下方 TitleBar/NavigationPane）。 -->
     <sc:AcrylicBackdrop x:Name="CardBackdrop" Grid.RowSpan="2" IsHitTestVisible="False">
-      <Grid Background="{DynamicResource AppPaneBackgroundBrush}" RowDefinitions="48,*" ColumnDefinitions="48,*">
+      <Grid RowDefinitions="48,*" ColumnDefinitions="48,*">
         <Image x:Name="WallpaperImage" Grid.RowSpan="2" Grid.ColumnSpan="2" Stretch="UniformToFill"/>
         <Border x:Name="WallpaperMask" Grid.RowSpan="2" Grid.ColumnSpan="2"/>
         <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"/>
