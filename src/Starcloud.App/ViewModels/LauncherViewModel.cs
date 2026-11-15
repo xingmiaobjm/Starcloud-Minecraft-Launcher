@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.ViewModels;
@@ -11,6 +12,9 @@ namespace Starcloud.App.ViewModels;
 public sealed class LauncherViewModel : ObservableObject
 {
     private readonly AppServices _services;
+    private readonly ISettingsStore _settingsStore;
+    private readonly IVersionSnapshotService _snapshots;
+    private readonly IVersionManagementService _versionManagement;
     private Task? _initialization;
     private Task? _refresh;
     private bool _restoring;
@@ -42,9 +46,14 @@ public sealed class LauncherViewModel : ObservableObject
     private IReadOnlyList<string> _categories = ["全部", "未分类"];
     private IReadOnlyList<StoredAccount> _modeAccounts = [];
 
-    internal LauncherViewModel(AppServices services)
+    internal LauncherViewModel(AppServices services,
+        ISettingsStore settingsStore, IVersionSnapshotService snapshots,
+        IVersionManagementService versionManagement)
     {
         _services = services;
+        _settingsStore = settingsStore;
+        _snapshots = snapshots;
+        _versionManagement = versionManagement;
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
         LaunchCommand = new AsyncRelayCommand(LaunchAsync, () => CanLaunch);
         CancelLaunchCommand = new RelayCommand(() => _launchCancellation?.Cancel(), () => IsLaunching);
@@ -203,7 +212,7 @@ public sealed class LauncherViewModel : ObservableObject
         try
         {
             _services.RetryInitialization();
-            var snapshot = await _services.ReadSnapshotAsync();
+            var snapshot = await _snapshots.GetAsync();
             _restoring = true;
             try
             {
@@ -241,7 +250,7 @@ public sealed class LauncherViewModel : ObservableObject
     {
         if (IsBusy || !IsInitialized || PlatformInfo.PathComparer.Equals(path, Directory)) return;
         IsWorking = true;
-        try { await _services.ChangeDirectoryAsync(path); await RefreshAsync(); }
+        try { await _settingsStore.ChangeDirectoryAsync(path); await RefreshAsync(); }
         catch (Exception ex) { ErrorText = $"切换游戏目录失败：{ex.Message}"; }
         finally { IsWorking = false; }
     }
@@ -251,7 +260,7 @@ public sealed class LauncherViewModel : ObservableObject
         if (IsBusy || mode is not ("installed" or "favorites" or "pinned")) return;
         try
         {
-            await _services.SetHomeModeAsync(mode);
+            await _settingsStore.SetHomeModeAsync(mode);
             _homeMode = mode;
             OnPropertyChanged(nameof(HomeTitle));
             ApplyFilters();
@@ -282,7 +291,7 @@ public sealed class LauncherViewModel : ObservableObject
                 await exit();
                 exited = true;
             }
-            await _services.SetVersionFlagAsync(item, favorite);
+            await _versionManagement.SetFlagAsync(item, favorite);
             ApplyFlag(item.Id, favorite);
         }
         catch (Exception ex) { ErrorText = $"保存版本标记失败：{ex.Message}"; }
@@ -362,7 +371,7 @@ public sealed class LauncherViewModel : ObservableObject
     {
         try
         {
-            var snapshot = await _services.ReadSnapshotAsync();
+            var snapshot = await _snapshots.GetAsync();
             if (!PlatformInfo.PathComparer.Equals(root, _directory)
                 || !PlatformInfo.PathComparer.Equals(snapshot.Directory, _directory)) return;
             var selectedId = _selectedVersion?.Id;
@@ -379,7 +388,7 @@ public sealed class LauncherViewModel : ObservableObject
     {
         if (PendingDeletion is not { } item || IsBusy) return;
         IsWorking = true;
-        try { await _services.DeleteVersionAsync(item); PendingDeletion = null; await RefreshAsync(); }
+        try { await _versionManagement.DeleteAsync(item); PendingDeletion = null; await RefreshAsync(); }
         catch (Exception ex) { PendingDeletion = null; ErrorText = $"删除版本失败：{ex.Message}"; }
         finally { IsWorking = false; }
     }
@@ -427,7 +436,7 @@ public sealed class LauncherViewModel : ObservableObject
     {
         var mode = _accountMode;
         var uuid = _selectedAccount?.Uuid;
-        try { await _services.SelectAccountAsync(mode, uuid); }
+        try { await _settingsStore.SelectAccountAsync(mode, uuid); }
         catch (Exception ex) { ErrorText = $"保存账户选择失败：{ex.Message}"; }
     }
 
@@ -438,7 +447,7 @@ public sealed class LauncherViewModel : ObservableObject
         try
         {
             await Task.Delay(250, cancellation.Token);
-            await _services.SaveSelectionAsync(item.RootDirectory, item.Id);
+            await _settingsStore.SaveSelectionAsync(item.RootDirectory, item.Id);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { ErrorText = $"保存版本选择失败：{ex.Message}"; }

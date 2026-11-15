@@ -34,7 +34,7 @@ public partial class SettingsPage : UserControl
         _ready = false;
         try
         {
-            var s = await _services.ReadSettingsAsync();
+            var s = await _services.SettingsStore.ReadAsync();
             if (revision != _loadRevision) return;
             BindCombo("LogIntensityBox", s.LogIntensity.ToString(), (x, v) => x.LogIntensity = int.Parse(v));
             BindCombo("ThemeCombo", s.Theme, (x, v) => x.Theme = v);
@@ -152,7 +152,7 @@ public partial class SettingsPage : UserControl
         await _saveGate.WaitAsync();
         try
         {
-            await _services.UpdateSettingsAsync(update);
+            await _services.SettingsStore.UpdateAsync(update);
             Starcloud.Core.Services.LauncherLog.ApplyIntensity((Starcloud.Core.Services.LauncherLog.LogIntensity)_services.Settings.LogIntensity);
             if (proxy) _services.Download.ApplyProxySettings();
             if (refresh) await _services.State.RefreshAsync();

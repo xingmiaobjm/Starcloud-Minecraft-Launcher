@@ -27,12 +27,18 @@ public sealed partial class AppServices
     public StarcloudIdService StarcloudId { get; private set; } = null!;
     public LauncherViewModel State { get; }
     public ILaunchCoordinator LaunchCoordinator { get; }
+    public ISettingsStore SettingsStore { get; }
+    public IVersionSnapshotService Snapshots { get; }
+    public IVersionManagementService VersionManagement { get; }
     public event Action? SettingsChanged;
     private AppServices()
     {
-        // 先建启动协调器：LauncherViewModel 构造时要订阅 GameExited。
+        // 先建协调器/适配器：LauncherViewModel 构造时要订阅 GameExited、持有 UI 契约。
         LaunchCoordinator = new LaunchCoordinator(this);
-        State = new LauncherViewModel(this);
+        SettingsStore = new AppSettingsStore(this);
+        Snapshots = new AppVersionSnapshotService(this);
+        VersionManagement = new AppVersionManagementService(this);
+        State = new LauncherViewModel(this, SettingsStore, Snapshots, VersionManagement);
     }
     public static Task InitializeAsync() => Instance.State.InitializeAsync();
 
@@ -296,6 +302,3 @@ public sealed partial class AppServices
     });
 }
 
-internal sealed record LauncherSnapshot(string Directory, IReadOnlyList<string> Directories,
-    IReadOnlyList<LocalVersionItem> Versions, IReadOnlyList<StoredAccount> Accounts, string? LastVersion,
-    string AccountMode, string HomeMode, string? Warning);
