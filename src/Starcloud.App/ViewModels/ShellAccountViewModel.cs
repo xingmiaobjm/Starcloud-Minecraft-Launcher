@@ -21,7 +21,7 @@ public sealed class ShellAccountViewModel : ObservableObject, IDisposable
 
     public async Task InitializeAsync()
     {
-        await AppServices.Instance.InitializeCoreAsync();
+        await AppServices.Instance.Runtime.EnsureInitializedAsync();
         if (_lifetime.IsCancellationRequested) return;
         if (!_observing) { AppServices.Instance.StarcloudId.SessionChanged += OnSessionChanged; _observing = true; }
         await RefreshAsync();

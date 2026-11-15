@@ -39,7 +39,7 @@ public partial class FriendsPage : UserControl
         _active = true;
         try
         {
-            await AppServices.Instance.InitializeCoreAsync();
+            await AppServices.Instance.Runtime.EnsureInitializedAsync();
             if (!_active) return;
             if (!_subscribed) { AppServices.Instance.StarcloudId.SessionChanged += OnSessionChanged; _subscribed = true; }
             await RefreshAsync();
@@ -58,7 +58,7 @@ public partial class FriendsPage : UserControl
     });
     public async Task RefreshAsync()
     {
-        await AppServices.Instance.InitializeCoreAsync();
+        await AppServices.Instance.Runtime.EnsureInitializedAsync();
         await _model.RefreshAsync();
     }
     private async void Refresh_Click(object? sender, RoutedEventArgs e)

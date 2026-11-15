@@ -32,7 +32,7 @@ public partial class RunningStatusPage : UserControl
         _active = true;
         try
         {
-            await AppServices.Instance.InitializeCoreAsync();
+            await AppServices.Instance.Runtime.EnsureInitializedAsync();
             if (!_active) return;
             // The shared monitor discovers genuine session registrations, including games
             // launched before this page opened or before the launcher restarted.

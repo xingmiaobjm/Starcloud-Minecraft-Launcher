@@ -53,7 +53,7 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         var next = new List<StarcloudAccountRow>();
         try
         {
-            await _services.InitializeCoreAsync();
+            await _services.Runtime.EnsureInitializedAsync();
             if (revision != _revision) return;
             if (!_observingSession) { _services.StarcloudId.SessionChanged += OnSessionChanged; _observingSession = true; }
             _ = RefreshStarcloudSessionAsync();
@@ -119,7 +119,7 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         try
         {
             var services = AppServices.Instance;
-            await services.InitializeCoreAsync();
+            await services.Runtime.EnsureInitializedAsync();
             if (services.State.IsLaunching || services.State.IsWorking)
                 throw new InvalidOperationException("启动或修改游戏期间无法更改账户，请稍后重试。");
             // Finish any Core snapshot before mutating its List<StoredAccount> on the UI thread.

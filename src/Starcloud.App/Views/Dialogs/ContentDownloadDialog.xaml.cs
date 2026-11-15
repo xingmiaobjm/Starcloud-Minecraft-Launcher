@@ -114,7 +114,7 @@ public partial class ContentDownloadDialog : ThemedDialog
 
     private async Task EnsureSessionAsync(CancellationToken ct)
     {
-        await _services.InitializeCoreAsync();
+        await _services.Runtime.EnsureInitializedAsync();
         ct.ThrowIfCancellationRequested();
         _session ??= new ContentDownloadDialogSession(_services, _kind, _versionId, _loader, _mc);
     }

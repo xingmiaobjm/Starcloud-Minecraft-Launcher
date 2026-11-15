@@ -72,7 +72,7 @@ public sealed class NovaRuntime : INotifyPropertyChanged
     }
     private async Task InitializeCoreAsync()
     {
-        await _services!.InitializeCoreAsync().ConfigureAwait(false);
+        await _services!.Runtime.EnsureInitializedAsync().ConfigureAwait(false);
         await Task.Run(() =>
         {
             var s = _services;

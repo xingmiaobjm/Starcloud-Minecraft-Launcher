@@ -101,7 +101,7 @@ public partial class AccountsPage : UserControl
         Find<TextBlock>("ScLoginError").Text = "";
         try
         {
-            await AppServices.Instance.InitializeCoreAsync();
+            await AppServices.Instance.Runtime.EnsureInitializedAsync();
             cancellation.Token.ThrowIfCancellationRequested();
             await AppServices.Instance.StarcloudId.LoginAsync(id, password, cancellation.Token);
             Find<Grid>("ScLoginDialog").IsVisible = false;

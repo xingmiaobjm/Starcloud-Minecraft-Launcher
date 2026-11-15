@@ -112,7 +112,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
         if (!IsInstalling) Status = "正在加载…";
         try
         {
-            await _services.InitializeCoreAsync();
+            await _services.Runtime.EnsureInitializedAsync();
             request.Token.ThrowIfCancellationRequested();
             if (category == "vanilla")
             {
@@ -228,7 +228,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             {
                 if (entry.Project is not { } project) throw new InvalidOperationException("缺少资源项目元信息，请刷新列表后重试。");
                 if (owner is not Window projectOwner) throw new InvalidOperationException("当前窗口无法显示下载详情。");
-                await _services.InitializeCoreAsync();
+                await _services.Runtime.EnsureInitializedAsync();
                 var target = _services.State.SelectedVersion;
                 var projectDialog = new ContentDownloadDialog(_services, _category, target?.Loader,
                     target?.BaseVersion ?? InstanceVersion.BaseGameVersion(_services.Settings.DotMinecraft, target?.Id), target?.Id ?? "",

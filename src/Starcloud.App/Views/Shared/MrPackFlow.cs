@@ -34,7 +34,7 @@ public static class MrPackFlow
 
     public static async Task<string> ImportAsync(string packPath, Window owner, AppServices services, CancellationToken ct = default)
     {
-        await services.InitializeCoreAsync();
+        await services.Runtime.EnsureInitializedAsync();
         ct.ThrowIfCancellationRequested();
         var settings = await services.SettingsStore.ReadAsync();
         var info = await Task.Run(() => new MrPackInstallerService(services.Download).ReadPackageInfo(packPath), ct);

@@ -55,3 +55,9 @@ public sealed class AppAccountAvatarService(AppServices services) : IAccountAvat
 {
     public Task<byte[]?> ReadHeadAsync(StoredAccount? account) => services.ReadAccountHeadAsync(account);
 }
+
+/// <summary>页面初始化适配器。</summary>
+public sealed class AppRuntimeAdapter(AppServices services) : IAppRuntime
+{
+    public Task EnsureInitializedAsync() => services.InitializeCoreAsync();
+}

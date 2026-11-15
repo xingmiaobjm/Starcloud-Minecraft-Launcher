@@ -15,3 +15,9 @@ public interface IAccountAvatarService
 {
     Task<byte[]?> ReadHeadAsync(StoredAccount? account);
 }
+
+/// <summary>页面只需要的初始化入口：保证服务图已就绪，不暴露具体初始化实现。</summary>
+public interface IAppRuntime
+{
+    Task EnsureInitializedAsync();
+}

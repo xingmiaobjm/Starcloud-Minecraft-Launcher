@@ -63,7 +63,7 @@ public partial class AccountDetailPage : UserControl
         _binding = true;
         try
         {
-            await AppServices.Instance.InitializeCoreAsync();
+            await AppServices.Instance.Runtime.EnsureInitializedAsync();
             var saved = AppServices.Instance.Accounts.Accounts.FirstOrDefault(a => a.Uuid == _uuid)
                 ?? throw new InvalidOperationException("找不到这个账户，请返回账户列表重新选择。");
             var row = new StarcloudAccountRow(saved);

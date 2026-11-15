@@ -32,6 +32,7 @@ public sealed partial class AppServices
     public IVersionManagementService VersionManagement { get; }
     public IAppInitialization Initialization { get; }
     public IAccountAvatarService AccountAvatars { get; }
+    public IAppRuntime Runtime { get; }
     public event Action? SettingsChanged;
     private AppServices()
     {
@@ -42,6 +43,7 @@ public sealed partial class AppServices
         VersionManagement = new AppVersionManagementService(this);
         Initialization = new AppInitialization(this);
         AccountAvatars = new AppAccountAvatarService(this);
+        Runtime = new AppRuntimeAdapter(this);
         State = new LauncherViewModel(SettingsStore, Snapshots, VersionManagement,
             LaunchCoordinator, Initialization, AccountAvatars);
     }

@@ -69,7 +69,7 @@ public partial class AccountAddPage : UserControl
         _login = cancellation;
         try
         {
-            await AppServices.Instance.InitializeCoreAsync();
+            await AppServices.Instance.Runtime.EnsureInitializedAsync();
             var auth = new MicrosoftAuthService();
             Find<TextBlock>("MsStatus").Text = "正在向微软获取设备码…";
             _deviceCode = await auth.StartDeviceCodeAsync(cancellation.Token);
@@ -139,7 +139,7 @@ public partial class AccountAddPage : UserControl
         _login = cancellation;
         try
         {
-            await AppServices.Instance.InitializeCoreAsync();
+            await AppServices.Instance.Runtime.EnsureInitializedAsync();
             var yggdrasil = new YggdrasilService();
             Find<TextBlock>("ExtStatus").Text = "正在解析认证服务器并验证账户…";
             var server = await yggdrasil.ResolveServerAsync(url, cancellation.Token);
