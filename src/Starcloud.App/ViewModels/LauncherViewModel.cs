@@ -51,7 +51,7 @@ public sealed class LauncherViewModel : ObservableObject
         ConfirmDeleteCommand = new AsyncRelayCommand(ConfirmDeleteAsync, () => PendingDeletion is not null && !IsBusy);
         CancelDeleteCommand = new RelayCommand(() => PendingDeletion = null, () => !IsWorking);
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
-        services.GameExited += (item, code, log) => Dispatcher.UIThread.Post(async () =>
+        services.LaunchCoordinator.GameExited += (item, code, log) => Dispatcher.UIThread.Post(async () =>
         {
             if (IsLaunching && item.Id == _activeLaunchId) _activeLaunchExited = true;
             StatusText = code == 0 ? $"{item.Id} 已退出游戏。" : null;
@@ -341,7 +341,8 @@ public sealed class LauncherViewModel : ObservableObject
         try
         {
             var progress = new Progress<string>(message => { if (IsLaunching && !_activeLaunchExited) StatusText = message; });
-            var session = await _services.LaunchAsync(item, mode, uuid, progress, _launchCancellation.Token);
+            var session = await _services.LaunchCoordinator.LaunchAsync(
+                item, mode, uuid, progress, _launchCancellation.Token);
             // A process can fail before the launch task returns. Do not overwrite its exit error.
             if (!session.HasExited && !_activeLaunchExited) StatusText = $"{item.Id} 游戏进程已启动（PID {session.Pid}）。";
             await RefreshCardHistoryAsync(item.RootDirectory);

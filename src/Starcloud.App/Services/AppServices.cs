@@ -1,5 +1,6 @@
 ﻿using System.Threading.Tasks;
 using System.Text.Json;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Rendering;
@@ -25,8 +26,14 @@ public sealed partial class AppServices
     public LaunchPreflightService Preflight { get; private set; } = null!;
     public StarcloudIdService StarcloudId { get; private set; } = null!;
     public LauncherViewModel State { get; }
+    public ILaunchCoordinator LaunchCoordinator { get; }
     public event Action? SettingsChanged;
-    private AppServices() => State = new LauncherViewModel(this);
+    private AppServices()
+    {
+        // 先建启动协调器：LauncherViewModel 构造时要订阅 GameExited。
+        LaunchCoordinator = new LaunchCoordinator(this);
+        State = new LauncherViewModel(this);
+    }
     public static Task InitializeAsync() => Instance.State.InitializeAsync();
 
     internal Task InitializeCoreAsync()
@@ -247,98 +254,7 @@ public sealed partial class AppServices
         return png is null ? null : SkinHeadImage.Encode(png);
     });
 
-    internal Task<LaunchStarted> LaunchAsync(LocalVersionItem item, string mode, string? uuid,
-        IProgress<string> progress, CancellationToken ct) => OnDiskAsync(async () =>
-    {
-        ct.ThrowIfCancellationRequested();
-        if (item.MetadataError is not null) throw new InvalidOperationException(item.MetadataError);
-        LaunchAccount.Mode = mode;
-        if (uuid is not null) Accounts.SetDefault(uuid);
-        progress.Report("正在验证游戏账户…");
-        var player = await LaunchAccount.ResolveAsync().ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
-        var store = ReadProfiles(item.RootDirectory);
-        var profile = store.Get(item.Id);
-        var gameRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, Settings));
-        var effective = InstanceLayout.Resolve(item.RootDirectory, item.Id, profile, Settings, MemoryAdvisor.Probe(gameRoot));
-        var agent = player.ExternalBase is null ? null : Path.Combine(AppContext.BaseDirectory,
-            "Assets", "authlib-injector", "authlib-injector-1.2.8.jar");
-        if (agent is not null && !File.Exists(agent)) throw new FileNotFoundException("外置登录所需的 authlib-injector 组件缺失，请修复安装。", agent);
-        var options = new LaunchOptions(item.Id, player.Name, effective.GameRoot, item.RootDirectory,
-            effective.MinMem, effective.MaxMem, effective.Java, effective.ExtraJvmArgs, Settings.UseBuiltinJvmArgs,
-            player.Credentials, effective.ServerAddress, effective.Language, effective.LanguageOverride,
-            effective.WindowW, effective.WindowH, effective.Fullscreen, effective.EnvVars, effective.PreCmd, effective.PostCmd,
-            AgentJarPath: agent, AgentBase: player.ExternalBase, PlayerSkinUrl: player.SkinUrl);
-        progress.Report("正在检查游戏文件…");
-        var report = await Preflight.CheckAsync(item.RootDirectory, item.Id, ct).ConfigureAwait(false);
-        if (report.MissingParentVersion is { } parent) throw new InvalidOperationException($"缺少继承版本 {parent}，请先在下载页安装该版本。");
-        if (report.NeedsRepair)
-        {
-            progress.Report("正在补全游戏文件…");
-            var downloadProgress = new Progress<BatchProgress>(p => progress.Report($"正在补全游戏文件… {p.Percentage}%"));
-            await Preflight.EnsureReadyAsync(item.RootDirectory, item.Id, report, Settings, downloadProgress, ct).ConfigureAwait(false);
-        }
-        ct.ThrowIfCancellationRequested();
-        progress.Report("正在准备 Java 与启动参数…");
-        var before = await Launcher.RunPreLaunchAsync(options).ConfigureAwait(false);
-        if (before.ExitCode != 0) throw new InvalidOperationException($"启动前命令失败，退出码 {before.ExitCode}。请查看启动前命令日志。");
-        ct.ThrowIfCancellationRequested();
-        GameSession session;
-        if (effective.ExtraGameArgs.Count == 0)
-            session = await Launcher.LaunchVersionAsync(item.RootDirectory, item.Id, options, ct).ConfigureAwait(false);
-        else
-        {
-            var version = await Installer.LoadVersionAsync(item.RootDirectory, item.Id, ct).ConfigureAwait(false);
-            if (version.Arguments is not null)
-                version.Arguments.Game.AddRange(effective.ExtraGameArgs.Select(a => new Starcloud.Core.Models.ArgumentItem
-                    { Value = JsonSerializer.SerializeToElement(a) }));
-            else
-                version.MinecraftArguments += " " + string.Join(' ', effective.ExtraGameArgs.Select(a => a.Any(char.IsWhiteSpace) ? '"' + a + '"' : a));
-            var command = await Launcher.BuildCommandLineAsync(version, options, ct).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(effective.GameRoot);
-            session = Launcher.Launch(command, effective.GameRoot, item.Id, effective.EnvVars);
-        }
-        try
-        {
-            store.TouchPlayed(item.Id);
-            Settings.LastVersion = item.Id;
-            Settings.LastUsername = LaunchAccountService.PrefixFor(mode) + player.Name;
-            Settings.Save();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { progress.Report($"游戏已启动，但启动记录无法保存：{ex.Message}"); }
-        GameSessionGuard.Publish(item.RootDirectory, session.Pid, item.Id, session.StartedAt, session.LogFile);
-        var started = new LaunchStarted(session.Pid, session.HasExited);
-        _ = ObserveExitAsync(session, item, options);
-        return started;
-    });
-
-    public event Action<LocalVersionItem, int, string>? GameExited;
-    private async Task ObserveExitAsync(GameSession session, LocalVersionItem item, LaunchOptions options)
-    {
-        try
-        {
-            await session.WaitForExitAsync().ConfigureAwait(false);
-            var code = session.ExitCode;
-            var log = session.LogFile;
-            GameSessionGuard.Unpublish(item.RootDirectory, session.Pid);
-            try
-            {
-                await OnDiskAsync(() =>
-                {
-                    if (code == 0 && session.Uptime.TotalSeconds >= 30)
-                        ReadProfiles(item.RootDirectory).AddPlaySeconds(item.Id, (long)session.Uptime.TotalSeconds);
-                    Launcher.RunPostLaunch(options);
-                }).ConfigureAwait(false);
-            }
-            finally { GameExited?.Invoke(item, code, log); }
-        }
-        catch (Exception ex) { LauncherLog.Write("game", $"游戏退出后的记录处理失败：{ex.Message}"); }
-        finally { session.Dispose(); }
-    }
-
-    private static InstanceSettingsStore ReadProfiles(string root)
+    internal static InstanceSettingsStore ReadProfiles(string root)
     {
         ValidateJsonFile(Path.Combine(root, "starcloud", "version-settings.json"), JsonValueKind.Object);
         return new InstanceSettingsStore(root);
@@ -365,14 +281,14 @@ public sealed partial class AppServices
         }
         catch (JsonException ex) { throw new InvalidDataException($"数据文件无法解析，原文件已保留：{path}。{ex.Message}", ex); }
     }
-    private Task OnDiskAsync(Action action) => OnDiskAsync(() => { action(); return true; });
-    private Task<T> OnDiskAsync<T>(Func<T> action) => Task.Run(async () =>
+    internal Task OnDiskAsync(Action action) => OnDiskAsync(() => { action(); return true; });
+    internal Task<T> OnDiskAsync<T>(Func<T> action) => Task.Run(async () =>
     {
         await _diskGate.WaitAsync().ConfigureAwait(false);
         try { return action(); }
         finally { _diskGate.Release(); }
     });
-    private Task<T> OnDiskAsync<T>(Func<Task<T>> action) => Task.Run(async () =>
+    internal Task<T> OnDiskAsync<T>(Func<Task<T>> action) => Task.Run(async () =>
     {
         await _diskGate.WaitAsync().ConfigureAwait(false);
         try { return await action().ConfigureAwait(false); }
@@ -383,5 +299,3 @@ public sealed partial class AppServices
 internal sealed record LauncherSnapshot(string Directory, IReadOnlyList<string> Directories,
     IReadOnlyList<LocalVersionItem> Versions, IReadOnlyList<StoredAccount> Accounts, string? LastVersion,
     string AccountMode, string HomeMode, string? Warning);
-
-internal sealed record LaunchStarted(int Pid, bool HasExited);

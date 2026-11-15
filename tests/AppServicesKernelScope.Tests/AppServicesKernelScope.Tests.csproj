@@ -18,6 +18,8 @@
     <Reference Include="Stellaria.Controls"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Controls.dll</HintPath></Reference>
     <Reference Include="Stellaria.Theming.Fluent"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Theming.Fluent.dll</HintPath></Reference>
     <Compile Include="../../src/Starcloud.App/Services/AppServices.cs" Link="Services/AppServices.cs" />
+    <Compile Include="../../src/Starcloud.App/Services/Contracts/ILaunchCoordinator.cs" Link="Services/Contracts/ILaunchCoordinator.cs" />
+    <Compile Include="../../src/Starcloud.App/Services/LaunchCoordinator.cs" Link="Services/LaunchCoordinator.cs" />
     <Compile Include="../../src/Starcloud.App/Services/UiMotion.cs" Link="Services/UiMotion.cs" />
     <Compile Include="../../src/Starcloud.App/Services/AppServices.Runtime.cs" Link="Services/AppServices.Runtime.cs" />
     <Compile Include="../../src/Starcloud.App/Services/LauncherKernelServices.cs" Link="Services/LauncherKernelServices.cs" />
