@@ -49,6 +49,14 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Padding" Value="14,10"/><Setter Property="Margin" Value="0,0,0,10"/>
     </Style>
+    <!-- 列表卡片默认是半透明表面色（透壁纸）；详情打开时切到不透明表面色，
+         整块盖住底下的筛选页签/最新版瓦片/列表，由代码切换 detail-open 类。 -->
+    <Style Selector="Border#ListSurface">
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+    </Style>
+    <Style Selector="Border#ListSurface.detail-open">
+      <Setter Property="Background" Value="{DynamicResource AppSurfaceSolidBrush}"/>
+    </Style>
   </UserControl.Styles>
   <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch" ColumnDefinitions="180,16,*">
     <Grid.Transitions>
@@ -107,7 +115,7 @@
           </Grid>
         </StackPanel>
       </Border>
-      <Border x:Name="ListSurface" Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
+      <Border x:Name="ListSurface" Grid.Row="2" Classes="surface" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
         <Grid>
           <sc:StellariaList x:Name="VanillaList" Classes="downloadEntries" IsVisible="{Binding IsVanilla}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="可安装的 Minecraft 版本">
             <ListBox.ItemTemplate>
