@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
@@ -250,7 +251,22 @@ public partial class DownloadPage : UserControl
         var surface = Need<Border>("ListSurface");
         Grid.SetRow(surface, open ? 0 : 2);
         Grid.SetRowSpan(surface, open ? 4 : 1);
+        // AppSurfaceBrush 是半透明卡片色（平时让壁纸透出来）；详情浮层直接压在筛选/瓦片/列表
+        // 这些控件上，半透明会把它们透出来，所以打开时换成不透明表面色，关闭时还原。
+        if (open)
+        {
+            _listSurfaceBackground = surface.Background;
+            if (surface.TryFindResource("AppSurfaceSolidBrush", out var opaque) && opaque is IBrush solid)
+                surface.Background = solid;
+        }
+        else if (_listSurfaceBackground is not null)
+        {
+            surface.Background = _listSurfaceBackground;
+            _listSurfaceBackground = null;
+        }
     }
+
+    private IBrush? _listSurfaceBackground;
 
     private void CancelDetail()
     {
