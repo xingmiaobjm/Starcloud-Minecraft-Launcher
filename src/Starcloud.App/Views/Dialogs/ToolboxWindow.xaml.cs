@@ -117,7 +117,7 @@ public partial class ToolboxWindow : Window
         var position = Position;
         try
         {
-            await AppServices.Instance.UpdateSettingsAsync(settings =>
+            await AppServices.Instance.SettingsStore.UpdateAsync(settings =>
             {
                 settings.ToolboxWindowX = position.X;
                 settings.ToolboxWindowY = position.Y;

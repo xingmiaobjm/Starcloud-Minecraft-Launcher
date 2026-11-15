@@ -29,7 +29,7 @@ public partial class ProjectionManagerPage : UserControl
         UpdateButtons();
         try
         {
-            var settings = await Starcloud.App.Services.AppServices.Instance.ReadSettingsAsync();
+            var settings = await Starcloud.App.Services.AppServices.Instance.SettingsStore.ReadAsync();
             var workspace = new Starcloud.App.ViewModels.ProjectionPageWorkspace(settings);
             var scan = await Task.Run(workspace.Scan);
             if (revision != _revision) return;
@@ -76,7 +76,7 @@ public partial class ProjectionManagerPage : UserControl
     }
     private async Task<Starcloud.App.ViewModels.ProjectionPageWorkspace> CurrentWorkspaceAsync()
     {
-        var latest = new Starcloud.App.ViewModels.ProjectionPageWorkspace(await Starcloud.App.Services.AppServices.Instance.ReadSettingsAsync());
+        var latest = new Starcloud.App.ViewModels.ProjectionPageWorkspace(await Starcloud.App.Services.AppServices.Instance.SettingsStore.ReadAsync());
         if (_workspace is null || !Starcloud.Core.Services.PlatformInfo.PathComparer.Equals(latest.Root, _workspace.Root))
             throw new InvalidOperationException("当前游戏目录已改变，请刷新投影列表。");
         return latest;

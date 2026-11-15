@@ -92,7 +92,7 @@ public partial class NovaPage : UserControl
     private async Task RefreshSettingsAsync()
     {
         var revision = ++_revision;
-        var settings = await _services.ReadSettingsAsync();
+        var settings = await _services.SettingsStore.ReadAsync();
         if (!_active || revision != _revision) return;
         _settings = settings;
         _painting = true;
@@ -138,7 +138,7 @@ public partial class NovaPage : UserControl
         _saving = true; Control<StackPanel>("SettingsBody").IsEnabled = false;
         try
         {
-            await _services.UpdateSettingsAsync(update);
+            await _services.SettingsStore.UpdateAsync(update);
             if (!_active || lifecycle != _lifecycle) return false;
             await RefreshSettingsAsync();
             if (_active) Status("");

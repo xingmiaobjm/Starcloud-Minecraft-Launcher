@@ -36,7 +36,7 @@ public static class MrPackFlow
     {
         await services.InitializeCoreAsync();
         ct.ThrowIfCancellationRequested();
-        var settings = await services.ReadSettingsAsync();
+        var settings = await services.SettingsStore.ReadAsync();
         var info = await Task.Run(() => new MrPackInstallerService(services.Download).ReadPackageInfo(packPath), ct);
         ValidateDependencies(info);
         var name = new TextBox { Text = InstanceLayout.SafeFileName(info.Name), PlaceholderText = "新版本名称" };

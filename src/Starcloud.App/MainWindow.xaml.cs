@@ -110,7 +110,7 @@ public partial class MainWindow : Window
     public async Task ApplyAppearanceAsync()
     {
         var revision = ++_appearanceVersion;
-        var settings = await AppServices.Instance.ReadSettingsAsync();
+        var settings = await AppServices.Instance.SettingsStore.ReadAsync();
         _windowLifetime.Token.ThrowIfCancellationRequested();
         new AppearanceService().ApplyTheme(settings.Theme, this);
         Stellaria.Controls.Controls.HoverSurface.SetIsGlowEnabled(this, settings.UiMotionLevel != "minimal");

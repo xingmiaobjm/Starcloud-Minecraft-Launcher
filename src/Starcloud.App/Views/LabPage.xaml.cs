@@ -78,7 +78,7 @@ public partial class LabPage : UserControl
         var revision = ++_loadRevision;
         try
         {
-            var settings = await AppServices.Instance.ReadSettingsAsync();
+            var settings = await AppServices.Instance.SettingsStore.ReadAsync();
             var service = new ProjectionService(() => settings);
             var files = await Task.Run(service.List);
             if (!_active || revision != _loadRevision) return;
@@ -152,7 +152,7 @@ public partial class LabPage : UserControl
         try
         {
             Named<TextBlock>("PreviewStatus").Text = "正在读取方块模型与贴图…";
-            var settings = await AppServices.Instance.ReadSettingsAsync();
+            var settings = await AppServices.Instance.SettingsStore.ReadAsync();
             var engine = AppServices.Instance.Projections;
             var budget = full || _fullPreviewApproved.Contains(path) ? int.MaxValue : PreviewSampleBudget;
             var data = await Task.Run(() => ProjectionPreviewData.Load(engine, settings, path, budget, loading.Token), loading.Token);
