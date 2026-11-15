@@ -153,7 +153,7 @@ public static class Program
             _installer, _manifest, _java, _launcher, _download, AgentJarPath);
         _translation = new SearchTranslationService(_download);
         var translation = _translation;
-        var novaTools = new NovaToolRegistry(new NovaToolContext
+        var novaContext = new NovaToolContext
         {
             Manifest = _manifest,
             Installer = _installer,
@@ -173,7 +173,10 @@ public static class Program
             SaveLibrary = _saveLibrary,
             Multiplayer = _multiplayer,
             Translation = translation,
-        }, readOnlyOnly: false);
+        };
+        var novaTools = new NovaToolRegistry(novaContext, readOnlyOnly: false);
+        // 外部插件不允许直接调用写工具：写操作必须回到 NovaPlan 确认清单。
+        var pluginReadTools = new NovaToolRegistry(novaContext, readOnlyOnly: true);
         _nova = new NovaService(
             _modrinth, diagnostics, conflicts,
             novaPermissions, novaLog, novaMoments, novaInvites, _saves,
@@ -193,7 +196,7 @@ public static class Program
                 Download = _download,
                 Accounts = _accounts,
                 Tasks = TaskCenterService.Instance,
-                Tools = novaTools,
+                Tools = pluginReadTools,
                 Bridge = new BridgePluginHostBridge(),
             });
 
