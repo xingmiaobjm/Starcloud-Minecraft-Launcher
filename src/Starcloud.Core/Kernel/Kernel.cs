@@ -29,8 +29,18 @@ public interface IKernel
 
     /// <summary>按契约取实现；提供者还没激活就先激活它（懒加载的关键）</summary>
     T Get<T>() where T : class;
+
+    /// <summary>异步取契约：UI 线程使用它，避免同步等待插件激活。</summary>
+    Task<T> GetAsync<T>(CancellationToken ct = default) where T : class;
+
+    /// <summary>按契约尝试取；提供者未激活时返回 null，不触发懒激活。</summary>
     bool TryGet<T>(out T? service) where T : class;
+
+    /// <summary>异步尝试取契约；需要时可触发懒激活。</summary>
+    Task<T?> TryGetAsync<T>(bool activateIfNeeded = true, CancellationToken ct = default) where T : class;
+
     IReadOnlyList<T> GetAll<T>() where T : class;
+    Task<IReadOnlyList<T>> GetAllAsync<T>(bool activateIfNeeded = true, CancellationToken ct = default) where T : class;
 
     /// <summary>按契约类型找"谁的 Provides 里有它"（诊断/插件页用）</summary>
     PluginRuntime? ProviderOf(Type contract);
@@ -153,6 +163,11 @@ public sealed class KernelHost : IKernel
                 Fail(runtime, $"依赖插件 {dependency} 不可用");
                 return false;
             }
+            if (!VersionSatisfies(dep.Descriptor.Version, runtime.Descriptor.Depends[dependency]))
+            {
+                Fail(runtime, $"依赖插件 {dependency} 版本不满足 {runtime.Descriptor.Depends[dependency]}（当前 {dep.Descriptor.Version}）");
+                return false;
+            }
             if (dep.State is not PluginState.Active && !await ActivateAsync(dependency, ct))
             {
                 Fail(runtime, $"依赖插件 {dependency} 激活失败");
@@ -252,9 +267,44 @@ public sealed class KernelHost : IKernel
             (ProviderOf(typeof(T)) is { } p ? $"（{p.Descriptor.Id} 状态：{p.State}）" : ""));
     }
 
+    public async Task<T> GetAsync<T>(CancellationToken ct = default) where T : class
+    {
+        if (_services.TryGet<T>(out var service)) return service;
+        if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
+        {
+            await ActivateAsync(provider.Descriptor.Id, ct).ConfigureAwait(false);
+            if (_services.TryGet<T>(out service)) return service;
+        }
+        throw new KernelException($"没有插件提供契约 {typeof(T).Name}" +
+            (ProviderOf(typeof(T)) is { } p ? $"（{p.Descriptor.Id} 状态：{p.State}）" : ""));
+    }
+
     public bool TryGet<T>(out T? service) where T : class => _services.TryGet(out service);
 
+    public async Task<T?> TryGetAsync<T>(bool activateIfNeeded = true,
+        CancellationToken ct = default) where T : class
+    {
+        if (_services.TryGet<T>(out var service)) return service;
+        if (!activateIfNeeded) return null;
+        if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
+        {
+            await ActivateAsync(provider.Descriptor.Id, ct).ConfigureAwait(false);
+            if (_services.TryGet<T>(out service)) return service;
+        }
+        return null;
+    }
+
     public IReadOnlyList<T> GetAll<T>() where T : class => _services.GetAll<T>();
+
+    public async Task<IReadOnlyList<T>> GetAllAsync<T>(bool activateIfNeeded = true,
+        CancellationToken ct = default) where T : class
+    {
+        var services = _services.GetAll<T>();
+        if (services.Count > 0 || !activateIfNeeded) return services;
+        if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
+            await ActivateAsync(provider.Descriptor.Id, ct).ConfigureAwait(false);
+        return _services.GetAll<T>();
+    }
 
     public PluginRuntime? ProviderOf(Type contract)
     {
@@ -287,6 +337,30 @@ public sealed class KernelHost : IKernel
     {
         lock (_gate)
             return [.. _plugins.Where(p => p.Descriptor.Kind == kind && p.Descriptor.Activation == activation)];
+    }
+
+    /// <summary>最小依赖版本校验：支持 *、精确版本、^major、&gt;=/&gt;/&lt;=/&lt;。</summary>
+    private static bool VersionSatisfies(string actual, string requested)
+    {
+        var want = requested.Trim();
+        if (want.Length == 0 || want == "*") return true;
+        if (!Version.TryParse(actual, out var have)) return false;
+        if (want[0] == '^')
+        {
+            if (!Version.TryParse(want[1..], out var min)) return false;
+            return have >= min && (min.Major == 0 || have.Major == min.Major);
+        }
+        foreach (var (prefix, compare) in new (string, Func<int, bool>)[]
+                 {
+                     (">=", c => c >= 0), (">", c => c > 0),
+                     ("<=", c => c <= 0), ("<", c => c < 0),
+                 })
+        {
+            if (!want.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            if (!Version.TryParse(want[prefix.Length..].Trim(), out var bound)) return false;
+            return compare(have.CompareTo(bound));
+        }
+        return Version.TryParse(want, out var exact) && have == exact;
     }
 
     private void Fail(PluginRuntime runtime, string message)

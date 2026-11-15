@@ -166,6 +166,61 @@ public class KernelTests
     }
 
     [Fact]
+    public async Task 异步取契约_不阻塞且可控制懒激活()
+    {
+        var kernel = NewKernel(out var dir);
+        try
+        {
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "l.async",
+                Name = "异步懒插件",
+                Kind = PluginKind.Engine,
+                Activation = PluginActivation.Lazy,
+                Provides = [typeof(IPing)],
+            }, ctx => new FixedPlugin(() => ctx.Services.Add<IPing>(new Ping("async"))));
+
+            await kernel.StartAsync();
+            Assert.Null(await kernel.TryGetAsync<IPing>(activateIfNeeded: false));
+            Assert.Empty(await kernel.GetAllAsync<IPing>(activateIfNeeded: false));
+            Assert.Equal("async", (await kernel.GetAsync<IPing>()).Say());
+            Assert.Single(await kernel.GetAllAsync<IPing>());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task 依赖版本不满足_依赖者激活失败()
+    {
+        var kernel = NewKernel(out var dir);
+        try
+        {
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "dep.new",
+                Name = "新版本依赖",
+                Kind = PluginKind.Engine,
+                Version = "2.0.0",
+            }, _ => new FixedPlugin(() => { }));
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "needs.one",
+                Name = "需要 1.x",
+                Kind = PluginKind.Engine,
+                Depends = new Dictionary<string, string> { ["dep.new"] = "^1.0.0" },
+            }, _ => new FixedPlugin(() => { }));
+
+            await kernel.StartAsync();
+
+            Assert.Equal(PluginState.Active, Assert.Single(kernel.Plugins, p => p.Descriptor.Id == "dep.new").State);
+            var dependent = Assert.Single(kernel.Plugins, p => p.Descriptor.Id == "needs.one");
+            Assert.Equal(PluginState.Failed, dependent.State);
+            Assert.Contains("版本不满足", dependent.Error);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public async Task 插件宿主_停用可逆_契约贡献与订阅都回到基线()
     {
         var kernel = NewKernel(out var dir);
