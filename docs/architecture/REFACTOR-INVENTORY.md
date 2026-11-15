@@ -35,7 +35,7 @@
 |---|---|
 | `DownloadBrowserViewModel` / `DownloadPage` | 仍直接持有 `AppServices`，下载页搜索/安装尚未契约化 |
 | 其它页面 | `FriendsPage`、`NovaPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow`、`SavesLibraryViewModel`、`ProjectionPageWorkspace` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
-| `AppServices` 初始化编排 | 仍在 `InitializeCoreAsync`。**决定不拆 `AppBootstrap`**：编排状态（`_initialization`/`_kernelServices`/`_shutdownRequested`/`_shutdownTask`）散在两个 partial，迁移需动启动/关闭/内核释放三条路径，零行为收益、纯回归风险 |
+| `AppServices` 初始化编排 | 已拆出 `AppBootstrap`（数据校验加载 → 内核图 → 具体服务 → 插件运行时 + 幂等关闭/失败回滚）；`AppServices` 只剩组合根、服务图属性与数据层包装 |
 | 账户/设置事件 | `SettingsChanged` 仍有页面直接订阅 |
 | 跨平台 | 录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建；macOS/Linux 真机未验证 |
 | 页面注入 | `MainWindow` 仍用无参页面构造，未做完整构造函数注入 |
