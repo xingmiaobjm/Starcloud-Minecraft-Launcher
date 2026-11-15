@@ -1,4 +1,5 @@
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -6,7 +7,9 @@ namespace Starcloud.App.Views;
 
 public partial class SettingsPage : UserControl
 {
-    private readonly Starcloud.App.Services.AppServices _services = Starcloud.App.Services.AppServices.Instance;
+    private readonly ISettingsStore _settings;
+    private readonly IJavaRuntimeService _java;
+    private readonly ISettingsEffects _effects;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly Avalonia.Threading.DispatcherTimer _sliderTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly Dictionary<string, Action<Starcloud.Core.Services.LauncherSettings>> _sliderChanges = [];
@@ -15,8 +18,14 @@ public partial class SettingsPage : UserControl
     private readonly List<Avalonia.Media.Imaging.Bitmap> _wallpaperImages = [];
     private T Control<T>(string name) where T : Avalonia.Controls.Control => this.FindControl<T>(name)!;
 
-    public SettingsPage()
+    public SettingsPage() : this(AppServices.Instance.SettingsStore,
+        AppServices.Instance.JavaRuntimes, AppServices.Instance.SettingsEffects) { }
+
+    public SettingsPage(ISettingsStore settings, IJavaRuntimeService java, ISettingsEffects effects)
     {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _java = java ?? throw new ArgumentNullException(nameof(java));
+        _effects = effects ?? throw new ArgumentNullException(nameof(effects));
         InitializeComponent();
         _xamlLoaded = true;
         Loaded += async (_, _) => await LoadAsync();
@@ -35,7 +44,7 @@ public partial class SettingsPage : UserControl
         _ready = false;
         try
         {
-            var s = await _services.SettingsStore.ReadAsync();
+            var s = await _settings.ReadAsync();
             if (revision != _loadRevision) return;
             BindCombo("LogIntensityBox", s.LogIntensity.ToString(), (x, v) => x.LogIntensity = int.Parse(v));
             BindCombo("ThemeCombo", s.Theme, (x, v) => x.Theme = v);
@@ -153,9 +162,8 @@ public partial class SettingsPage : UserControl
         await _saveGate.WaitAsync();
         try
         {
-            await _services.SettingsStore.UpdateAsync(update);
-            Starcloud.Core.Services.LauncherLog.ApplyIntensity((Starcloud.Core.Services.LauncherLog.LogIntensity)_services.Settings.LogIntensity);
-            if (proxy) _services.Download.ApplyProxySettings();
+            await _settings.UpdateAsync(update);
+            _effects.Apply(await _settings.ReadAsync(), proxy);
             if (refresh) await LauncherUi.State.RefreshAsync();
             ShowError(null);
         }
@@ -227,7 +235,7 @@ public partial class SettingsPage : UserControl
             var path = file.Path.LocalPath;
             using (var check = new Avalonia.Media.Imaging.Bitmap(path)) { }
             await SaveAsync(s => s.BackgroundImagePath = path);
-            Control<TextBlock>("ImagePathText").Text = _services.Settings.BackgroundImagePath ?? "";
+            Control<TextBlock>("ImagePathText").Text = (await _settings.ReadAsync()).BackgroundImagePath ?? "";
         }
         catch (Exception ex) { ShowError($"图片无法使用：{ex.Message}"); }
     }
@@ -238,7 +246,7 @@ public partial class SettingsPage : UserControl
         button.IsEnabled = false;
         try
         {
-            var runtimes = await _services.Java.ListRuntimesAsync();
+            var runtimes = await _java.ListRuntimesAsync();
             var combo = Control<ComboBox>("JavaRuntimeCombo");
             combo.ItemsSource = runtimes.Select(r => new JavaChoice(r)).ToArray();
             combo.IsVisible = runtimes.Count > 0;
@@ -252,6 +260,6 @@ public partial class SettingsPage : UserControl
         if (!_ready || (sender as ComboBox)?.SelectedItem is not JavaChoice choice) return;
         var path = choice.Runtime.Executable;
         await SaveAsync(s => s.JavaExecutable = path);
-        Control<TextBox>("JavaPathBox").Text = _services.Settings.JavaExecutable ?? "";
+        Control<TextBox>("JavaPathBox").Text = (await _settings.ReadAsync()).JavaExecutable ?? "";
     }
 }

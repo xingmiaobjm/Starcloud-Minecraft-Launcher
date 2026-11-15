@@ -36,6 +36,8 @@ public sealed partial class AppServices
     public IContentDownloadSessionFactory ContentDownloads { get; }
     public IContentDownloadHost ContentDownloadHost { get; }
     public IAccountWorkspaceService AccountsWorkspace { get; }
+    public IJavaRuntimeService JavaRuntimes { get; }
+    public ISettingsEffects SettingsEffects { get; }
     public event Action? SettingsChanged;
     private AppServices()
     {
@@ -51,6 +53,8 @@ public sealed partial class AppServices
         ContentDownloads = new AppContentDownloadSessionFactory(this);
         ContentDownloadHost = new AppContentDownloadHost(this);
         AccountsWorkspace = new AppAccountWorkspaceService(this);
+        JavaRuntimes = new AppJavaRuntimeService(this);
+        SettingsEffects = new AppSettingsEffects(this);
     }
 
     public static Task InitializeAsync() =>
