@@ -1,3 +1,4 @@
+using Starcloud.Core.Application.Contracts;
 using Starcloud.Core.Kernel;
 using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Plugins;
@@ -14,6 +15,8 @@ public sealed partial class AppServices
     public PluginHost PluginHost { get; private set; } = null!;
     public ResourceCacheService ResourceCache { get; private set; } = null!;
     public ILoaderDetector LoaderDetector => Kernel.Get<ILoaderDetector>();
+    public ILoaderOptionCatalog LoaderOptions => Kernel.Get<ILoaderOptionCatalog>();
+    public IVersionInstallCoordinator VersionInstall => Kernel.Get<IVersionInstallCoordinator>();
     public IconCacheService IconCache => Kernel.Get<IconCacheService>();
     public SearchTranslationService SearchTranslation => Kernel.Get<SearchTranslationService>();
     public IProjectionLibrary ProjectionLibrary => Kernel.Get<IProjectionLibrary>();

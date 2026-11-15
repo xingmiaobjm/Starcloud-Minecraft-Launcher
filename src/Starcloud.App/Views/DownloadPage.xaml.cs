@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -7,7 +6,7 @@ using Starcloud.App.Services;
 using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Shared;
-using Starcloud.Core.Models;
+using Starcloud.Core.Application.Contracts;
 using Starcloud.Core.Services;
 using Stellaria.Controls.Animations;
 using Stellaria.Controls.Controls;
@@ -39,14 +38,6 @@ public partial class DownloadPage : UserControl
     private static readonly LoaderKind[] LoaderKinds =
         [LoaderKind.Forge, LoaderKind.NeoForge, LoaderKind.Fabric, LoaderKind.Quilt];
 
-    private static readonly Dictionary<LoaderKind, string> LoaderNames = new()
-    {
-        [LoaderKind.Forge] = "Forge",
-        [LoaderKind.NeoForge] = "NeoForge",
-        [LoaderKind.Fabric] = "Fabric",
-        [LoaderKind.Quilt] = "Quilt",
-    };
-
     private static readonly Dictionary<LoaderKind, string> LoaderCacheKinds = new()
     {
         [LoaderKind.Forge] = "forge",
@@ -63,8 +54,6 @@ public partial class DownloadPage : UserControl
     private CancellationTokenSource? _detailLoad;
     private int _detailToken;
     private bool _loaderUiReady;
-    private ForgeInstallerService? _forge;
-    private FabricService? _fabric;
 
     public DownloadBrowserViewModel Browser { get; } = new();
 
@@ -78,9 +67,6 @@ public partial class DownloadPage : UserControl
         AttachedToVisualTree += OnAttached;
         DetachedFromVisualTree += (_, _) => { Browser.CancelSearch(); CancelDetail(); };
     }
-
-    private ForgeInstallerService Forge => _forge ??= new ForgeInstallerService(_services.Download, _services.Java);
-    private FabricService Fabric => _fabric ??= new FabricService(_services.Download);
 
     /// <summary>
     /// 列表内容延迟到页面入场动画结束再揭示：
@@ -227,13 +213,9 @@ public partial class DownloadPage : UserControl
         Need<Grid>("DetailPanel").IsVisible = true;
         Need<StellariaList>("VanillaList").IsVisible = false;
 
-        foreach (var kind in LoaderKinds)
-        {
-            _picked[kind] = null;
-            _builds[kind] = LoaderBuildCache.Read(_services.Settings.DotMinecraft,
-                LoaderCacheKinds[kind], entry.Id);
-        }
-        RefreshLoaderUI();
+        foreach (var kind in LoaderKinds) _picked[kind] = null;
+        // 缓存优先：先出本地构建，网络刷新在后台接上；UI 不接触 LoaderBuildCache。
+        ApplyOptions(_services.LoaderOptions.ReadCached(entry.Id));
         RefreshDetailState();
 
         var token = _detailToken;
@@ -278,7 +260,7 @@ public partial class DownloadPage : UserControl
             Need<TextBlock>("DetailStateText").Text = "";
             return;
         }
-        var copies = _services.Installer.CountInstalledCopies(_services.Settings.DotMinecraft, entry.Id);
+        var copies = _services.VersionInstall.CountInstalledCopies(_services.Settings.DotMinecraft, entry.Id);
         Need<TextBlock>("DetailStateText").Text = copies switch
         {
             0 => "",
@@ -290,46 +272,27 @@ public partial class DownloadPage : UserControl
 
     private async Task LoadBuildsAsync(string mcVersion, int token)
     {
-        const int timeoutMs = 8000;
-        var forgeTask = SafeBuildsAsync(() => WithTimeout(() => Forge.ListForgeBuildsAsync(mcVersion), timeoutMs));
-        var neoTask = SafeBuildsAsync(() => WithTimeout(() => Forge.ListNeoForgeBuildsAsync(mcVersion), timeoutMs));
-        var fabricTask = SafeBuildsAsync(() => ListFabricBuildsAsync(mcVersion, timeoutMs));
-        var quiltTask = SafeBuildsAsync(() => ListQuiltBuildsAsync(mcVersion, timeoutMs));
-
-        await Task.WhenAll(forgeTask, neoTask, fabricTask, quiltTask);
-        if (token != _detailToken || _detailEntry?.Id != mcVersion) return;
-
-        ApplyBuilds(LoaderKind.Forge, forgeTask.Result, mcVersion);
-        ApplyBuilds(LoaderKind.NeoForge, neoTask.Result, mcVersion);
-        ApplyBuilds(LoaderKind.Fabric, fabricTask.Result, mcVersion);
-        ApplyBuilds(LoaderKind.Quilt, quiltTask.Result, mcVersion);
-    }
-
-    private async Task<List<LoaderBuild>> ListFabricBuildsAsync(string mcVersion, int timeoutMs)
-    {
-        var loaders = await WithTimeout(() => Fabric.ListLoadersAsync(mcVersion), timeoutMs);
-        if (loaders.Count == 0)
-            loaders = await WithTimeout(() => Fabric.ListLegacyLoadersAsync(mcVersion), timeoutMs);
-        return loaders.Select(l => new LoaderBuild(l.Version,
-            l.Loader.Stable ? null : "预览版", l.Loader.Stable)).ToList();
-    }
-
-    private async Task<List<LoaderBuild>> ListQuiltBuildsAsync(string mcVersion, int timeoutMs)
-    {
-        var loaders = await WithTimeout(() => Fabric.ListQuiltLoadersAsync(mcVersion), timeoutMs);
-        return loaders.Select(l => new LoaderBuild(l.Version,
-            l.Loader.Stable ? null : "预览版", l.Loader.Stable)).ToList();
-    }
-
-    private void ApplyBuilds(LoaderKind kind, List<LoaderBuild> fetched, string mcVersion)
-    {
-        if (fetched.Count > 0)
+        try
         {
-            _builds[kind] = fetched;
-            LoaderBuildCache.Write(_services.Settings.DotMinecraft,
-                LoaderCacheKinds[kind], mcVersion, fetched);
+            var options = await _services.LoaderOptions.FetchAsync(
+                mcVersion, _detailLoad?.Token ?? CancellationToken.None);
+            if (token != _detailToken || _detailEntry?.Id != mcVersion) return;
+            ApplyOptions(options);
         }
-        _builds[kind] ??= [];
+        catch (OperationCanceledException)
+        {
+            // 用户已返回/切换版本：旧请求结果不再回填。
+        }
+    }
+
+    private void ApplyOptions(IReadOnlyList<LoaderOption> options)
+    {
+        foreach (var kind in LoaderKinds)
+        {
+            var option = options.FirstOrDefault(o =>
+                string.Equals(o.Kind, LoaderCacheKinds[kind], StringComparison.OrdinalIgnoreCase));
+            _builds[kind] = option?.Builds?.ToList();
+        }
         RefreshLoaderUI();
     }
 
@@ -426,50 +389,23 @@ public partial class DownloadPage : UserControl
     private async void StartDownload_Click(object? sender, RoutedEventArgs e)
     {
         if (_detailEntry is not { } entry || Browser.IsInstalling) return;
+
         var selected = _picked.Where(kv => kv.Value is not null)
             .Select(kv => (Kind: kv.Key, Build: kv.Value!)).FirstOrDefault();
+        var loader = selected.Build is { Length: > 0 }
+            ? new LoaderSelection(LoaderCacheKinds[selected.Kind], selected.Build)
+            : null;
+
         var cts = Browser.BeginInstall();
         Need<Button>("StartDownloadButton").IsEnabled = false;
         try
         {
-            var settings = JsonSerializer.Deserialize<LauncherSettings>(
-                JsonSerializer.Serialize(_services.Settings, SettingsJson.Options), SettingsJson.Options)!;
-            var dotMc = settings.DotMinecraft;
-            var id = _services.Installer.IsInstalled(dotMc, entry.Id)
-                ? _services.Installer.UniqueVersionId(dotMc, entry.Id)
-                : entry.Id;
-            var mcVersion = entry.Id;
             var progress = new Progress<BatchProgress>(Browser.ReportInstall);
-            await _services.Installer.InstallVanillaAsync(id, entry.Url, settings, progress, cts.Token);
+            // UI 只提交用例请求；原版、Java、加载器、副本命名、Forge 挂接全在协调器内部。
+            var result = await _services.VersionInstall.InstallAsync(
+                new VersionInstallRequest(entry.Id, entry.Url, Loader: loader), progress, cts.Token);
 
-            var javaMajor = 8;
-            try
-            {
-                var version = await _services.Installer.LoadVersionAsync(dotMc, id, cts.Token);
-                javaMajor = JavaRequirement.Resolve(mcVersion, version.JavaVersion);
-            }
-            catch { /* Java 8 兜底，安装器会自行补齐运行时 */ }
-
-            if (selected.Kind == LoaderKind.Fabric && selected.Build is { Length: > 0 } fabric)
-                await _services.Installer.InstallFabricAsync(mcVersion, fabric, settings, progress, cts.Token, targetId: id);
-            else if (selected.Kind == LoaderKind.Quilt && selected.Build is { Length: > 0 } quilt)
-                await _services.Installer.InstallQuiltAsync(mcVersion, quilt, settings, progress, cts.Token, targetId: id);
-            else if (selected.Kind == LoaderKind.Forge && selected.Build is { Length: > 0 } forge)
-            {
-                var installed = await Forge.InstallViaInstallerAsync(
-                    ForgeInstallerService.ForgeInstallerUrl(mcVersion, forge), mcVersion, javaMajor,
-                    settings, progress, cts.Token);
-                AttachLoaderToInstance(mcVersion, forge, installed, id, isNeoForge: false);
-            }
-            else if (selected.Kind == LoaderKind.NeoForge && selected.Build is { Length: > 0 } neo)
-            {
-                var installed = await Forge.InstallViaInstallerAsync(
-                    ForgeInstallerService.NeoForgeInstallerUrl(mcVersion, neo), mcVersion, javaMajor,
-                    settings, progress, cts.Token);
-                AttachLoaderToInstance(mcVersion, neo, installed, id, isNeoForge: true);
-            }
-
-            Browser.EndInstall($"已创建版本 {id}");
+            Browser.EndInstall($"已创建版本 {result.InstanceId}");
             await _services.State.RefreshAsync();
             RefreshDetailState();
         }
@@ -485,41 +421,5 @@ public partial class DownloadPage : UserControl
         {
             Need<Button>("StartDownloadButton").IsEnabled = !Browser.IsInstalling;
         }
-    }
-
-    private void AttachLoaderToInstance(string mcVersion, string build, string? installed,
-        string instanceId, bool isNeoForge)
-    {
-        try
-        {
-            var loaderId = installed;
-            if (string.IsNullOrEmpty(loaderId) || !_services.Installer.IsInstalled(_services.Settings.DotMinecraft, loaderId))
-                loaderId = isNeoForge ? $"neoforge-{build}" : $"{mcVersion}-forge-{build}";
-            if (!_services.Installer.IsInstalled(_services.Settings.DotMinecraft, loaderId)) return;
-
-            InstanceLayout.AttachInheritedVersion(_services.Settings.DotMinecraft, instanceId, loaderId);
-            VersionVisibility.MarkDependency(_services.Settings.DotMinecraft, loaderId);
-        }
-        catch (Exception ex)
-        {
-            LauncherLog.Write("forge", $"挂接实例失败（{instanceId}）：{ex.Message}");
-        }
-    }
-
-    private static async Task<List<LoaderBuild>> SafeBuildsAsync(Func<Task<List<LoaderBuild>>> work)
-    {
-        try { return await work(); }
-        catch { return []; }
-    }
-
-    private static async Task<T> WithTimeout<T>(Func<Task<T>> work, int timeoutMs)
-    {
-        using var cts = new CancellationTokenSource();
-        var task = work();
-        var finished = await Task.WhenAny(task, Task.Delay(timeoutMs, cts.Token));
-        if (finished != task)
-            throw new TimeoutException($"拉取超过 {timeoutMs}ms");
-        cts.Cancel();
-        return await task;
     }
 }

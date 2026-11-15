@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Starcloud.App.Services;
 using Starcloud.App.Views;
+using Starcloud.Core.Application.Contracts;
 using Starcloud.Core.Kernel;
 using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Kernel.Plugins;
@@ -60,6 +61,8 @@ public sealed class LauncherKernelServiceGraphTests
         Assert.NotNull(graph.Kernel.Get<IDownloadEngine>()); Assert.NotNull(graph.Kernel.Get<IVersionCatalog>());
         Assert.NotNull(graph.Kernel.Get<IIconCache>()); Assert.NotNull(graph.Kernel.Get<ITranslationEngine>());
         Assert.NotNull(graph.Kernel.Get<ILoaderDetector>());
+        Assert.NotNull(graph.Kernel.Get<ILoaderOptionCatalog>());
+        Assert.NotNull(graph.Kernel.Get<IVersionInstallCoordinator>());
         Assert.Same(graph.ProjectionLibrary, graph.Kernel.Get<IProjectionLibrary>());
         Assert.Same(graph.Projections, graph.Kernel.Get<IProjectionEngine>());
         Assert.Same(graph.LlmGateway, graph.Kernel.Get<ILlmGateway>());

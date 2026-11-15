@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Starcloud.App.Services;
+using Starcloud.Core.Application.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 using Starcloud.App.Views.Dialogs;
@@ -241,7 +242,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
                 return;
             }
             if (IsInstalling) { Status = "已有下载正在进行。"; return; }
-            if (_services.Installer.IsInstalled(_services.Settings.DotMinecraft, entry.Id)) { Status = $"{entry.Id} 已安装，未覆盖现有版本。"; return; }
+            if (_services.VersionInstall.IsInstalled(_services.Settings.DotMinecraft, entry.Id)) { Status = $"{entry.Id} 已安装，未覆盖现有版本。"; return; }
             if (owner is not Window window) return;
             var dialog = new Window { Title = "安装 Minecraft", Width = 460, Height = 200, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var confirm = new Button { Content = "安装", Classes = { "accent" } };
@@ -257,16 +258,14 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             var operation = new CancellationTokenSource(); _install = operation;
             try
             {
-                // Snapshot the destination/options: navigation can change the active game directory.
-                var settings = System.Text.Json.JsonSerializer.Deserialize<LauncherSettings>(
-                    System.Text.Json.JsonSerializer.Serialize(_services.Settings, SettingsJson.Options))!;
                 var progress = new Progress<BatchProgress>(p =>
                 {
                     if (ReferenceEquals(_install, operation))
                     { InstallProgress = p.Percentage; Status = $"{entry.Id} · {p.Stage} · {p.Percentage}%"; }
                 });
-                await Task.Run(() => _services.Installer.InstallVanillaAsync(entry.Id, entry.Url, settings, progress, operation.Token));
-                Status = $"{entry.Id} 安装完成";
+                var result = await _services.VersionInstall.InstallAsync(
+                    new VersionInstallRequest(entry.Id, entry.Url), progress, operation.Token);
+                Status = $"已创建版本 {result.InstanceId}";
                 await _services.State.RefreshAsync();
             }
             catch (OperationCanceledException) when (operation.IsCancellationRequested) { Status = "下载已取消。"; }
