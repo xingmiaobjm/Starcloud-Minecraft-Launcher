@@ -1,4 +1,4 @@
-﻿<Application xmlns="https://github.com/avaloniaui"
+<Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:stl="https://stellaria.dev/ui"
@@ -62,6 +62,99 @@
     </Application.Styles>
     <Application.Resources>
       <ResourceDictionary>
+        <!-- ═══ ComboBox 全量模板：Stellaria 主题的选中项/弹层条目文字对齐偏移，这里整模板接管 ═══ -->
+        <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="ItemBack" Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#ItemBack">
+                <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            </Style>
+            <Style Selector="^:selected /template/ Border#ItemBack">
+                <Setter Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#ItemBack">
+                <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="MaxDropDownHeight" Value="420" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Name="BoxBack"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}" />
+                        <ToggleButton Name="Toggle" Focusable="False"
+                                      IsChecked="{TemplateBinding IsDropDownOpen, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent" />
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <TextBlock Text="{TemplateBinding PlaceholderText}"
+                                   Margin="{TemplateBinding Padding}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <Path Name="Chevron" Data="M 0 0 L 4.5 4.5 L 9 0"
+                              Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.5"
+                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,13,0"
+                              RenderTransformOrigin="50%,50%">
+                            <Path.Transitions>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                            </Path.Transitions>
+                        </Path>
+                        <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               Placement="Bottom" PlacementTarget="{TemplateBinding}"
+                               IsLightDismissEnabled="True">
+                            <Border Margin="8,4,8,12" Padding="4"
+                                    Background="{DynamicResource AppDialogBackgroundBrush}"
+                                    BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
+                                    CornerRadius="10" BoxShadow="0 8 24 0 #40000000"
+                                    MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter Margin="0,2" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#BoxBack">
+                <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            </Style>
+            <Style Selector="^:focus /template/ Border#BoxBack">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+            </Style>
+            <Style Selector="^:dropdownopen /template/ Border#BoxBack">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+            </Style>
+            <Style Selector="^:dropdownopen /template/ Path#Chevron">
+                <Setter Property="RenderTransform" Value="rotate(180deg)" />
+            </Style>
+        </ControlTheme>
         <FontFamily x:Key="ScUiFontFamily">avares://Starcloud.App/Assets/Fonts#HarmonyOS Sans SC</FontFamily>
         <FontFamily x:Key="ContentControlThemeFontFamily">avares://Starcloud.App/Assets/Fonts#HarmonyOS Sans SC</FontFamily>
         <FontFamily x:Key="ScIconFont">avares://Starcloud.App/Assets/Fonts/HarmonyOSIcons.ttf#harmonyos</FontFamily>
