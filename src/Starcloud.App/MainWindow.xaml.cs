@@ -67,12 +67,12 @@ public partial class MainWindow : Window
         _navigation.SelectionChanged += OnNavigationChanged;
         _footer.SelectionChanged += OnNavigationChanged;
         AppServices.Instance.State.NavigationRequested += OnPageNavigationRequested;
-        AppServices.Instance.SettingsChanged += OnSettingsChanged;
+        AppServices.Instance.SettingsStore.Changed += OnSettingsChanged;
         Closed += (_, _) =>
         {
             _dismissOverlay?.Invoke();
             AppServices.Instance.State.NavigationRequested -= OnPageNavigationRequested;
-            AppServices.Instance.SettingsChanged -= OnSettingsChanged;
+            AppServices.Instance.SettingsStore.Changed -= OnSettingsChanged;
             _windowLifetime.Cancel();
             _profile.Dispose();
             _wallpaper?.Dispose();

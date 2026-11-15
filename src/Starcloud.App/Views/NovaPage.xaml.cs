@@ -51,7 +51,7 @@ public partial class NovaPage : UserControl
         _active = true;
         var lifecycle = ++_lifecycle;
         _lifetime = new CancellationTokenSource();
-        _services.SettingsChanged += OnSettingsChanged;
+        _services.SettingsStore.Changed += OnSettingsChanged;
         try
         {
             await RefreshSettingsAsync();
@@ -66,7 +66,7 @@ public partial class NovaPage : UserControl
     private void OnUnloaded(object? sender, RoutedEventArgs e)
     {
         _active = false; _revision++; _lifecycle++;
-        _services.SettingsChanged -= OnSettingsChanged;
+        _services.SettingsStore.Changed -= OnSettingsChanged;
         if (_services.StarcloudId is not null) _services.StarcloudId.SessionChanged -= OnSessionChanged;
         _lifetime?.Cancel(); _lifetime?.Dispose(); _lifetime = null;
         CloseEditor();

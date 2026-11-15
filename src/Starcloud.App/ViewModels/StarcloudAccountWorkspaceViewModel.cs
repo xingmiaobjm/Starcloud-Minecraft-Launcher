@@ -126,7 +126,12 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
             if (services.State.IsRefreshing) await services.State.RefreshAsync();
             if (services.State.IsLaunching || services.State.IsWorking)
                 throw new InvalidOperationException("启动或修改游戏期间无法更改账户，请稍后重试。");
+            var lastName = services.Settings.LastUsername;
             var result = change(services);
+            // 账户变更可能顺带改 LastUsername：统一走 ISettingsStore 的原子写与磁盘 gate。
+            if (!string.Equals(lastName, services.Settings.LastUsername, StringComparison.Ordinal))
+                await services.SettingsStore.UpdateAsync(x =>
+                    x.LastUsername = services.Settings.LastUsername);
             await RefreshLauncherAccountsAsync();
             return result;
         }
@@ -174,7 +179,6 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         if (s.LaunchAccount.Mode == account.Type)
         {
             s.Settings.LastUsername = LaunchAccountService.PrefixFor(account.Type) + account.Username;
-            s.Settings.Save();
             // Keep Home's active selection aligned with the newly chosen default.
             s.State.SelectedAccount = account;
         }
@@ -191,7 +195,6 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         if (s.LaunchAccount.Mode == account.Type)
         {
             s.Settings.LastUsername = LaunchAccountService.PrefixFor(account.Type) + (s.Accounts.DefaultOf(account.Type)?.Username ?? "");
-            s.Settings.Save();
         }
         return true;
     });

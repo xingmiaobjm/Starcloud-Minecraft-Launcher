@@ -78,14 +78,14 @@ public sealed class SavesLibraryViewModel : ObservableObject
         if (_attached) return;
         _attached = true;
         _services.State.PropertyChanged += StateChanged;
-        _services.SettingsChanged += SettingsChanged;
+        _services.SettingsStore.Changed += SettingsChanged;
     }
     public void Detach()
     {
         if (!_attached) return;
         _attached = false;
         _services.State.PropertyChanged -= StateChanged;
-        _services.SettingsChanged -= SettingsChanged;
+        _services.SettingsStore.Changed -= SettingsChanged;
     }
     private void SettingsChanged() => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
     private void StateChanged(object? sender, PropertyChangedEventArgs e)
