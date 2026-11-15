@@ -31,9 +31,13 @@
                 <Button Grid.Column="1" x:Name="DownloadBack" Click="DownloadBack_Click" Content="返回搜索结果"
                         Background="Transparent" BorderThickness="0" Padding="6,2" IsVisible="False" />
             </Grid>
-            <Grid x:Name="DlSearchPanel" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBox x:Name="DlSearch" PlaceholderText="在 Modrinth 搜索资源" KeyDown="DlSearch_KeyDown" />
-                <Button Grid.Column="1" x:Name="DlSearchButton" Content="搜索" Click="DlSearch_Click" />
+            <Grid x:Name="DlSearchPanel" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button x:Name="DlSourceModrinth" Classes="chip" Content="Modrinth" Tag="modrinth" Click="DlSource_Click" />
+                    <Button x:Name="DlSourceCurseForge" Classes="chip" Content="CurseForge" Tag="curseforge" Click="DlSource_Click" />
+                </StackPanel>
+                <TextBox Grid.Column="1" x:Name="DlSearch" PlaceholderText="在 Modrinth 搜索资源" KeyDown="DlSearch_KeyDown" />
+                <Button Grid.Column="2" x:Name="DlSearchButton" Content="搜索" Click="DlSearch_Click" />
             </Grid>
         </StackPanel>
         <StackPanel Grid.Row="1" Spacing="8">

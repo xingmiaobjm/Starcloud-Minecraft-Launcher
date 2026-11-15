@@ -21,6 +21,8 @@ public partial class ContentDownloadDialog : ThemedDialog
 {
     // These .xaml resources use AvaloniaXamlLoader, like the migrated launcher pages.
     private TextBlock DlTarget => this.FindControl<TextBlock>(nameof(DlTarget))!;
+    private Button DlSourceModrinth => this.FindControl<Button>(nameof(DlSourceModrinth))!;
+    private Button DlSourceCurseForge => this.FindControl<Button>(nameof(DlSourceCurseForge))!;
     private Button DlRetry => this.FindControl<Button>(nameof(DlRetry))!;
     private Grid DlProgressPanel => this.FindControl<Grid>(nameof(DlProgressPanel))!;
     private Grid DlSearchPanel => this.FindControl<Grid>(nameof(DlSearchPanel))!;
@@ -49,6 +51,7 @@ public partial class ContentDownloadDialog : ThemedDialog
     private Panel DepPrompt => this.FindControl<Panel>(nameof(DepPrompt))!;
     private readonly IContentDownloadSessionFactory _sessions;
     private readonly IContentDownloadHost _host;
+    private string _source;
     private readonly string _kind, _versionId;
     private readonly string? _loader, _mc;
     private readonly Action? _onInstalled;
@@ -95,17 +98,21 @@ public partial class ContentDownloadDialog : ThemedDialog
         string? loader, string? mcVersion, string versionId, Action? onInstalled, ModrinthHit? initialHit = null,
         Func<string, Task>? installModpack = null, string source = ContentSourceIds.Modrinth)
     {
-        if (source != ContentSourceIds.Modrinth || initialHit?.Source == ContentSourceIds.CurseForge)
-            throw new NotSupportedException("此窗口使用 Modrinth 服务，请传入 Modrinth 项目。");
+        if (source is not (ContentSourceIds.Modrinth or ContentSourceIds.CurseForge))
+            throw new ArgumentException($"未知的资源来源：{source}", nameof(source));
+        if (initialHit is { } hit && hit.Source is { } hitSource && hitSource != source)
+            throw new NotSupportedException("项目来源与窗口资源来源不一致，请传入对应来源的项目。");
         if (kind is not ("mod" or "modpack" or "datapack" or "resourcepack" or "shader"))
             throw new ArgumentException("Unknown content kind.", nameof(kind));
         AvaloniaXamlLoader.Load(this);
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _host = host ?? throw new ArgumentNullException(nameof(host));
+        _source = source;
         _kind = kind; _versionId = versionId; _loader = loader; _mc = mcVersion;
         _onInstalled = onInstalled; _initialHit = initialHit; _installModpack = installModpack;
         Title = kind switch { "resourcepack" => "下载 资源包", "shader" => "下载 光影包", "modpack" => "安装 整合包", "datapack" => "下载数据包", _ => "下载 Mod" };
         CloseButtonText = "关闭";
+        UpdateSourceChips();
         DlTarget.Text = kind == "modpack" ? "安装方式：创建新的游戏版本"
             : string.IsNullOrWhiteSpace(versionId) ? "未选择安装目标：请先在首页选择游戏版本"
             : $"安装目标：{versionId} → {(kind == "datapack" ? "saves/<存档>/datapacks" : InstanceLayout.ContentDirFor(kind))}/";
@@ -127,6 +134,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         await _host.EnsureInitializedAsync(ct);
         ct.ThrowIfCancellationRequested();
         _session ??= _sessions.Create(_kind, _versionId, _loader, _mc);
+        _session.Source = _source;
     }
 
     private async Task RunOperationAsync(Func<CancellationToken, Task> action, Func<Task>? retry = null)
@@ -181,7 +189,7 @@ public partial class ContentDownloadDialog : ThemedDialog
 
     private Task SearchAsync(bool append) => RunOperationAsync(async ct =>
     {
-        Info("正在加载 Modrinth 资源…");
+        Info(IsCurse ? "正在加载 CurseForge 资源…" : "正在加载 Modrinth 资源…");
         if (!append) { _query = DlSearch.Text?.Trim() ?? ""; _offset = 0; }
         ModrinthSearchResult result;
         if (!append && _query.Length == 0 && _session!.TryReadCachedSearch(out var cached) && cached is not null) result = cached;
@@ -211,7 +219,8 @@ public partial class ContentDownloadDialog : ThemedDialog
     /// <summary>Opens a Modrinth hit in this dialog. Call before/after showing; requests are serialized with installation.</summary>
     public Task OpenProjectAsync(ModrinthHit hit) => RunOperationAsync(async ct =>
     {
-        if (hit.Source == ContentSourceIds.CurseForge) throw new NotSupportedException("请传入 Modrinth 项目。");
+        if (hit.Source is { } hitSource && hitSource != _source)
+            throw new NotSupportedException("项目来源与当前资源来源不一致，请返回列表后重新选择。");
         _selected = hit;
         _versions.Clear();
         _chip = null;
@@ -365,7 +374,8 @@ public partial class ContentDownloadDialog : ThemedDialog
         DependencyReport? report = null;
         var installDependencies = false;
         ContentDownloadDependencyPlan? plan = null;
-        if (_kind == "mod")
+        // CurseForge 文件自带完整元数据：v1 不做递归前置安装（依赖卡仍会展示），装完也不复核。
+        if (_kind == "mod" && !IsCurse)
         {
             Info("正在检查已安装模组及必需前置…");
             report = await _session!.CheckDependenciesAsync(version, SupplementalDependencies(version), ct);
@@ -407,7 +417,7 @@ public partial class ContentDownloadDialog : ThemedDialog
             message = $"已安装：{path}";
         }
         _completedInstalls++; _installedVersions.Add(version.Id);
-        if (_kind == "mod")
+        if (_kind == "mod" && !IsCurse)
         {
             try
             {
@@ -480,7 +490,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         using var selectedFile = picked;
         var path = picked.TryGetLocalPath() ?? throw new NotSupportedException("请选择本地文件位置。");
         if (File.Exists(path)) throw new IOException("同名文件已存在，未覆盖。");
-        var metadata = await _session!.ReadVersionAsync(version.Id, ct);
+        var metadata = await _session!.ReadVersionAsync(version.ProjectId, version.Id, ct);
         var verified = metadata.Files.FirstOrDefault(f => f.Filename == file.Filename && f.Url == file.Url) ?? throw new InvalidDataException("文件已从版本中移除。");
         if (string.IsNullOrWhiteSpace(verified.Sha1)) throw new InvalidDataException("文件缺少 SHA1 校验值。");
         var temp = Path.Combine(Path.GetTempPath(), "starcloud-content-save-" + Guid.NewGuid().ToString("N") + Path.GetExtension(file.Filename));
@@ -520,7 +530,14 @@ public partial class ContentDownloadDialog : ThemedDialog
     private void DepPromptCancel_Click(object? sender, RoutedEventArgs e) => _dependencyChoice?.TrySetResult(null);
     private void DepPromptSkip_Click(object? sender, RoutedEventArgs e) => _dependencyChoice?.TrySetResult(false);
     private void DepPromptAuto_Click(object? sender, RoutedEventArgs e) => _dependencyChoice?.TrySetResult(true);
-    private void DlModrinth_Click(object? sender, RoutedEventArgs e) { if (_selected is { } hit) OpenUrl($"https://modrinth.com/project/{Uri.EscapeDataString(string.IsNullOrEmpty(hit.Slug) ? hit.ProjectId : hit.Slug)}"); }
+    private void DlModrinth_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_selected is not { } hit) return;
+        var url = IsCurse
+            ? hit.WebUrl ?? $"https://www.curseforge.com/minecraft/search?search={Uri.EscapeDataString(hit.Slug is { Length: > 0 } slug ? slug : hit.Title)}"
+            : $"https://modrinth.com/project/{Uri.EscapeDataString(string.IsNullOrEmpty(hit.Slug) ? hit.ProjectId : hit.Slug)}";
+        OpenUrl(url);
+    }
     private void DlWiki_Click(object? sender, RoutedEventArgs e) { if (_selected is { } hit) OpenUrl($"https://search.mcmod.cn/s?key={Uri.EscapeDataString(hit.Title)}"); }
     private async void DlCopy_Click(object? sender, RoutedEventArgs e)
     {
@@ -529,6 +546,24 @@ public partial class ContentDownloadDialog : ThemedDialog
         catch (Exception ex) { Info($"复制失败：{ex.Message}", true); }
     }
     private void OpenUrl(string url) { try { PlatformShell.OpenUrl(url); } catch (Exception ex) { Info($"无法打开链接：{ex.Message}", true); } }
+    private bool IsCurse => _source == ContentSourceIds.CurseForge;
+
+    private void UpdateSourceChips()
+    {
+        DlSourceModrinth.Classes.Set("accent", !IsCurse);
+        DlSourceCurseForge.Classes.Set("accent", IsCurse);
+        DlSearch.PlaceholderText = $"在 {(IsCurse ? "CurseForge" : "Modrinth")} 搜索资源";
+    }
+
+    private async void DlSource_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string source } || source == _source) return;
+        _source = source;
+        if (_session is { } session) session.Source = source;
+        UpdateSourceChips();
+        if (_operation is null) await SearchAsync(false);
+    }
+
     private void Info(string text, bool error = false) { DlInfoBarText.Text = text; DlInfoBarText.Foreground = error ? Brushes.OrangeRed : Foreground; DlInfoBar.IsVisible = true; }
     private static string Count(long value) => value >= 1_000_000 ? $"{value / 1_000_000d:0.#}M" : value >= 1000 ? $"{value / 1000d:0.#}K" : value.ToString();
     private static string Size(long value) => value >= 1024 * 1024 ? $"{value / 1024d / 1024d:0.##} MB" : $"{value / 1024d:0.#} KB";

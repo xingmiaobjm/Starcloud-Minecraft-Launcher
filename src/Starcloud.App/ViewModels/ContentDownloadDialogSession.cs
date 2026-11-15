@@ -16,7 +16,23 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
     private readonly AppServices _services;
     private readonly string _root;
     public ModrinthService Mods { get; }
+    public CurseForgeService Curse { get; }
     public ContentLibraryService Library { get; }
+
+    private string _source = ContentSourceIds.Modrinth;
+
+    /// <summary>资源来源：切换后搜索/文件列表路由到对应服务（窗口切换来源时改写）。</summary>
+    public string Source
+    {
+        get => _source;
+        set
+        {
+            if (value is not (ContentSourceIds.Modrinth or ContentSourceIds.CurseForge))
+                throw new ArgumentException($"未知的资源来源：{value}", nameof(value));
+            _source = value;
+        }
+    }
+
     public string Kind { get; }
     public string VersionId { get; }
     public string? MinecraftVersion { get; }
@@ -39,23 +55,39 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
         Loader = kind == "mod" ? NormalizeLoader(loader ?? detected.Kind) : null;
         MinecraftVersion = GameVersionFilter.OrNull(mcVersion) ?? GameVersionFilter.OrNull(detected.McVersion);
         Mods = new ModrinthService(services.Download, services.ResourceCache);
+        Curse = new CurseForgeService(services.Download, () => services.Settings, services.ResourceCache);
         Library = Libraries.GetValue(services, s => new ContentLibraryService(s.Download, Mods, s.Manifest, () => s.Settings));
     }
 
     // List<string> 不满足接口的只读属性签名；显式实现避免把可变集合暴露给窗口。
     IReadOnlyList<string> IContentDownloadSession.InstalledPaths => InstalledPaths;
 
-    public bool TryReadCachedSearch(out ModrinthSearchResult? result) =>
-        Mods.TryReadCachedSearch(Kind, Loader, MinecraftVersion, out result);
+    private bool IsCurse => Source == ContentSourceIds.CurseForge;
 
-    public Task<ModrinthSearchResult> SearchAsync(string query, bool forceRefresh, int offset, int limit, CancellationToken ct) =>
-        Mods.SearchAsync(query, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh);
+    public bool TryReadCachedSearch(out ModrinthSearchResult? result) => IsCurse
+        ? Curse.TryReadCachedSearch(Kind, Loader, MinecraftVersion, out result)
+        : Mods.TryReadCachedSearch(Kind, Loader, MinecraftVersion, out result);
 
-    public async Task<IReadOnlyList<ModrinthVersion>> ListProjectVersionsAsync(string projectId, CancellationToken ct) =>
-        await Mods.ListVersionsAsync(projectId, Kind == "mod" ? Loader : null, null, ct);
+    public Task<ModrinthSearchResult> SearchAsync(string query, bool forceRefresh, int offset, int limit, CancellationToken ct) => IsCurse
+        ? Curse.SearchAsync(query, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh)
+        : Mods.SearchAsync(query, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh);
 
-    public async Task<IReadOnlyList<ModrinthProject>> GetProjectsAsync(IReadOnlyCollection<string> ids, CancellationToken ct) =>
-        await Mods.GetProjectsAsync(ids, ct);
+    public async Task<IReadOnlyList<ModrinthVersion>> ListProjectVersionsAsync(string projectId, CancellationToken ct) => IsCurse
+        ? await Curse.ListVersionsAsync(projectId, Kind == "mod" ? Loader : null, null, ct)
+        : await Mods.ListVersionsAsync(projectId, Kind == "mod" ? Loader : null, null, ct);
+
+    public async Task<IReadOnlyList<ModrinthProject>> GetProjectsAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        if (!IsCurse) return await Mods.GetProjectsAsync(ids, ct);
+        // CurseForge 只有标题接口：依赖卡片用标题 + 占位简介渲染，足够识别前置项目。
+        var titles = await Curse.GetProjectTitlesAsync(ids, ct);
+        return ids.Select(id => new ModrinthProject
+        {
+            Id = id,
+            Title = titles.GetValueOrDefault(id, id),
+            Description = "CurseForge 项目",
+        }).ToList();
+    }
 
     public async Task<IReadOnlyList<SaveInfo>> ListSavesAsync(CancellationToken ct)
     {
@@ -115,8 +147,14 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
     }
 
     /// <summary>Read the real version endpoint for pinned dependency ids and the API's nested file hashes.</summary>
-    public async Task<ModrinthVersion> ReadVersionAsync(string id, CancellationToken ct)
+    public async Task<ModrinthVersion> ReadVersionAsync(string projectId, string id, CancellationToken ct)
     {
+        if (IsCurse)
+        {
+            // CurseForge 版本 id 是 fileId，必须配 projectId 才能取回；映射器已带 SHA1 与 CDN 直链。
+            return await Curse.GetFileAsync(projectId, id, ct)
+                ?? throw new InvalidDataException("版本元数据为空。");
+        }
         var json = await _services.Download.GetStringAsync($"https://api.modrinth.com/v2/version/{Uri.EscapeDataString(id)}", ct);
         var version = JsonSerializer.Deserialize<ModrinthVersion>(json) ?? throw new InvalidDataException("版本元数据为空。");
         using var document = JsonDocument.Parse(json);
@@ -199,7 +237,7 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
                 ModrinthVersion? version;
                 if (!string.IsNullOrWhiteSpace(dependency.VersionId))
                 {
-                    var exact = await ReadVersionAsync(dependency.VersionId, ct);
+                    var exact = await ReadVersionAsync(dependency.ProjectId ?? root.ProjectId, dependency.VersionId, ct);
                     version = SelectDependencyVersion([exact], dependency.VersionId, MinecraftVersion, Loader);
                 }
                 else
@@ -235,7 +273,7 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
         // Re-read before downloading so integrity verification is not silently disabled.
         if (string.IsNullOrWhiteSpace(file.Sha1))
         {
-            var metadata = await ReadVersionAsync(version.Id, ct);
+            var metadata = await ReadVersionAsync(version.ProjectId, version.Id, ct);
             var verified = metadata.Files.FirstOrDefault(f => f.Filename == file.Filename && f.Url == file.Url)
                 ?? throw new InvalidDataException("文件已从版本中移除，请刷新后重试。");
             file = verified;

@@ -102,6 +102,27 @@ public class ContentDownloadDialogFlowTests
         finally { dialog.Close(); }
     }
 
+    [AvaloniaFact]
+    public void Project_constructor_accepts_curseforge_source_and_rejects_mismatched_hits()
+    {
+        var curseHit = new ModrinthHit { ProjectId = "12345", Title = "CF project", Source = ContentSourceIds.CurseForge };
+        var dialog = new ContentDownloadDialog(AppServices.Instance.ContentDownloads, AppServices.Instance.ContentDownloadHost,
+            "mod", "forge", "1.20.1", "1.20.1", null, curseHit, null, ContentSourceIds.CurseForge);
+        try
+        {
+            Assert.NotNull(dialog.FindControl<Button>("DlSourceCurseForge"));
+            Assert.NotNull(dialog.FindControl<Button>("DlSourceModrinth"));
+            Assert.Contains("CurseForge", dialog.FindControl<TextBox>("DlSearch")!.PlaceholderText);
+        }
+        finally { dialog.Close(); }
+
+        // 来源不匹配的命中仍拒绝；未知来源直接拒绝。
+        Assert.Throws<NotSupportedException>(() => new ContentDownloadDialog(AppServices.Instance.ContentDownloads,
+            AppServices.Instance.ContentDownloadHost, "mod", "forge", "1.20.1", "1.20.1", null, curseHit));
+        Assert.Throws<ArgumentException>(() => new ContentDownloadDialog(AppServices.Instance.ContentDownloads,
+            AppServices.Instance.ContentDownloadHost, "mod", "forge", "1.20.1", "1.20.1", null, null, null, "gog"));
+    }
+
     [Fact]
     public void Dependency_selection_honors_pins_and_rejects_wrong_loader_or_game()
     {
@@ -120,6 +141,19 @@ public class ContentDownloadDialogFlowTests
         Assert.Null(ContentDownloadDialogSession.SelectDependencyVersion(versions, "forge", "1.20.1", "fabric"));
         Assert.Null(ContentDownloadDialogSession.SelectDependencyVersion(versions, null, "1.21", "fabric"));
         Assert.Null(ContentDownloadDialogSession.SelectDependencyVersion(versions, null, null, "fabric"));
+    }
+
+    [Fact]
+    public async Task Session_source_guards_and_defaults_are_enforced()
+    {
+        await AppServices.InitializeAsync();
+        var session = new ContentDownloadDialogSession(AppServices.Instance, "resourcepack", "1.20.1", null, "1.20.1");
+        Assert.Equal(ContentSourceIds.Modrinth, session.Source);
+        Assert.Throws<ArgumentException>(() => session.Source = "gog");
+        session.Source = ContentSourceIds.CurseForge;
+        Assert.Equal(ContentSourceIds.CurseForge, session.Source);
+        Assert.NotNull(session.Curse);
+        Dispatcher.UIThread.RunJobs();
     }
 
     [Theory]

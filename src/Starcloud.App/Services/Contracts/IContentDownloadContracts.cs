@@ -11,6 +11,9 @@ public sealed record ContentDownloadDependencyPlan(IReadOnlyList<ContentDownload
 /// </summary>
 public interface IContentDownloadSession
 {
+    /// <summary>资源来源（ContentSourceIds.Modrinth / CurseForge）；窗口切换来源时改写并重搜。</summary>
+    string Source { get; set; }
+
     string Kind { get; }
     string VersionId { get; }
     string? MinecraftVersion { get; }
@@ -20,7 +23,9 @@ public interface IContentDownloadSession
     string TargetDirectory();
     void ValidateTarget();
     string? CompatibilityWarning(ModrinthVersion version);
-    Task<ModrinthVersion> ReadVersionAsync(string id, CancellationToken ct);
+
+    /// <summary>读取真实版本端点（Modrinth 按 id；CurseForge 按 projectId+fileId），补齐嵌套文件哈希。</summary>
+    Task<ModrinthVersion> ReadVersionAsync(string projectId, string id, CancellationToken ct);
     Task<DependencyReport> CheckDependenciesAsync(ModrinthVersion version, IReadOnlyCollection<string>? extra, CancellationToken ct);
     Task<ContentDownloadDependencyPlan> PlanDependenciesAsync(ModrinthVersion root, IReadOnlyList<MissingDependency> missing, CancellationToken ct);
     Task<LibraryEntry> DownloadAsync(ModrinthHit hit, ModrinthVersion version, ModrinthFile file, string kind, CancellationToken ct);
