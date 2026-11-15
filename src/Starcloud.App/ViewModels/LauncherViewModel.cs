@@ -11,10 +11,12 @@ namespace Starcloud.App.ViewModels;
 /// <summary>UI-thread state shared by Home, Versions and the download completion callback.</summary>
 public sealed class LauncherViewModel : ObservableObject
 {
-    private readonly AppServices _services;
     private readonly ISettingsStore _settingsStore;
     private readonly IVersionSnapshotService _snapshots;
     private readonly IVersionManagementService _versionManagement;
+    private readonly ILaunchCoordinator _launch;
+    private readonly IAppInitialization _appInitialization;
+    private readonly IAccountAvatarService _avatars;
     private Task? _initialization;
     private Task? _refresh;
     private bool _restoring;
@@ -46,21 +48,24 @@ public sealed class LauncherViewModel : ObservableObject
     private IReadOnlyList<string> _categories = ["全部", "未分类"];
     private IReadOnlyList<StoredAccount> _modeAccounts = [];
 
-    internal LauncherViewModel(AppServices services,
+    internal LauncherViewModel(
         ISettingsStore settingsStore, IVersionSnapshotService snapshots,
-        IVersionManagementService versionManagement)
+        IVersionManagementService versionManagement, ILaunchCoordinator launch,
+        IAppInitialization appInitialization, IAccountAvatarService avatars)
     {
-        _services = services;
         _settingsStore = settingsStore;
         _snapshots = snapshots;
         _versionManagement = versionManagement;
+        _launch = launch;
+        _appInitialization = appInitialization;
+        _avatars = avatars;
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
         LaunchCommand = new AsyncRelayCommand(LaunchAsync, () => CanLaunch);
         CancelLaunchCommand = new RelayCommand(() => _launchCancellation?.Cancel(), () => IsLaunching);
         ConfirmDeleteCommand = new AsyncRelayCommand(ConfirmDeleteAsync, () => PendingDeletion is not null && !IsBusy);
         CancelDeleteCommand = new RelayCommand(() => PendingDeletion = null, () => !IsWorking);
         DismissErrorCommand = new RelayCommand(() => ErrorText = null);
-        services.LaunchCoordinator.GameExited += (item, code, log) => Dispatcher.UIThread.Post(async () =>
+        _launch.GameExited += (item, code, log) => Dispatcher.UIThread.Post(async () =>
         {
             if (IsLaunching && item.Id == _activeLaunchId) _activeLaunchExited = true;
             StatusText = code == 0 ? $"{item.Id} 已退出游戏。" : null;
@@ -211,7 +216,7 @@ public sealed class LauncherViewModel : ObservableObject
         ErrorText = null;
         try
         {
-            _services.RetryInitialization();
+            _appInitialization.RetryInitialization();
             var snapshot = await _snapshots.GetAsync();
             _restoring = true;
             try
@@ -350,7 +355,7 @@ public sealed class LauncherViewModel : ObservableObject
         try
         {
             var progress = new Progress<string>(message => { if (IsLaunching && !_activeLaunchExited) StatusText = message; });
-            var session = await _services.LaunchCoordinator.LaunchAsync(
+            var session = await _launch.LaunchAsync(
                 item, mode, uuid, progress, _launchCancellation.Token);
             // A process can fail before the launch task returns. Do not overwrite its exit error.
             if (!session.HasExited && !_activeLaunchExited) StatusText = $"{item.Id} 游戏进程已启动（PID {session.Pid}）。";
@@ -399,7 +404,7 @@ public sealed class LauncherViewModel : ObservableObject
         if (_homeMode == "favorites") home = home.Where(i => i.Favorite);
         if (_homeMode == "pinned") home = home.Where(i => i.Pinned);
         _homeVersions = home.OrderByDescending(i => i.Pinned).ThenByDescending(i => i.Favorite)
-            .ThenByDescending(i => string.Equals(i.Id, _services.Settings.LastVersion, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(i => string.Equals(i.Id, _settingsStore.Current.LastVersion, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(i => i.Id, StringComparer.OrdinalIgnoreCase).ToArray();
         IEnumerable<LocalVersionItem> filtered = _installed;
         var search = SearchText.Trim();
@@ -460,7 +465,7 @@ public sealed class LauncherViewModel : ObservableObject
         AccountHead = null;
         try
         {
-            var bytes = await _services.ReadAccountHeadAsync(account);
+            var bytes = await _avatars.ReadHeadAsync(account);
             if (revision != _headRevision || bytes is null) return;
             using var stream = new MemoryStream(bytes);
             AccountHead = new Bitmap(stream);

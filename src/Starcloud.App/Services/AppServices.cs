@@ -30,6 +30,8 @@ public sealed partial class AppServices
     public ISettingsStore SettingsStore { get; }
     public IVersionSnapshotService Snapshots { get; }
     public IVersionManagementService VersionManagement { get; }
+    public IAppInitialization Initialization { get; }
+    public IAccountAvatarService AccountAvatars { get; }
     public event Action? SettingsChanged;
     private AppServices()
     {
@@ -38,7 +40,10 @@ public sealed partial class AppServices
         SettingsStore = new AppSettingsStore(this);
         Snapshots = new AppVersionSnapshotService(this);
         VersionManagement = new AppVersionManagementService(this);
-        State = new LauncherViewModel(this, SettingsStore, Snapshots, VersionManagement);
+        Initialization = new AppInitialization(this);
+        AccountAvatars = new AppAccountAvatarService(this);
+        State = new LauncherViewModel(SettingsStore, Snapshots, VersionManagement,
+            LaunchCoordinator, Initialization, AccountAvatars);
     }
     public static Task InitializeAsync() => Instance.State.InitializeAsync();
 

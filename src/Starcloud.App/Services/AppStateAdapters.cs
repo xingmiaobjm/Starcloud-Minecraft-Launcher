@@ -41,3 +41,17 @@ public sealed class AppVersionManagementService(AppServices services) : IVersion
     public Task SetFlagAsync(LocalVersionItem item, bool favorite) =>
         services.SetVersionFlagAsync(item, favorite);
 }
+
+/// <summary>生命周期适配器。</summary>
+public sealed class AppInitialization(AppServices services) : IAppInitialization
+{
+    public void RetryInitialization() => services.RetryInitialization();
+    public Task InitializeAsync() => services.InitializeCoreAsync();
+    public Task ShutdownAsync() => services.ShutdownAsync();
+}
+
+/// <summary>账户头像适配器。</summary>
+public sealed class AppAccountAvatarService(AppServices services) : IAccountAvatarService
+{
+    public Task<byte[]?> ReadHeadAsync(StoredAccount? account) => services.ReadAccountHeadAsync(account);
+}
