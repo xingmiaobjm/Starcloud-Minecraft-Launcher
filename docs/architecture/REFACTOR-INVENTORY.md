@@ -27,19 +27,23 @@
 | 下载页 | 只依赖 `IDownloadBrowserServices`（`IVersionCatalog` 增 `LastLoadFromCache`；新增 `IContentSearchService`、`IModpackImportService`） |
 | 存档库 | 只依赖 `ISavesLibraryServices`（设置 + 操作工厂 + 刷新门） |
 | 迁移备份 | 删除 `XAML_BACKUP_WINUI3/` 与 `*.winui3.backup`（git 历史保留；`**\*.xaml` 通配不再把旧 XAML 打进资源） |
-| 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容与账户新增契约 fake |
+| Nova 页 / 好友页 | 只依赖 `INovaPageServices` / `IFriendsServices`（Starcloud 会话复用 `IAccountWorkspaceService`） |
+| 运行状态 / 实验室 / 工具箱 / 投影管理 | 只依赖 `IRunningStatusServices` / `ILabServices` / `IToolboxWindowServices` / `ISettingsStore`；`ProjectionPageWorkspace` 勘察确认零直连 |
+| 初始化编排 | 已拆出 `AppBootstrap`（数据校验加载 → 内核图 → 具体服务 → 插件运行时 + 幂等关闭/失败回滚）；服务图属性改 internal set 由 bootstrap 填充 |
+| 测试反射 | `_diskGate`/`Settings`/`_installed`/`ApplyFilters` 反射清零（`AppDataStore.Data/Gate` seam + 契约 fake）；仅 KernelScope 两条「未初始化可销毁实例」Activator 按语义保留 |
+| CI | Windows 全量测试 + macOS/Linux 构建/Core 测试（`.github/workflows/ci.yml`） |
+| 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容/账户/下载页/存档库/Nova/Shell 页新增契约 fake |
 
 仍未完成（按优先级）：
 
 | 项 | 现状 |
 |---|---|
-| `DownloadBrowserViewModel` / `DownloadPage` | 仍直接持有 `AppServices`，下载页搜索/安装尚未契约化 |
-| 其它页面 | `FriendsPage`、`NovaPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow`、`SavesLibraryViewModel`、`ProjectionPageWorkspace` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
-| `AppServices` 初始化编排 | 已拆出 `AppBootstrap`（数据校验加载 → 内核图 → 具体服务 → 插件运行时 + 幂等关闭/失败回滚）；`AppServices` 只剩组合根、服务图属性与数据层包装 |
-| 账户/设置事件 | `SettingsChanged` 仍有页面直接订阅 |
-| 跨平台 | 录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建；macOS/Linux 真机未验证 |
-| 页面注入 | `MainWindow` 仍用无参页面构造，未做完整构造函数注入 |
-| 测试反射 | `_diskGate`、`Settings` 仍有反射访问 |
+| 页面组合 | 每个页面/VM 仅剩默认构造一处 `new XxxServices(AppServices.Instance)`（组合根职责）；`MainWindow` 无参页面构造未改 |
+| 组合入口 | `MrPackFlow.PickAndImportAsync` 内部取 `AppServices.Instance`；`ContentDownloadDialog` 两个默认构造为组合入口 |
+| `LauncherUi.State` | 页面保留导航/忙碌/错误上报等纯 UI 状态读取（`ILauncherReadModel` 待补） |
+| 跨平台 | 录屏/静默更新/系统输入仅在 Windows 可用；macOS/Linux 真机未验证 |
+| 测试反射残留 | 少量页面私有成员反射（VersionDetail/MainWindow/LocalVersionRow 内部测试）按测试白名单保留 |
+| 独立契约 | `IGameSession`/`IPreflightService` 待补（会话观测暂由 `IRunningStatusServices` 包装共享 monitor，预检暂在 `IVersionManagementService`） |
 
 ---
 

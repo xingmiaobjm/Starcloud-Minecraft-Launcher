@@ -45,6 +45,8 @@ UI / ViewModel
 | `IVersionDetailServices` | `VersionDetailPage` | 实例配置读写、文件校验补全、live 设置、初始化入口 |
 | `IDownloadBrowserServices`（含 `IContentSearchService`、`IModpackImportService`） | `DownloadPage`、`DownloadBrowserViewModel` | 清单/搜索/加载器选项/安装/整合包导入/目标选择 |
 | `ISavesLibraryServices` | `SavesLibraryViewModel` | 设置、存档操作工厂、刷新门 |
+| `INovaPageServices` / `IFriendsServices` | `NovaPage`、`FriendsPage` | 设置读写、Starcloud 会话（复用账户契约）、网关探测、本机许可档位 |
+| `IRunningStatusServices` / `ILabServices` / `IToolboxWindowServices` | 运行状态页、实验室页、工具箱窗口 | 会话观测（包装共享 monitor）、投影引擎、窗口位置持久化 |
 
 ---
 
@@ -118,6 +120,8 @@ FakeContentDownloadSession
 FakeAccountWorkspaceService
 FakeDownloadBrowserServices
 FakeSavesLibraryServices
+FakeNovaPageServices / FakeFriendsServices
+FakeRunningStatusServices
 ```
 
 （`IVersionDetailServices` 的行为由既有 VersionDetail headless 测试经真实适配器覆盖；补独立 fake 时同步更新本清单。）
