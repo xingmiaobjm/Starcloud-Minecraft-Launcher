@@ -25,14 +25,14 @@
                         <Grid>
                             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-                            <Border Width="3" Background="#FFD322" CornerRadius="2" HorizontalAlignment="Left" Margin="0,10"
-                                    IsHitTestVisible="False" IsVisible="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </Grid>
                     </Border>
                 </ControlTemplate>
             </Setter>
         </Style>
         <Style Selector="ListBox.localVersions ListBoxItem:selected"><Setter Property="Background" Value="#10FFD322"/></Style>
+        <!-- 选择条由 StellariaList 覆盖层绘制（可跨行滑动），隐藏 ListBoxItem 自带的静态指示条。 -->
+        <Style Selector="ListBox.localVersions ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
         <Style Selector="ListBox.localVersions ListBoxItem:pointerover">
             <Setter Property="Background" Value="#08000000"/>
         </Style>
@@ -47,7 +47,14 @@
             <Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource AppLaunchBorderBrush}"/><Setter Property="CornerRadius" Value="12"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.switchAccount"><Setter Property="Opacity" Value="0" /></Style>
+        <Style Selector="Button.switchAccount">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
         <Style Selector="Grid.accountSwitcher:pointerover > Button.switchAccount"><Setter Property="Opacity" Value="1" /></Style>
         <Style Selector="Button.switchAccount:focus-visible"><Setter Property="Opacity" Value="1" /></Style>
         <Style Selector=":is(Border).layoutSelected"><Setter Property="BorderBrush" Value="#FFD322"/></Style>
@@ -90,8 +97,8 @@
                         </Button>
                     </Grid>
                     <Grid Grid.Row="1" x:Name="VersionListArea">
-                        <s:StellariaList Classes="localVersions" ItemsSource="{Binding HomeVersions}" SelectedItem="{Binding HomeSelection, Mode=TwoWay}"
-                                        ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0"
+                        <s:StellariaList x:Name="HomeVersionList" Classes="localVersions" ItemsSource="{Binding HomeVersions}" SelectedItem="{Binding HomeSelection, Mode=TwoWay}"
+                                        ItemFeatherEnter="False" SelectionBarBrush="#FFD322" Background="Transparent" BorderThickness="0" Padding="0"
                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
                                         AutomationProperties.Name="首页已安装版本" DoubleTapped="Version_DoubleTapped">
                             <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>
@@ -106,8 +113,8 @@
                         <ProgressBar IsVisible="{Binding IsRefreshing}" IsIndeterminate="True" Height="2" VerticalAlignment="Top"/>
                     </Grid>
                     <Grid Grid.Row="1" x:Name="CompactVersionArea" IsVisible="False" ColumnDefinitions="*,32">
-                        <ctrl:LocalVersionRow DataContext="{Binding SelectedVersion}"/>
-                        <Button Grid.Column="1" Classes="quiet" Content="⌄" Click="CollapseVersions_Click" ToolTip.Tip="展开版本卡片"/>
+                        <ctrl:LocalVersionRow DataContext="{Binding SelectedVersion}" ShowHoverGlow="False"/>
+                        <Button Grid.Column="1" Classes="quiet" Click="CollapseVersions_Click" ToolTip.Tip="展开版本卡片"><Path Width="12" Height="6" Data="M0,6 L6,0 L12,6" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
                     </Grid>
                 </Grid>
             </s:AcrylicBorder>
@@ -156,7 +163,7 @@
                                 <TextBlock Grid.Row="1" Margin="0,1,0,0" Text="{Binding LaunchVersionText}" FontSize="12" Opacity="0.72" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
                             </Grid>
                         </Button>
-                        <Button Grid.Column="2" Padding="0" MinWidth="0" Height="60" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource AppBorderBrush}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="9" Click="CollapseAccount_Click" ToolTip.Tip="收起或展开账户卡片" AutomationProperties.Name="收起或展开账户卡片"><Path Width="12" Height="6" Data="M0,0 L6,6 L12,0" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
+                        <Button Grid.Column="2" Padding="0" MinWidth="0" Height="60" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource AppBorderBrush}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="9" Click="CollapseAccount_Click" ToolTip.Tip="收起或展开账户卡片" AutomationProperties.Name="收起或展开账户卡片"><Path Width="12" Height="6" Data="M0,6 L6,0 L12,6" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
                     </Grid>
                     <StackPanel Grid.Row="3" x:Name="LaunchStatusArea" IsVisible="{Binding HasStatus}" Spacing="8" Margin="0,12,0,0">
                         <TextBlock Text="{Binding StatusText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/>

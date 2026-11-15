@@ -511,6 +511,13 @@ public sealed class LauncherSettings
     [JsonPropertyName("ui_animations")]
     public string UiAnimations { get; set; } = "system";
 
+    /// <summary>
+    /// 动画速度倍率（1–5）：倍率越高，页面切换与列表动画的时长越长（更慢）。
+    /// 1 为默认速度；超出范围的值在加载时钳制。
+    /// </summary>
+    [JsonPropertyName("ui_animation_speed")]
+    public int UiAnimationSpeed { get; set; } = 1;
+
     // ── 启动器界面语言（设计：localization-design.md §3.5） ──
     // 注意与上方 Language（游戏语言，透传 --lang）无关；非法值由 Loc.Initialize 回落 zh-CN。
     /// <summary>启动器界面语言：zh-CN（默认）/ en-US</summary>
@@ -539,6 +546,7 @@ public sealed class LauncherSettings
         if (UiMotionLevel is not ("minimal" or "lite" or "balanced" or "full"))
             UiMotionLevel = UiAnimations == "off" ? "minimal" : "balanced";
         UiAnimations = UiMotionLevel == "minimal" ? "off" : "on";
+        UiAnimationSpeed = Math.Clamp(UiAnimationSpeed, 1, 5);
     }
 
     /// <summary>本地背景图实际生效路径；未配置 / 文件不存在 → null（builtin 由 App 侧解析）。</summary>

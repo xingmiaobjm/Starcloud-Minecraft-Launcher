@@ -1,6 +1,7 @@
 // 启动参数整理与版本合并顺序：这两处错了不会报错，只会让游戏启动异常/加载错类，
 // 所以用测试钉住语义（参考 PCL 实战结论后独立实现，见 LaunchArgumentSanitizer 注释）。
 
+using System.Text.Json;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 using Xunit;
@@ -116,5 +117,126 @@ public class MergeVersionsOrderTests
         child.MainClass = "";
         var merged = InstallerService.MergeVersions(parent, child);
         Assert.Equal("net.minecraft.client.main.Main", merged.MainClass);
+    }
+
+    [Fact]
+    public void 旧版子版本的_minecraftArguments_与_id_必须合并()
+    {
+        var parent = Version("1.12.2");
+        parent.MinecraftArguments = "--username ${auth_player_name} --gameDir ${game_directory}";
+        var child = Version("1.12.2-forge-14.23.5.2859");
+        child.MinecraftArguments = "--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker";
+
+        var merged = InstallerService.MergeVersions(parent, child);
+
+        Assert.Equal("1.12.2-forge-14.23.5.2859", merged.Id);
+        Assert.Contains("FMLTweaker", merged.MinecraftArguments);
+        Assert.DoesNotContain("--gameDir", merged.MinecraftArguments);
+    }
+
+    [Fact]
+    public void 壳版本的纯原版参数不会覆盖加载器tweak()
+    {
+        var parent = Version("1.12.2-forge");
+        parent.MinecraftArguments = "--username ${auth_player_name} --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker";
+        var shell = Version("1.12.2-forge-shell");
+        shell.MinecraftArguments = "--username ${auth_player_name} --gameDir ${game_directory}";
+
+        var merged = InstallerService.MergeVersions(parent, shell);
+
+        Assert.Contains("FMLTweaker", merged.MinecraftArguments);
+    }
+
+    [Fact]
+    public void 壳版本的原版主类不会覆盖加载器主类()
+    {
+        var parent = Version("1.20.1-forge-47.4.28");
+        parent.MainClass = "cpw.mods.bootstraplauncher.BootstrapLauncher";
+        var shell = Version("1.20.1-forge");
+        shell.MainClass = "net.minecraft.client.main.Main";
+
+        var merged = InstallerService.MergeVersions(parent, shell);
+
+        Assert.Equal("cpw.mods.bootstraplauncher.BootstrapLauncher", merged.MainClass);
+        Assert.Equal("1.20.1-forge", merged.Id);
+    }
+
+    [Fact]
+    public void 合并后保留父版本的客户端jar回退()
+    {
+        var parent = Version("1.12.2");
+        var child = Version("1.12.2-forge-14.23.5.2859");
+
+        var merged = InstallerService.MergeVersions(parent, child);
+
+        Assert.Equal("1.12.2-forge-14.23.5.2859", merged.Id);
+        Assert.Equal("1.12.2", merged.Jar);
+    }
+
+    [Fact]
+    public void legacyClassPath_与资源日志字段按子层覆盖()
+    {
+        var parent = Version("1.20.1");
+        parent.LegacyClassPath = "a.jar";
+        parent.Assets = "old";
+        parent.Type = "release";
+        var child = Version("cleanroom");
+        child.LegacyClassPath = "b.jar";
+        child.Assets = "new";
+        child.Type = "snapshot";
+        child.AssetIndex = new AssetIndexRef { Id = "5", Url = "https://example/5.json" };
+        child.Logging = JsonSerializer.SerializeToElement(new { client = new { argument = "-Dlog4j.configurationFile=${path}" } });
+
+        var merged = InstallerService.MergeVersions(parent, child);
+
+        Assert.Equal("a.jar" + PlatformInfo.ClasspathSeparator + "b.jar", merged.LegacyClassPath);
+        Assert.Equal("new", merged.Assets);
+        Assert.Equal("snapshot", merged.Type);
+        Assert.Equal("5", merged.AssetIndex?.Id);
+        Assert.NotNull(merged.Logging);
+    }
+
+    [Fact]
+    public void rules_支持_features_与_os_version()
+    {
+        var rules = new List<OsRule>
+        {
+            new()
+            {
+                Action = "allow",
+                Features = new Dictionary<string, JsonElement>
+                {
+                    ["has_custom_resolution"] = JsonSerializer.SerializeToElement(true),
+                },
+                Os = new OsSpec { Name = "windows", Version = "^10\\." },
+            },
+        };
+        var features = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["has_custom_resolution"] = true,
+        };
+
+        Assert.True(InstallerService.RulesAllow(rules, "windows", features, "10.0.19045", "x86_64"));
+        Assert.False(InstallerService.RulesAllow(rules, "windows", null, "10.0.19045", "x86_64"));
+        Assert.False(InstallerService.RulesAllow(rules, "linux", features, "6.8.0", "x86_64"));
+        Assert.False(InstallerService.RulesAllow(rules, "windows", features, "6.1.7601", "x86_64"));
+    }
+
+    [Fact]
+    public void rules_的_false_feature_规则能匹配空上下文()
+    {
+        var rules = new List<OsRule>
+        {
+            new()
+            {
+                Action = "allow",
+                Features = new Dictionary<string, JsonElement>
+                {
+                    ["has_custom_resolution"] = JsonSerializer.SerializeToElement(false),
+                },
+            },
+        };
+
+        Assert.True(InstallerService.RulesAllow(rules, "windows", null));
     }
 }

@@ -13,6 +13,7 @@ public sealed partial class AppServices
     public KernelHost Kernel { get; private set; } = null!;
     public PluginHost PluginHost { get; private set; } = null!;
     public ResourceCacheService ResourceCache { get; private set; } = null!;
+    public ILoaderDetector LoaderDetector => Kernel.Get<ILoaderDetector>();
     public IconCacheService IconCache => Kernel.Get<IconCacheService>();
     public SearchTranslationService SearchTranslation => Kernel.Get<SearchTranslationService>();
     public IProjectionLibrary ProjectionLibrary => Kernel.Get<IProjectionLibrary>();

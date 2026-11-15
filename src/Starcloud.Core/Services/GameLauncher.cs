@@ -96,6 +96,7 @@ public sealed class GameLauncher
     {
         var dotMc = options.SharedDir; // 共享根：libraries/assets/natives/classpath/jar 全走共享
         var versionId = version.Id;
+        var features = BuildFeatures(options);
         // 实例目录名才是「这次启动的实例」：jar 与 natives 都由安装器按实例目录名落盘。
         // JSON 里的 id 可能只是原版号（例如第二个 26.3 实例目录叫 26.3-2，JSON id 仍是 26.3），
         // 拿它拼路径会指向不存在的目录，jar 被丢掉后 Java 直接报 ClassNotFoundException。
@@ -111,7 +112,7 @@ public sealed class GameLauncher
             // 库条目可能是 Mojang 的 downloads.artifact，也可能是 Fabric/Quilt 的 Maven 坐标；
             // 统一解析后再拼 libraries 路径（缺 loader jar 会表现为“找不到主类”）。
             var libraries = version.Libraries
-                .Where(l => InstallerService.RulesAllow(l.Rules, ov?.OsName))
+                .Where(l => InstallerService.RulesAllow(l.Rules, ov?.OsName, features))
                 .ToList();
 
             // 同一 artifact 的多个版本只保留最高的那个。
@@ -127,7 +128,7 @@ public sealed class GameLauncher
                 .Where(a => a?.Path is { Length: > 0 })
                 .Select(a => Path.Combine(dotMc, "libraries", a!.Path!.Replace('/', Path.DirectorySeparatorChar)))
                 .ToList();
-            var ownJar = ResolveClientJar(dotMc, instanceId, versionId)
+            var ownJar = ResolveClientJar(dotMc, instanceId, versionId, version.Jar)
                          ?? throw new InvalidOperationException(
                              $"实例 {instanceId} 缺少客户端 jar（{instanceId}.jar）：请先在版本页执行「补全」再启动");
             classpathEntries.Add(ownJar);
@@ -278,9 +279,9 @@ public sealed class GameLauncher
         // 新代参数（arguments.jvm / arguments.game）
         if (version.Arguments is { } args)
         {
-            foreach (var item in args.Jvm.Where(i => RulesAllowValue(i, ov?.OsName)))
+            foreach (var item in args.Jvm.Where(i => RulesAllowValue(i, ov?.OsName, features)))
                 AppendValue(jvmArgs, item, Substitute);
-            foreach (var item in args.Game.Where(i => RulesAllowValue(i, ov?.OsName)))
+            foreach (var item in args.Game.Where(i => RulesAllowValue(i, ov?.OsName, features)))
                 AppendValue(gameArgs, item, Substitute);
         }
 
@@ -291,7 +292,7 @@ public sealed class GameLauncher
         // rewriteUnsafeBootstrapLauncherIgnoreList 处理的就是这个）。
         // 新版只匹配文件名，需要显式带上主 jar 的文件名。
         if (version.MainClass.Contains("bootstraplauncher", StringComparison.OrdinalIgnoreCase))
-            FixBootstrapIgnoreList(jvmArgs, ownJarName: Path.GetFileName(ResolveClientJar(dotMc, instanceId, versionId)));
+            FixBootstrapIgnoreList(jvmArgs, ownJarName: Path.GetFileName(ResolveClientJar(dotMc, instanceId, versionId, version.Jar)));
 
         // 1.13 之前没有 arguments.jvm，classpath 必须由启动器自己补；
         // 个别手写/旧整合包 JSON 也可能漏掉 -cp。缺了它 JVM 直接报「找不到主类」。
@@ -390,7 +391,8 @@ public sealed class GameLauncher
     /// 2) 实例目录里唯一的客户端 jar —— 手工改过目录名的存量实例
     /// 3) <c>versions/&lt;JSON id&gt;/&lt;JSON id&gt;.jar</c> —— 加载器实例继承原版时兜底
     /// </summary>
-    public static string? ResolveClientJar(string dotMinecraft, string instanceId, string? jsonId)
+    public static string? ResolveClientJar(string dotMinecraft, string instanceId, string? jsonId,
+        string? jarId = null)
     {
         var exact = Path.Combine(dotMinecraft, "versions", instanceId, instanceId + ".jar");
         if (File.Exists(exact)) return exact;
@@ -405,11 +407,12 @@ public sealed class GameLauncher
             if (jars.Count > 0) return jars[0];
         }
 
-        if (!string.IsNullOrWhiteSpace(jsonId) &&
-            !string.Equals(jsonId, instanceId, StringComparison.OrdinalIgnoreCase))
+        foreach (var candidate in new[] { jsonId, jarId })
         {
-            var byJsonId = Path.Combine(dotMinecraft, "versions", jsonId, jsonId + ".jar");
-            if (File.Exists(byJsonId)) return byJsonId;
+            if (string.IsNullOrWhiteSpace(candidate) ||
+                string.Equals(candidate, instanceId, StringComparison.OrdinalIgnoreCase)) continue;
+            var byId = Path.Combine(dotMinecraft, "versions", candidate, candidate + ".jar");
+            if (File.Exists(byId)) return byId;
         }
         return null;
     }
@@ -452,10 +455,26 @@ public sealed class GameLauncher
         return await _java.DownloadRuntimeAsync(required, null, ct);
     }
 
-    private static bool RulesAllowValue(ArgumentItem item, string? osName)
+    private static bool RulesAllowValue(ArgumentItem item, string? osName,
+        IReadOnlyDictionary<string, bool> features)
     {
         if (item.Rules is null || item.Rules.Count == 0) return true;
-        return InstallerService.RulesAllow(item.Rules, osName);
+        return InstallerService.RulesAllow(item.Rules, osName, features);
+    }
+
+    /// <summary>启动器实际启用的 feature 集合；规则靠它决定是否加入对应参数。</summary>
+    private static IReadOnlyDictionary<string, bool> BuildFeatures(LaunchOptions options)
+    {
+        var quickPlay = !string.IsNullOrWhiteSpace(options.QuickPlayMultiplayer);
+        return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["is_demo_user"] = false,
+            ["has_custom_resolution"] = options.WindowWidth is not null && options.WindowHeight is not null,
+            ["has_quick_plays_support"] = quickPlay,
+            ["is_quick_play_singleplayer"] = false,
+            ["is_quick_play_multiplayer"] = quickPlay,
+            ["is_quick_play_realms"] = false,
+        };
     }
 
     private static void AppendValue(List<string> list, ArgumentItem item,

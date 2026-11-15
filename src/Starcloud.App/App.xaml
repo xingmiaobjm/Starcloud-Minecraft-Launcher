@@ -51,6 +51,14 @@
             <Setter Property="BorderBrush" Value="#E6A700" />
             <Setter Property="CornerRadius" Value="10" />
         </Style>
+        <!-- 无边框弹窗的自绘卡片：透明窗口里唯一可见的表面。 -->
+        <Style Selector="Border.dialogFrame">
+            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BoxShadow" Value="0 8 24 0 #40000000" />
+        </Style>
     </Application.Styles>
     <Application.Resources>
       <ResourceDictionary>

@@ -1,6 +1,7 @@
 ﻿using System.Threading.Tasks;
 using System.Text.Json;
 using Starcloud.App.ViewModels;
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
 
@@ -39,6 +40,7 @@ public sealed partial class AppServices
                 ValidateJsonFile(LauncherPaths.SettingsFile, JsonValueKind.Object);
                 ValidateJsonFile(LauncherPaths.AccountsFile, JsonValueKind.Array);
                 Settings = LauncherSettings.Load();
+                UiMotion.Configure(Settings.UiAnimationSpeed);
                 Accounts = AccountStore.Load();
                 await InitializeKernelServicesAsync().ConfigureAwait(false);
                 try
@@ -89,6 +91,7 @@ public sealed partial class AppServices
                 File.WriteAllText(temporary, JsonSerializer.Serialize(candidate, SettingsJson.Options));
                 File.Move(temporary, LauncherPaths.SettingsFile, true);
                 Settings = candidate;
+                UiMotion.Configure(Settings.UiAnimationSpeed);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }).ConfigureAwait(false);
@@ -123,11 +126,11 @@ public sealed partial class AppServices
                     readError = $"版本元数据无法读取：{ex.Message}";
                     warnings.Add($"{installed.Id}：{readError}");
                 }
-                var (loader, baseVersion) = LoaderDetector.Detect(root, installed.Id);
-                versions.Add(new LocalVersionItem(installed.Id, root, loader, type, baseVersion,
+                var info = Kernel.Get<ILoaderDetector>().Detect(root, installed.Id);
+                versions.Add(new LocalVersionItem(installed.Id, root, info.Kind, type, info.McVersion,
                     profile.Category, InstanceLayout.IsIsolated(profile, Settings), installed.SizeBytes,
                     profile.LastPlayedAt, profile.Pinned, profile.Favorite,
-                    LocalVersionAssets.LoadVersionIcon(root, loader, type, profile.IconPath), readError)
+                    LocalVersionAssets.LoadVersionIcon(root, info.Kind, type, profile.IconPath), readError)
                 { PlaySeconds = profile.PlaySeconds });
             }
             var dirs = new[] { root }.Concat(Settings.KnownDotMinecraftDirs ?? [])

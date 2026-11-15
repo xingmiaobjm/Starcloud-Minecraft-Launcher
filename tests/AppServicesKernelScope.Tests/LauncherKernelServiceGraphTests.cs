@@ -59,6 +59,7 @@ public sealed class LauncherKernelServiceGraphTests
         await using var graph = await LauncherKernelServices.StartAsync(KernelScopeData.Root, () => settings);
         Assert.NotNull(graph.Kernel.Get<IDownloadEngine>()); Assert.NotNull(graph.Kernel.Get<IVersionCatalog>());
         Assert.NotNull(graph.Kernel.Get<IIconCache>()); Assert.NotNull(graph.Kernel.Get<ITranslationEngine>());
+        Assert.NotNull(graph.Kernel.Get<ILoaderDetector>());
         Assert.Same(graph.ProjectionLibrary, graph.Kernel.Get<IProjectionLibrary>());
         Assert.Same(graph.Projections, graph.Kernel.Get<IProjectionEngine>());
         Assert.Same(graph.LlmGateway, graph.Kernel.Get<ILlmGateway>());

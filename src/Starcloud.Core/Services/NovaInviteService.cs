@@ -11,6 +11,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Core.Services.Loaders;
 using Starcloud.Core.Models;
 
 namespace Starcloud.Core.Services;
@@ -75,6 +77,7 @@ public sealed class NovaInviteService
     private readonly DownloadService _downloader;
     private readonly Func<string?>? _agentJarPath; // authlib-injector jar 路径由 App 层注入（Core 不感知打包布局）
     private readonly Func<Plugins.IPluginLaunchHook?>? _pluginHook; // 插件启动前钩子（App 层懒注入，避免构造顺序耦合）
+    private readonly ILoaderDetector? _detector; // 系统插件提供的加载器识别；Core 单测可省略
 
     private static readonly JsonSerializerOptions CompactJson = new()
     {
@@ -89,7 +92,8 @@ public sealed class NovaInviteService
         InstallerService installer, ManifestService manifest,
         JavaService java, GameLauncher launcher, DownloadService downloader,
         Func<string?>? agentJarPath = null,
-        Func<Plugins.IPluginLaunchHook?>? pluginHook = null)
+        Func<Plugins.IPluginLaunchHook?>? pluginHook = null,
+        ILoaderDetector? detector = null)
     {
         _installer = installer;
         _manifest = manifest;
@@ -98,6 +102,7 @@ public sealed class NovaInviteService
         _downloader = downloader;
         _agentJarPath = agentJarPath;
         _pluginHook = pluginHook;
+        _detector = detector;
         Load();
     }
 
@@ -115,8 +120,13 @@ public sealed class NovaInviteService
             throw new InvalidOperationException($"实例 {versionId} 未安装，无法发起邀请");
 
         var merged = await _installer.LoadVersionAsync(dotMc, versionId, ct);
-        var mc = ResolveMc(versionId, merged);
-        var loader = ResolveLoader(versionId, out var loaderVersion);
+        var detected = _detector?.Detect(dotMc, versionId);
+        var mc = detected?.McVersion ?? ResolveMc(dotMc, versionId, merged);
+        var loader = detected is null
+            ? ResolveLoader(versionId, out _)
+            : NovaToolRegistry.ContentLoaderKind(detected.Kind) ?? "vanilla";
+        var loaderVersion = detected?.LoaderVersion;
+        if (loaderVersion is null) ResolveLoader(versionId, out loaderVersion);
 
         // mods 目录跟随现有启动行为（gameDir = .minecraft 根）
         var modsDir = Path.Combine(dotMc, "mods");
@@ -269,7 +279,7 @@ public sealed class NovaInviteService
             await _installer.InstallVanillaAsync(token.Mc, mv.Url, settings, null, ct);
             if (needsFabric)
             {
-                await _installer.InstallFabricAsync(token.Mc, token.LoaderVersion!, settings, null, ct);
+                await _installer.InstallFabricCompatibleAsync(token.Mc, token.LoaderVersion!, settings, null, ct, targetId);
                 if (!_installer.IsInstalled(dotMc, targetId))
                     throw new InvalidOperationException($"Fabric 装完未找到 {targetId}");
             }
@@ -330,31 +340,24 @@ public sealed class NovaInviteService
     // ── 推断：加载器 / MC 版本 / Java 主版本 / 自动进服支持 ──
     private static string ResolveLoader(string versionId, out string? loaderVersion)
     {
-        // Fabric 官方 profile id 固定格式：fabric-loader-<loader>-<mc>
-        if (versionId.StartsWith("fabric-loader-", StringComparison.OrdinalIgnoreCase))
+        var (kind, version) = LoaderIdParser.Resolve(versionId);
+        loaderVersion = version;
+        return kind switch
         {
-            var parts = versionId["fabric-loader-".Length..].Split('-');
-            if (parts.Length >= 2)
-            {
-                loaderVersion = parts[0];
-                return "fabric";
-            }
-        }
-        loaderVersion = null;
-        if (versionId.StartsWith("forge-", StringComparison.OrdinalIgnoreCase)) return "forge";
-        if (versionId.StartsWith("neoforge", StringComparison.OrdinalIgnoreCase)) return "neoforge";
-        return "vanilla";
+            LoaderKinds.LegacyFabric or LoaderKinds.Ornithe or LoaderKinds.Babric => "fabric",
+            LoaderKinds.Cleanroom => "forge",
+            LoaderKinds.LiteLoader or LoaderKinds.OptiFine or LoaderKinds.Rift => "vanilla",
+            _ => kind,
+        };
     }
 
-    private static string ResolveMc(string versionId, MinecraftVersion merged)
+    private static string ResolveMc(string dotMc, string versionId, MinecraftVersion merged)
     {
-        // forge-<mc>-<build> / neoforge-<mc>-<build>
-        if (versionId.StartsWith("forge-", StringComparison.OrdinalIgnoreCase) ||
-            versionId.StartsWith("neoforge-", StringComparison.OrdinalIgnoreCase))
-        {
-            var parts = versionId.Split('-');
-            if (parts.Length >= 2) return parts[1];
-        }
+        var byId = LoaderIdParser.ResolveMc(versionId);
+        if (byId is { Length: > 0 }) return byId;
+        var byRoot = InstanceVersion.BaseGameVersion(dotMc, versionId);
+        if (byRoot is { Length: > 0 }) return byRoot;
+        if (GameVersionFilter.OrNull(merged.ClientVersion) is { } client) return client;
         // 原版 / Fabric：LoadVersionAsync 已合并继承链，id 即 MC 版本
         return merged.Id;
     }

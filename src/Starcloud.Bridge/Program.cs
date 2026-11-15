@@ -3047,7 +3047,7 @@ public static class Program
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 LauncherLog.Write("modpack", $"开始安装 Fabric {fab}（目标版本 fabric-loader-{fab}-{game}）");
-                await _installer.InstallFabricAsync(game, fab, _settings, progress);
+                await _installer.InstallFabricCompatibleAsync(game, fab, _settings, progress);
                 LauncherLog.Write("modpack", $"Fabric {fab} 安装完成，{sw.Elapsed.TotalSeconds:F1}s");
                 parts.Add($"Fabric {fab}");
             }

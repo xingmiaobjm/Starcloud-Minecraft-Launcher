@@ -526,7 +526,13 @@ public partial class ContentDownloadDialog : ThemedDialog
     private static string Count(long value) => value >= 1_000_000 ? $"{value / 1_000_000d:0.#}M" : value >= 1000 ? $"{value / 1000d:0.#}K" : value.ToString();
     private static string Size(long value) => value >= 1024 * 1024 ? $"{value / 1024d / 1024d:0.##} MB" : $"{value / 1024d:0.#} KB";
     private static Version VersionKey(string value) => Version.TryParse(value, out var version) ? version : new Version(0, 0);
-    private static string DisplayLoader(string value) => value switch { "neoforge" => "NeoForge", "fabric" => "Fabric", "forge" => "Forge", "quilt" => "Quilt", _ => value };
+    private static string DisplayLoader(string value) => value switch
+    {
+        "neoforge" => "NeoForge", "fabric" => "Fabric", "forge" => "Forge", "quilt" => "Quilt",
+        "legacyfabric" => "Legacy Fabric", "ornithe" => "Ornithe", "babric" => "Babric",
+        "liteloader" => "LiteLoader", "optifine" => "OptiFine", "cleanroom" => "Cleanroom", "rift" => "Rift",
+        _ => value,
+    };
     private static void TryDelete(string path) { try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
 
     protected override void OnKeyDown(KeyEventArgs e)

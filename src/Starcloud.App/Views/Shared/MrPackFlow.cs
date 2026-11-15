@@ -120,7 +120,7 @@ public static class MrPackFlow
             {
                 parent = $"fabric-loader-{fabric}-{game}";
                 if (!installer.IsInstalled(settings.DotMinecraft, parent))
-                { await installer.InstallFabricAsync(game, fabric, settings, progress, ct); VersionVisibility.MarkDependency(settings.DotMinecraft, parent); }
+                { await installer.InstallFabricCompatibleAsync(game, fabric, settings, progress, ct, targetId: parent); VersionVisibility.MarkDependency(settings.DotMinecraft, parent); }
             }
             else if (result.Dependencies.TryGetValue("quilt-loader", out var quilt))
             {

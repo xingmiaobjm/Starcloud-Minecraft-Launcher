@@ -16,6 +16,9 @@ internal static class LocalVersionAssets
             var file = loader switch
             {
                 "forge" => "forge.png", "neoforge" => "neoforge.png", "fabric" => "fabric.png", "quilt" => "quilt.png",
+                "legacyfabric" or "ornithe" or "babric" => "fabric.png",
+                "cleanroom" => "forge.png",
+                "liteloader" or "optifine" or "rift" => "natural_grass_block.png",
                 _ => type switch { "snapshot" => "block_of_amethyst.png", "old_beta" => "masonry_cobblestone.png",
                     "old_alpha" => "natural_dirt.png", _ => "natural_grass_block.png" },
             };

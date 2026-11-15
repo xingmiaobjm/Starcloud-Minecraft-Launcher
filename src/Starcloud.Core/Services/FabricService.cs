@@ -15,10 +15,20 @@ public sealed class FabricService
 
     public static string QuiltSourceUrl => "https://meta.quiltmc.org/v3/versions/loader";
 
+    public static string LegacySourceUrl => "https://meta.legacyfabric.net/v2/versions/loader";
+
     public async Task<List<FabricLoaderEntry>> ListLoadersAsync(string mcVersion,
         CancellationToken ct = default)
     {
         var json = await _downloader.GetStringAsync($"{DownloadSourceUrl}/{mcVersion}", headers: null, ct: ct, trackSourceHealth: false);
+        return JsonSerializer.Deserialize<List<FabricLoaderEntry>>(json) ?? [];
+    }
+
+    /// <summary>Legacy Fabric 加载器列表（旧版 MC 用；响应结构与 Fabric v2 相同）</summary>
+    public async Task<List<FabricLoaderEntry>> ListLegacyLoadersAsync(string mcVersion,
+        CancellationToken ct = default)
+    {
+        var json = await _downloader.GetStringAsync($"{LegacySourceUrl}/{mcVersion}", headers: null, ct: ct, trackSourceHealth: false);
         return JsonSerializer.Deserialize<List<FabricLoaderEntry>>(json) ?? [];
     }
 

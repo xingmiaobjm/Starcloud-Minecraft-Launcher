@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Starcloud.Core.Models;
 
 namespace Starcloud.Core.Services;
 
@@ -124,10 +125,10 @@ public sealed class ForgeInstallerService
                 : default;
 
         if (items.Equals(default)) return [];
-        // 1.20.1 前缀为 "1.20.1-47.1."（含连字符），1.x 时代前缀 "21.1." 不含构建号需剥离；
-        // 新命名（如 26.2）构件版本号形如 26.2.0.57，MC 版本本身就是前缀，不剥离
-        var oldNaming = mcVersion.StartsWith("1.", StringComparison.Ordinal);
-        var skip = legacy ? mcVersion.Length + 1 : oldNaming ? prefix!.Length : 0;
+        // 1.20.1 的构件版本号是 "1.20.1-47.1.106"，去掉 MC 前缀后才是安装器要的 47.1.106；
+        // 其余版本（20.4.237 / 21.1.80 / 26.2.0.88）必须保留完整版本号，
+        // 否则 NeoForgeInstallerUrl 会拼成 neoforge/80/... 这种 404 地址。
+        var skip = legacy ? mcVersion.Length + 1 : 0;
         var all = items
             .Select(i => i.ValueKind == JsonValueKind.String ? i.GetString() : null)
             .OfType<string>()
@@ -299,6 +300,11 @@ public sealed class ForgeInstallerService
         var legacy = TryReadLegacyForgeProfile(installerPath);
         if (legacy is { } profile)
             return InstallLegacyForge(installerPath, profile, settings, progress);
+
+        // 1.12.2 的 spec:0 安装器：没有 processors，version.json + 内嵌 maven 目录，
+        // 直接解包即可，不需要 Java，也不依赖官方安装器的 --installClient 行为。
+        if (TryReadSpec0ForgeProfile(installerPath) is { } spec0)
+            return await InstallSpec0ForgeAsync(installerPath, spec0, settings, progress, ct);
 
         // 1. 确定可用的 Java（不满足则自动下载 Adoptium 运行时）——旧版手工安装不需要 Java
         var javaExe = await EnsureJavaAsync(requiredJavaMajor, progress, ct);
@@ -525,6 +531,147 @@ public sealed class ForgeInstallerService
             VersionVisibility.MarkDependency(settings.DotMinecraft, profile.Minecraft);
         return versionId;
     }
+
+    // ── 1.12.2 spec:0 安装器（version.json + 内嵌 maven，无 processors） ──
+
+    internal sealed record Spec0ForgeProfile(
+        string VersionId, string Minecraft, string VersionJsonPath, IReadOnlyList<Library> Libraries);
+
+    /// <summary>
+    /// 读取 spec:0 安装器：有 json 字符串路径、有 version/minecraft、没有 processors/versionInfo。
+    /// </summary>
+    internal static Spec0ForgeProfile? TryReadSpec0ForgeProfile(string installerPath)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(installerPath);
+            var entry = zip.Entries.FirstOrDefault(e =>
+                e.FullName.Replace('\\', '/').Equals("install_profile.json", StringComparison.OrdinalIgnoreCase));
+            if (entry is null) return null;
+
+            JsonDocument doc;
+            using (var stream = entry.Open())
+                doc = JsonDocument.Parse(stream);
+            using (doc)
+            {
+                var root = doc.RootElement;
+                if (root.TryGetProperty("versionInfo", out _)) return null;
+                if (root.TryGetProperty("processors", out var processors) &&
+                    processors.ValueKind == JsonValueKind.Array && processors.GetArrayLength() > 0)
+                    return null;
+                if (root.TryGetProperty("spec", out var spec) &&
+                    spec.ValueKind == JsonValueKind.Number && spec.GetInt32() != 0)
+                    return null;
+
+                var jsonPath = root.TryGetProperty("json", out var jsonEl) && jsonEl.ValueKind == JsonValueKind.String
+                    ? NormalizeInstallerPath(jsonEl.GetString()) : null;
+                if (jsonPath is null) return null;
+
+                var versionJsonEntry = zip.Entries.FirstOrDefault(e =>
+                    NormalizeInstallerPath(e.FullName).Equals(jsonPath, StringComparison.OrdinalIgnoreCase));
+                if (versionJsonEntry is null) return null;
+
+                MinecraftVersion? version;
+                using (var stream = versionJsonEntry.Open())
+                    version = JsonSerializer.Deserialize<MinecraftVersion>(stream, SettingsJson.Options);
+                if (version is null) return null;
+
+                var versionId = root.TryGetProperty("version", out var versionEl) && versionEl.ValueKind == JsonValueKind.String
+                    ? versionEl.GetString() : version.Id;
+                var minecraft = root.TryGetProperty("minecraft", out var mcEl) && mcEl.ValueKind == JsonValueKind.String
+                    ? mcEl.GetString() : version.InheritsFrom;
+                if (string.IsNullOrWhiteSpace(versionId) || string.IsNullOrWhiteSpace(minecraft)) return null;
+
+                var libraries = root.TryGetProperty("libraries", out var libs) && libs.ValueKind == JsonValueKind.Array
+                    ? libs.Deserialize<List<Library>>(SettingsJson.Options) ?? []
+                    : [];
+                return new Spec0ForgeProfile(versionId!, minecraft!, jsonPath, libraries);
+            }
+        }
+        catch (Exception ex)
+        {
+            LauncherLog.Write("forge", $"读取 spec:0 install_profile 失败：{ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task<string> InstallSpec0ForgeAsync(
+        string installerPath, Spec0ForgeProfile profile,
+        LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct)
+    {
+        var dotMc = settings.DotMinecraft;
+        var versionDir = Path.Combine(dotMc, "versions", profile.VersionId);
+        var jsonTarget = Path.Combine(versionDir, profile.VersionId + ".json");
+        var librariesRoot = Path.Combine(dotMc, "libraries");
+        Directory.CreateDirectory(versionDir);
+        Report(progress, "Forge 1.12.2 安装器：解包版本 JSON 与内嵌库…");
+
+        try
+        {
+            using var zip = ZipFile.OpenRead(installerPath);
+            var versionJsonEntry = zip.Entries.FirstOrDefault(e =>
+                NormalizeInstallerPath(e.FullName).Equals(profile.VersionJsonPath, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"安装器里找不到 {profile.VersionJsonPath}");
+            versionJsonEntry.ExtractToFile(jsonTarget, overwrite: true);
+
+            // installer 里的 maven/ 就是需要落到 libraries/ 的完整仓库路径。
+            foreach (var entry in zip.Entries)
+            {
+                var normalized = NormalizeInstallerPath(entry.FullName);
+                if (!normalized.StartsWith("maven/", StringComparison.OrdinalIgnoreCase)) continue;
+                if (normalized.EndsWith('/')) continue;
+                var relative = normalized["maven/".Length..];
+                var destination = Path.GetFullPath(Path.Combine(librariesRoot,
+                    relative.Replace('/', Path.DirectorySeparatorChar)));
+                var rootWithSep = Path.GetFullPath(librariesRoot).TrimEnd(Path.DirectorySeparatorChar)
+                    + Path.DirectorySeparatorChar;
+                if (!destination.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                entry.ExtractToFile(destination, overwrite: true);
+            }
+
+            var versionJson = await File.ReadAllTextAsync(jsonTarget, ct);
+            var version = JsonSerializer.Deserialize<MinecraftVersion>(versionJson, SettingsJson.Options)
+                          ?? throw new InvalidOperationException($"版本 JSON 解析失败：{jsonTarget}");
+
+            // profile 里的 mcp_config + version.json 里有 URL 的库；Forge universal 的 URL 为空，
+            // 已经由上面的 maven/ 复制落库。
+            var libraries = profile.Libraries.Concat(version.Libraries);
+            var files = new List<(string Url, string Dest, string? Sha1, long Size)>();
+            foreach (var lib in libraries)
+            {
+                var artifact = MavenArtifacts.Resolve(lib);
+                if (artifact is not { Url.Length: > 0 } ||
+                    string.IsNullOrWhiteSpace(artifact.Path)) continue;
+                var dest = Path.Combine(librariesRoot,
+                    artifact.Path.Replace('/', Path.DirectorySeparatorChar));
+                files.Add((artifact.Url, dest, artifact.Sha1, artifact.Size));
+            }
+
+            files = files.DistinctBy(f => f.Dest, PlatformInfo.PathComparer).ToList();
+            if (files.Count > 0)
+            {
+                Report(progress, "下载 Forge 依赖库…");
+                await _downloader.DownloadBatchAsync(files, "下载 Forge 依赖",
+                    settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
+            }
+
+            Report(progress, $"Forge {profile.VersionId} 安装完成");
+            LauncherLog.Write("forge",
+                $"spec:0 安装器解包完成：{profile.VersionId}（{files.Count} 个额外库）");
+            if (profile.Minecraft.Length > 0)
+                VersionVisibility.MarkDependency(dotMc, profile.Minecraft);
+            return profile.VersionId;
+        }
+        catch (Exception ex)
+        {
+            try { if (Directory.Exists(versionDir)) Directory.Delete(versionDir, recursive: true); } catch { }
+            throw new InvalidOperationException($"Forge 1.12.2 解包安装失败：{ex.Message}", ex);
+        }
+    }
+
+    private static string NormalizeInstallerPath(string? path) =>
+        (path ?? "").Replace('\\', '/').TrimStart('/');
 
     /// <summary>maven 坐标 → 游戏目录 libraries 下的实际路径（group 点分层级）。</summary>
     internal static string MavenArtifactPath(string dotMinecraft, string coord, string fileName)

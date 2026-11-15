@@ -405,8 +405,8 @@ public sealed partial class NovaToolRegistry
         var gameRoot = GameRootOf(id);
         var modsDir = Path.Combine(gameRoot, "mods");
         if (!Directory.Exists(modsDir)) return $"实例 {id} 没有 mods 目录。";
-        var loader = ContentLibraryService.ResolveLoader(id, out _);
-        var mc = ContentLibraryService.ResolveMc(id);
+        var loader = DetectLoader(id);
+        var mc = _c.LoaderDetector?.Detect(DotMc, id).McVersion ?? RootMcVersion(DotMc, id);
         var updates = new List<string>();
         foreach (var file in Directory.GetFiles(modsDir, "*.jar").Take(20))
         {

@@ -39,6 +39,7 @@ public partial class SettingsPage : UserControl
             BindCombo("LogIntensityBox", s.LogIntensity.ToString(), (x, v) => x.LogIntensity = int.Parse(v));
             BindCombo("ThemeCombo", s.Theme, (x, v) => x.Theme = v);
             BindCombo("MotionCombo", s.UiMotionLevel, (x, v) => { x.UiMotionLevel = v; x.UiAnimations = v == "minimal" ? "off" : "on"; });
+            BindCombo("AnimationSpeedCombo", s.UiAnimationSpeed.ToString(), (x, v) => x.UiAnimationSpeed = int.Parse(v));
             BindCombo("LanguageCombo", s.UiLanguage, (x, v) => x.UiLanguage = v);
             BindCombo("HomeModeCombo", s.HomeVersionCardMode, (x, v) => x.HomeVersionCardMode = v, refresh: true);
             BindCombo("BackgroundCombo", s.BackgroundMode, (x, v) => x.BackgroundMode = v);

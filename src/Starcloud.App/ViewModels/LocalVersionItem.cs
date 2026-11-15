@@ -10,6 +10,8 @@ public sealed record LocalVersionItem(string Id, string RootDirectory, string Lo
     public string KindText => MetadataError is not null ? "元数据损坏" : Loader switch
     {
         "forge" => "Forge", "neoforge" => "NeoForge", "fabric" => "Fabric", "quilt" => "Quilt",
+        "legacyfabric" => "Legacy Fabric", "ornithe" => "Ornithe", "babric" => "Babric",
+        "liteloader" => "LiteLoader", "optifine" => "OptiFine", "cleanroom" => "Cleanroom", "rift" => "Rift",
         _ => VersionType switch { "snapshot" => "快照版", "old_beta" => "远古 Beta", "old_alpha" => "远古 Alpha", _ => "正式版" },
     };
     public string SizeText => SizeBytes > 0 ? $"{SizeBytes / 1024d / 1024d:0.0} MB" : "未找到客户端";

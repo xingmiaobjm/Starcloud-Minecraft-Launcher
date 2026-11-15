@@ -11,6 +11,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Starcloud.Core.Kernel.Contracts;
 
 namespace Starcloud.Core.Services;
 
@@ -228,16 +229,30 @@ public sealed partial class NovaToolRegistry
 
     // ── 加载器安装辅助（与下载页走同一套规则） ──
 
-    /// <summary>从版本 ID 猜加载器（forge 命名在 neoforge 之后判，避免误命中）</summary>
-    private static string? DetectLoader(string versionId)
+    /// <summary>识别实例加载器，并映射成 Modrinth/CurseForge 的筛选值。</summary>
+    private string? DetectLoader(string versionId)
     {
+        if (_c.LoaderDetector?.Detect(S.DotMinecraft, versionId) is { } info)
+            return ContentLoaderKind(info.Kind);
+
+        // 没有内核（Core 单测/Bridge 最小宿主）时退回 id 前缀。
         var lower = versionId.ToLowerInvariant();
-        if (lower.Contains("neoforge")) return "neoforge";
-        if (lower.Contains("forge")) return "forge";
-        if (lower.Contains("fabric")) return "fabric";
-        if (lower.Contains("quilt")) return "quilt";
+        if (lower.Contains("neoforge")) return LoaderKinds.NeoForge;
+        if (lower.Contains("forge")) return LoaderKinds.Forge;
+        if (lower.Contains("fabric")) return LoaderKinds.Fabric;
+        if (lower.Contains("quilt")) return LoaderKinds.Quilt;
         return null;
     }
+
+    /// <summary>加载器种类 → Modrinth/CurseForge 的筛选值；无对应项的加载器返回 null。</summary>
+    internal static string? ContentLoaderKind(string kind) => kind switch
+    {
+        LoaderKinds.LegacyFabric or LoaderKinds.Ornithe or LoaderKinds.Babric => LoaderKinds.Fabric,
+        LoaderKinds.Cleanroom => LoaderKinds.Forge,
+        LoaderKinds.LiteLoader or LoaderKinds.OptiFine or LoaderKinds.Rift => null,
+        LoaderKinds.Vanilla => null,
+        _ => kind,
+    };
 
     /// <summary>
     /// 实例 → 原版版本号，沿 inheritsFrom 找根并校验格式；
@@ -253,6 +268,8 @@ public sealed partial class NovaToolRegistry
         var list = loader == "fabric"
             ? await _c.Fabric.ListLoadersAsync(mc, ct)
             : await _c.Fabric.ListQuiltLoadersAsync(mc, ct);
+        if (loader == "fabric" && list.Count == 0)
+            list = await _c.Fabric.ListLegacyLoadersAsync(mc, ct);
         return list.FirstOrDefault(l => l.Loader?.Stable != false)?.Version
             ?? list.FirstOrDefault()?.Version
             ?? throw new InvalidOperationException($"{mc} 没有 {loader} 可用构建");

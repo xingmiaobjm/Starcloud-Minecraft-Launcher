@@ -2,10 +2,11 @@
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
-        Title="登录 Microsoft 账户" Width="510" Height="370" CanResize="False"
+        Title="登录 Microsoft 账户" Width="558" Height="418" CanResize="False"
         WindowStartupLocation="CenterOwner">
+  <Border Classes="dialogFrame" Margin="24">
   <Grid Margin="28" RowDefinitions="Auto,*,Auto" RowSpacing="20">
-    <StackPanel Spacing="8">
+    <StackPanel x:Name="HeaderPanel" Spacing="8" Background="Transparent">
       <TextBlock Text="登录 Microsoft 账户" FontSize="22" FontWeight="SemiBold" />
       <TextBlock Text="在浏览器中打开微软验证网站，输入下面的设备码并完成授权。"
                  TextWrapping="Wrap" Classes="secondary" />
@@ -26,4 +27,5 @@
       <Button Grid.Column="2" Content="取消" Click="Cancel_Click" />
     </Grid>
   </Grid>
+  </Border>
 </Window>

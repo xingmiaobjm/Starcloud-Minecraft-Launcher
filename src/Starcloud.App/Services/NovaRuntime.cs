@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Threading;
 using Starcloud.App.ViewModels;
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Services;
@@ -89,12 +90,14 @@ public sealed class NovaRuntime : INotifyPropertyChanged
             _tools = new NovaToolRegistry(new NovaToolContext
             {
                 Manifest = s.Manifest, Installer = s.Installer, Mods = mods, Library = library, Settings = _settings,
+                LoaderDetector = s.Kernel.Get<ILoaderDetector>(),
                 Diagnostics = diagnostics, Conflicts = conflicts, Saves = saves, Java = s.Java,
                 Crash = new CrashAnalysisService(s.Installer), Translation = translation,
                 Permissions = permissions, Store = s.Accounts, Accounts = s.LaunchAccount, Preflight = s.Preflight,
             }, readOnlyOnly: true);
             _novaFactory = identity => new NovaService(mods, diagnostics, conflicts, permissions, _actionLog,
-                new NovaMomentsService(), new NovaInviteService(s.Installer, s.Manifest, s.Java, s.Launcher, s.Download),
+                new NovaMomentsService(), new NovaInviteService(s.Installer, s.Manifest, s.Java, s.Launcher, s.Download,
+                    detector: s.Kernel.Get<ILoaderDetector>()),
                 saves, _tools, identity, translation, new NovaLlmGateway(_settings));
             _nova = _novaFactory(_starcloudId);
         }).ConfigureAwait(false);

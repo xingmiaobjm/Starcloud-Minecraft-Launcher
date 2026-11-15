@@ -3,19 +3,29 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
+using Avalonia.Styling;
 using Starcloud.App.Services;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
 using Stellaria.Controls.Animations;
+using Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 
 public partial class HomePage : UserControl
 {
     private bool _versionsCollapsed;
+    private double _expandedCardWidth;
+    private double _expandedCardHeight;
+    private double _expandedAccountWidth;
+    private double _expandedAccountHeight;
+    private TimeSpan _cardAnimationDuration = TimeSpan.FromMilliseconds(300);
     private bool _accountCollapsed;
     private HomeLayoutConfig _layout = HomeLayoutConfig.Default();
     private ToolboxWindow? _toolbox;
@@ -27,12 +37,61 @@ public partial class HomePage : UserControl
         BuildOptionalCards();
         Loaded += async (_, _) =>
         {
+            // 置顶/收藏：先羽化旧列表，数据重排后再逐条羽化入场。
+            State.FlagTransitionOut = ExitVersionListAsync;
+            State.FlagTransitionIn += OnFlagTransitionIn;
+            if (this.FindControl<StellariaList>("HomeVersionList") is { } versionList)
+                versionList.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
             _layout = new HomeLayoutStore().Load();
             await State.InitializeAsync();
             ApplySavedLayout();
             PlayCardEntrance();
         };
-        Unloaded += (_, _) => CloseToolbox();
+        Unloaded += (_, _) =>
+        {
+            State.FlagTransitionOut = null;
+            State.FlagTransitionIn -= OnFlagTransitionIn;
+            // 离场/交错入场中途切走页面时恢复可见，避免缓存页回来时是透明的。
+            if (this.FindControl<StellariaList>("HomeVersionList") is { } list)
+            {
+                list.Opacity = 1;
+                foreach (var row in list.GetRealizedContainers()) row.Opacity = 1;
+            }
+            CloseToolbox();
+        };
+    }
+
+    private Task ExitVersionListAsync()
+    {
+        if (this.FindControl<StellariaList>("HomeVersionList") is not { IsVisible: true } list)
+            return Task.CompletedTask;
+        return StellariaAnim.ExitAsync(
+            list,
+            MotionPresets.PageExit.With(
+                direction: MotionDirection.None,
+                distance: 0,
+                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(130)),
+                fromOpacity: 0));
+    }
+
+    private void OnFlagTransitionIn() => _ = EnterVersionListAsync();
+
+    private async Task EnterVersionListAsync()
+    {
+        if (this.FindControl<StellariaList>("HomeVersionList") is not { } list) return;
+        // 等 ItemsSource 重绑并完成一次布局，拿到新顺序的行容器。
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Loaded);
+        var rows = list.GetRealizedContainers().OfType<Control>().Where(c => c.IsVisible).ToList();
+        // 先压成透明再显示容器，避免重排后的列表闪一帧。
+        foreach (var row in rows) row.Opacity = 0;
+        list.Opacity = 1;
+        if (rows.Count == 0) return;
+        await StellariaAnim.EnterStaggeredAsync(
+            rows,
+            MotionPresets.ListFeatherLeft.With(
+                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(260)),
+                distance: 18),
+            UiMotion.Scale(TimeSpan.FromMilliseconds(24)));
     }
 
     private void BuildOptionalCards()
@@ -68,8 +127,8 @@ public partial class HomePage : UserControl
         _cardsEntered = true;
         _ = StellariaAnim.EnterStaggeredAsync(
             cards,
-            MotionPresets.CardRise.With(duration: TimeSpan.FromMilliseconds(260), distance: 18),
-            TimeSpan.FromMilliseconds(40));
+            MotionPresets.CardRise.With(duration: UiMotion.Scale(TimeSpan.FromMilliseconds(260)), distance: 18),
+            UiMotion.Scale(TimeSpan.FromMilliseconds(40)));
     }
 
     private void ApplySavedLayout()
@@ -165,20 +224,121 @@ public partial class HomePage : UserControl
     {
         _versionsCollapsed = !_versionsCollapsed;
         var card = this.FindControl<Border>("VersionCard")!;
-        card.Height = _versionsCollapsed ? 88 : double.NaN;
-        card.VerticalAlignment = _versionsCollapsed ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+        _cardAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(300));
+        var fromWidth = card.Bounds.Width;
+        var fromHeight = card.Bounds.Height;
+        if (_versionsCollapsed)
+        {
+            _expandedCardWidth = fromWidth;
+            _expandedCardHeight = fromHeight;
+            card.HorizontalAlignment = HorizontalAlignment.Right;
+            card.VerticalAlignment = VerticalAlignment.Bottom;
+        }
+
         this.FindControl<Grid>("VersionHeader")!.IsVisible = !_versionsCollapsed;
         this.FindControl<Grid>("VersionListArea")!.IsVisible = !_versionsCollapsed;
         this.FindControl<Grid>("CompactVersionArea")!.IsVisible = _versionsCollapsed;
+
+        _ = AnimateCardAsync(
+            card,
+            fromWidth,
+            fromHeight,
+            _versionsCollapsed ? 280 : _expandedCardWidth,
+            _versionsCollapsed ? 88 : _expandedCardHeight,
+            _versionsCollapsed);
+    }
+
+    /// <summary>用关键帧动画改宽高：Transitions 对 NaN/首次赋值不可靠，这里显式 from→to。</summary>
+    private async Task AnimateCardAsync(
+        Border card, double fromWidth, double fromHeight, double toWidth, double toHeight, bool collapse)
+    {
+        try
+        {
+            if (fromWidth > 0 && fromHeight > 0 && _cardAnimationDuration > TimeSpan.Zero)
+            {
+                card.Width = fromWidth;
+                card.Height = fromHeight;
+                var animation = new Animation
+                {
+                    Duration = _cardAnimationDuration,
+                    Easing = new CubicEaseOut(),
+                    FillMode = FillMode.Forward,
+                    Children =
+                    {
+                        new KeyFrame
+                        {
+                            Cue = new Cue(0),
+                            Setters =
+                            {
+                                new Setter(WidthProperty, fromWidth),
+                                new Setter(HeightProperty, fromHeight),
+                            },
+                        },
+                        new KeyFrame
+                        {
+                            Cue = new Cue(1),
+                            Setters =
+                            {
+                                new Setter(WidthProperty, toWidth),
+                                new Setter(HeightProperty, toHeight),
+                            },
+                        },
+                    },
+                };
+                await animation.RunAsync(card);
+            }
+
+            card.Width = toWidth;
+            card.Height = toHeight;
+            if (!collapse)
+            {
+                // 展开后把尺寸交还给 CardGridPanel，布局编辑器改列宽时仍能自适应。
+                card.Width = double.NaN;
+                card.Height = double.NaN;
+                card.HorizontalAlignment = HorizontalAlignment.Stretch;
+                card.VerticalAlignment = VerticalAlignment.Stretch;
+            }
+        }
+        catch
+        {
+            card.Width = toWidth;
+            card.Height = toHeight;
+            if (!collapse)
+            {
+                card.Width = double.NaN;
+                card.Height = double.NaN;
+                card.HorizontalAlignment = HorizontalAlignment.Stretch;
+                card.VerticalAlignment = VerticalAlignment.Stretch;
+            }
+        }
     }
     private void CollapseAccount_Click(object? sender, RoutedEventArgs e)
     {
         _accountCollapsed = !_accountCollapsed;
         var card = this.FindControl<Border>("AccountCard")!;
-        card.Height = _accountCollapsed ? 88 : double.NaN;
-        card.VerticalAlignment = _accountCollapsed ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+        _cardAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(300));
+        var fromWidth = card.Bounds.Width;
+        var fromHeight = card.Bounds.Height;
+        if (_accountCollapsed)
+        {
+            _expandedAccountWidth = fromWidth;
+            _expandedAccountHeight = fromHeight;
+            // 左对齐：折叠后紧挨着左边的版本卡片。
+            card.HorizontalAlignment = HorizontalAlignment.Left;
+            card.VerticalAlignment = VerticalAlignment.Bottom;
+        }
+
         this.FindControl<ListBox>("AccountModeBar")!.IsVisible = !_accountCollapsed;
         this.FindControl<Grid>("AccountArea")!.IsVisible = !_accountCollapsed;
         this.FindControl<StackPanel>("LaunchStatusArea")!.MaxHeight = _accountCollapsed ? 0 : double.PositiveInfinity;
+
+        // 折叠尺寸与版本卡片一致：280 × 88。
+        _ = AnimateCardAsync(
+            card,
+            fromWidth,
+            fromHeight,
+            _accountCollapsed ? 280 : _expandedAccountWidth,
+            _accountCollapsed ? 88 : _expandedAccountHeight,
+            _accountCollapsed);
     }
 }

@@ -133,7 +133,7 @@ public sealed partial class NovaToolRegistry
 
         if (result.Dependencies.TryGetValue("fabric-loader", out var fabric))
         {
-            await _c.Installer.InstallFabricAsync(gameVersion, fabric, s, null, ct);
+            await _c.Installer.InstallFabricCompatibleAsync(gameVersion, fabric, s, null, ct);
             parts.Add($"Fabric {fabric}");
         }
         if (result.Dependencies.TryGetValue("quilt-loader", out var quilt))
@@ -212,10 +212,14 @@ public sealed partial class NovaToolRegistry
         var zipPath = Path.Combine(outDir, InstanceLayout.SafeFileName(name) + ".mrpack");
 
         var deps = new Dictionary<string, string>();
-        var mc = ContentLibraryService.ResolveMc(id);
+        var info = _c.LoaderDetector?.Detect(S.DotMinecraft, id);
+        var mc = info?.McVersion ?? RootMcVersion(S.DotMinecraft, id) ?? "";
         if (mc.Length > 0) deps["minecraft"] = mc;
-        var loader = ContentLibraryService.ResolveLoader(id, out var loaderVersion);
-        if (loaderVersion is { Length: > 0 })
+        var loader = info is null ? DetectLoader(id) : ContentLoaderKind(info.Kind);
+        var loaderVersion = info?.LoaderVersion;
+        if (loaderVersion is null && loader is not null)
+            ContentLibraryService.ResolveLoader(id, out loaderVersion);
+        if (loaderVersion is { Length: > 0 } && loader is not null)
             deps[loader switch { "fabric" => "fabric-loader", "quilt" => "quilt-loader", _ => loader }] = loaderVersion;
 
         var result = await _c.Export.ExportAsync(

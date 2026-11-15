@@ -4,7 +4,7 @@
     Starcloud.Bridge — 内核桥接宿主（Linux / macOS 端的"部分后端"承载者）。
 
     定位（2026-10-18 架构决定）：下载 / 安装 / 启动相关能力**全部在 C# 侧实现**
-    （Starcloud.Core，纯 net8.0 跨平台），其它端不重写——Linux/macOS 的 Flutter 壳
+    （Starcloud.Core，纯 net10.0 跨平台），其它端不重写——Linux/macOS 的 Flutter 壳
     拉起本进程，经 stdin/stdout 行式 JSON 协议直接复用 Core 的实现
     （与 Plugins/PyPluginRuntime.cs 的 Python 插件协议同一模式）。
 
@@ -19,14 +19,9 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <!--
-      允许在更高的主版本运行时上运行（RollForward=Major）。
-      实测坑：只装了 .NET 10 的机器上，net8.0 程序会直接报
-      "You must install or update .NET to run this application" 并退出，
-      表现为启动器连不上桥接、界面全空。允许向上滚动后，
-      .NET 8 / 9 / 10 任一运行时都能跑，不强制用户装特定版本。
-    -->
+    <!-- Core 已统一到 net10.0；Bridge 必须同目标才能直接引用，不能继续停在 net8.0。 -->
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- .NET 运行时主版本升级时仍允许向上滚动，避免桥接进程在只装了更新运行时的机器上起不来。 -->
     <RollForward>Major</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

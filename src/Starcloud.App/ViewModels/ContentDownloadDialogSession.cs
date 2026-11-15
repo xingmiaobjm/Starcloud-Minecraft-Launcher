@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Starcloud.App.Services;
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.ViewModels;
@@ -34,14 +35,28 @@ public sealed class ContentDownloadDialogSession
         VersionId = versionId;
         if (!string.IsNullOrWhiteSpace(versionId) && !InstanceLayout.IsValidVersionId(versionId))
             throw new ArgumentException("Invalid target version id.", nameof(versionId));
-        var detected = string.IsNullOrWhiteSpace(versionId) ? (Loader: "vanilla", McVersion: (string?)null) : LoaderDetector.Detect(_root, versionId);
-        Loader = kind == "mod" ? NormalizeLoader(loader ?? detected.Loader) : null;
+        var detected = string.IsNullOrWhiteSpace(versionId)
+            ? new LoaderInfo(LoaderKinds.Vanilla)
+            : _services.Kernel.Get<ILoaderDetector>().Detect(_root, versionId);
+        Loader = kind == "mod" ? NormalizeLoader(loader ?? detected.Kind) : null;
         MinecraftVersion = GameVersionFilter.OrNull(mcVersion) ?? GameVersionFilter.OrNull(detected.McVersion);
         Mods = new ModrinthService(services.Download, services.ResourceCache);
         Library = Libraries.GetValue(services, s => new ContentLibraryService(s.Download, Mods, s.Manifest, () => s.Settings));
     }
 
-    private static string? NormalizeLoader(string? value) => string.IsNullOrWhiteSpace(value) || value == "vanilla" ? null : value.ToLowerInvariant();
+    private static string? NormalizeLoader(string? value)
+    {
+        var loader = value?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(loader) || loader == LoaderKinds.Vanilla) return null;
+        // Modrinth/CurseForge 只认 fabric/quilt/forge/neoforge；分支加载器按兼容面归类。
+        return loader switch
+        {
+            LoaderKinds.LegacyFabric or LoaderKinds.Ornithe or LoaderKinds.Babric => LoaderKinds.Fabric,
+            LoaderKinds.Cleanroom => LoaderKinds.Forge,
+            LoaderKinds.LiteLoader or LoaderKinds.OptiFine or LoaderKinds.Rift => null,
+            _ => loader,
+        };
+    }
 
     public string TargetDirectory()
     {

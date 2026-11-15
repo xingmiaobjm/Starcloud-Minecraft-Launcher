@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.ViewModels;
+using Stellaria.Controls.Controls;
 using System.Diagnostics;
 
 namespace Starcloud.App.Views.Controls;
@@ -13,9 +14,16 @@ public partial class LocalVersionRow : UserControl
 {
     public static readonly StyledProperty<bool> DetailedProperty = AvaloniaProperty.Register<LocalVersionRow, bool>(nameof(Detailed));
     public bool Detailed { get => GetValue(DetailedProperty); set => SetValue(DetailedProperty, value); }
+
+    /// <summary>是否启用跟手光斑；折叠成小卡片时关闭，保持纯卡片外观。</summary>
+    public static readonly StyledProperty<bool> ShowHoverGlowProperty =
+        AvaloniaProperty.Register<LocalVersionRow, bool>(nameof(ShowHoverGlow), true);
+    public bool ShowHoverGlow { get => GetValue(ShowHoverGlowProperty); set => SetValue(ShowHoverGlowProperty, value); }
+
     private readonly Border _rowContent;
     private readonly Grid _rowGrid;
     private readonly StackPanel _badges;
+    private readonly HoverSurface _glow;
 
     public LocalVersionRow()
     {
@@ -23,6 +31,8 @@ public partial class LocalVersionRow : UserControl
         _rowContent = this.FindControl<Border>("RowContent")!;
         _rowGrid = this.FindControl<Grid>("RowGrid")!;
         _badges = this.FindControl<StackPanel>("Badges")!;
+        _glow = this.FindControl<HoverSurface>("VersionRowGlow")!;
+        _glow.IsVisible = ShowHoverGlow;
         if (ContextMenu is { } menu)
             menu.Closed += (_, _) =>
             {
@@ -34,6 +44,10 @@ public partial class LocalVersionRow : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == ShowHoverGlowProperty && _glow is not null)
+        {
+            _glow.IsVisible = ShowHoverGlow;
+        }
         if (change.Property == DetailedProperty)
         {
             if (_rowContent is not null)

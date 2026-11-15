@@ -7,8 +7,8 @@
         <Style Selector="TextBlock.labHint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
         <Style Selector="TextBlock.labLabel"><Setter Property="Width" Value="86"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
         <Style Selector="Border.labSpine"><Setter Property="Width" Value="3"/><Setter Property="Height" Value="14"/><Setter Property="CornerRadius" Value="2"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
-        <Style Selector="ListBox.labTools ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="9"/></Style>
-        <Style Selector="ListBox.labProjections ListBoxItem"><Setter Property="MinHeight" Value="48"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,2"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+        <Style Selector="ListBox.labTools ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="9"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+        <Style Selector="ListBox.labProjections ListBoxItem"><Setter Property="MinHeight" Value="48"/><Setter Property="Padding" Value="8,0"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="8"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     </UserControl.Styles>
     <Grid x:Name="LabRoot" Margin="24" MaxWidth="1280" ColumnDefinitions="180,16,*" RowDefinitions="Auto,*">
         <StackPanel Grid.ColumnSpan="3" Spacing="8">
@@ -17,8 +17,8 @@
         </StackPanel>
         <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,12,0,0">
             <ListBox x:Name="ToolList" Classes="labTools" Background="Transparent" SelectedIndex="0" SelectionChanged="Tool_SelectionChanged">
-                <ListBoxItem Tag="projection"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEA94;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="投影工坊"/></StackPanel></ListBoxItem>
-                <ListBoxItem Tag="text"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEC04;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="彩色文字"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="projection"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEA94;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="投影工坊" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+                <ListBoxItem Tag="text"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEC04;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="彩色文字" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
             </ListBox>
         </Border>
         <ScrollViewer x:Name="ToolScroll" Grid.Row="1" Grid.Column="2" Margin="0,12,0,12" HorizontalScrollBarVisibility="Disabled">

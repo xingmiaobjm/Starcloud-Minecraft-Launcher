@@ -63,13 +63,22 @@ public static class VersionRowHelpers
         return File.Exists(path) ? path : null;
     }
 
-    // 顺序敏感：neoforge 必须先于 forge 匹配（id 中 "neoforge" 包含 "forge" 子串）
+    // 顺序即优先级：分支加载器先于父加载器，NeoForge/Cleanroom 先于 Forge。
+    // 库列表里 Quilt 实例也会带 net.fabricmc:intermediary，不能按“先遇到谁”判定。
     private static readonly (string Key, string File)[] LoaderIconFiles =
     [
+        ("cleanroom", "forge.png"),
         ("neoforge", "neoforge.png"),
         ("forge", "forge.png"),
-        ("fabric", "fabric.png"),
         ("quilt", "quilt.png"),
+        ("legacyfabric", "fabric.png"),
+        ("ornithe", "fabric.png"),
+        ("calamus", "fabric.png"),
+        ("babric", "fabric.png"),
+        ("fabric", "fabric.png"),
+        ("liteloader", "natural_grass_block.png"),
+        ("optifine", "natural_grass_block.png"),
+        ("rift", "natural_grass_block.png"),
     ];
 
     /// <summary>
@@ -111,13 +120,23 @@ public static class VersionRowHelpers
     {
         try
         {
-            if (JsonDocument.Parse(json).RootElement.GetProperty("libraries").EnumerateArray() is var libs)
-                foreach (var lib in libs)
+            var names = JsonDocument.Parse(json).RootElement.GetProperty("libraries")
+                .EnumerateArray()
+                .Select(lib => lib.GetProperty("name").GetString() ?? "")
+                .ToList();
+            string? best = null;
+            var bestRank = int.MaxValue;
+            for (var rank = 0; rank < LoaderIconFiles.Length; rank++)
+            {
+                if (rank >= bestRank) break;
+                var key = LoaderIconFiles[rank].Key;
+                if (names.Any(name => name.Contains(key, StringComparison.OrdinalIgnoreCase)))
                 {
-                    var name = lib.GetProperty("name").GetString() ?? "";
-                    foreach (var (key, _) in LoaderIconFiles)
-                        if (name.Contains(key)) return key;
+                    best = key;
+                    bestRank = rank;
                 }
+            }
+            return best;
         }
         catch
         {
@@ -238,10 +257,18 @@ public static class VersionRowHelpers
 
     private static string LoaderLabel(string loaderKey) => loaderKey switch
     {
+        "cleanroom" => "Cleanroom",
         "neoforge" => "NeoForge",
         "forge" => "Forge",
-        "fabric" => "Fabric",
         "quilt" => "Quilt",
+        "legacyfabric" => "Legacy Fabric",
+        "ornithe" => "Ornithe",
+        "calamus" => "Ornithe",
+        "babric" => "Babric",
+        "fabric" => "Fabric",
+        "liteloader" => "LiteLoader",
+        "optifine" => "OptiFine",
+        "rift" => "Rift",
         _ => Loc.T("正式版"),
     };
 }

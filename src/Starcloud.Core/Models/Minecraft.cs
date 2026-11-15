@@ -47,6 +47,14 @@ public sealed class MinecraftVersion
     [JsonPropertyName("id")]
     public string Id { get; set; } = "";
 
+    /// <summary>旧版：使用哪个版本的客户端 jar（缺省为 id）</summary>
+    [JsonPropertyName("jar")]
+    public string? Jar { get; set; }
+
+    /// <summary>非标准但整合包常用：实例对应的原版版本号</summary>
+    [JsonPropertyName("clientVersion")]
+    public string? ClientVersion { get; set; }
+
     [JsonPropertyName("mainClass")]
     public string MainClass { get; set; } = "";
 
@@ -178,6 +186,10 @@ public sealed class OsSpec
 
     [JsonPropertyName("arch")]
     public string? Arch { get; set; }
+
+    /// <summary>os.version：正则表达式（旧版清单用它区分 Windows 版本等）</summary>
+    [JsonPropertyName("version")]
+    public string? Version { get; set; }
 }
 
 public sealed class AssetIndexRef
@@ -274,6 +286,14 @@ public sealed class AssetIndexFile
 {
     [JsonPropertyName("objects")]
     public Dictionary<string, AssetObject> Objects { get; set; } = new();
+
+    /// <summary>旧版（1.6 以前）：资源要复制到 assets/virtual/&lt;index&gt;/ 下按原路径使用。</summary>
+    [JsonPropertyName("virtual")]
+    public bool Virtual { get; set; }
+
+    /// <summary>旧版：资源要复制到 gameDir/resources/。</summary>
+    [JsonPropertyName("map_to_resources")]
+    public bool MapToResources { get; set; }
 }
 
 public sealed class AssetObject

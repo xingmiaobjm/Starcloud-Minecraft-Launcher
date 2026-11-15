@@ -27,6 +27,8 @@
             </Setter>
         </Style>
         <Style Selector="ListBox.localVersions ListBoxItem:selected"><Setter Property="Background" Value="Transparent"/></Style>
+        <!-- 选择条由 StellariaList 覆盖层绘制（可跨行滑动），隐藏 ListBoxItem 自带的静态指示条。 -->
+        <Style Selector="ListBox.localVersions ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
         <Style Selector="ListBox.localVersions ListBoxItem:pointerover">
             <Setter Property="Background" Value="#08000000"/>
         </Style>
@@ -91,8 +93,8 @@
         </Border>
         <s:AcrylicBorder Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" TintOpacity="{DynamicResource AppAcrylicTintOpacity}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="4">
             <Grid>
-                <s:StellariaList Classes="localVersions" ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding VersionsSelection, Mode=TwoWay}"
-                                ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0"
+                <s:StellariaList x:Name="VersionList" Classes="localVersions" ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding VersionsSelection, Mode=TwoWay}"
+                                ItemFeatherEnter="False" SelectionBarBrush="#FFD322" Background="Transparent" BorderThickness="0" Padding="0"
                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
                                 AutomationProperties.Name="已安装版本列表" Tapped="Version_Tapped">
                     <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>

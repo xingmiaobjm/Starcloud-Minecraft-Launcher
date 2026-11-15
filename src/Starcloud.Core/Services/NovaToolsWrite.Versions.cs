@@ -30,7 +30,7 @@ public sealed partial class NovaToolRegistry
                 build ??= await PickLoaderBuildAsync(mc, loader, ct);
                 if (loader == "fabric")
                 {
-                    await _c.Installer.InstallFabricAsync(mc, build, s, null, ct);
+                    await _c.Installer.InstallFabricCompatibleAsync(mc, build, s, null, ct);
                     return $"Fabric {build} @ {mc} 安装完成。";
                 }
                 await _c.Installer.InstallQuiltAsync(mc, build, s, null, ct);

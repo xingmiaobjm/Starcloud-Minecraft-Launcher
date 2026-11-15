@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Starcloud.Core.Services;
 using Stellaria.Controls.Controls;
 
@@ -13,7 +14,15 @@ public partial class MsLoginWindow : Window
     private MicrosoftAuthService.DeviceCodeInfo? _challenge;
     private bool _completed;
     public event EventHandler? CancelRequested;
-    public MsLoginWindow() => AvaloniaXamlLoader.Load(this);
+    public MsLoginWindow()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // 无边框：标题区可拖动，取消按钮负责关闭。
+        WindowDecorations = WindowDecorations.None;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+        DialogDragHelper.Attach(this, this.FindControl<StackPanel>("HeaderPanel")!);
+    }
     public MsLoginWindow(MicrosoftAuthService.DeviceCodeInfo challenge) : this() => SetChallenge(challenge);
 
     public void SetChallenge(MicrosoftAuthService.DeviceCodeInfo challenge)

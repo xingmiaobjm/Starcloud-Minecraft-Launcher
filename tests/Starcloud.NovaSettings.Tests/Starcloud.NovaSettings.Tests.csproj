@@ -20,6 +20,8 @@
     <Compile Include="../../src/Starcloud.App/ViewModels/NovaSettingsData.cs" Link="NovaSettingsData.cs"/>
     <Compile Include="../../src/Starcloud.App/Services/NovaSettingsCheckinClient.cs" Link="NovaSettingsCheckinClient.cs"/>
     <Compile Include="../../src/Starcloud.App/Views/Dialogs/ThemedDialog.cs" Link="ThemedDialog.cs"/>
+    <Compile Include="../../src/Starcloud.App/Views/Dialogs/DialogDragHelper.cs" Link="Dialogs/DialogDragHelper.cs"/>
+    <Compile Include="../../src/Starcloud.App/Services/UiMotion.cs" Link="Services/UiMotion.cs"/>
     <AvaloniaResource Include="../../src/Starcloud.App/Views/NovaPage.xaml" Link="NovaPage.xaml"/>
   </ItemGroup>
 </Project>

@@ -129,6 +129,78 @@ public class ForgeLegacyInstallerTests
     }
 
     [Fact]
+    public async Task Spec0安装器_解包版本JSON与内嵌maven库()
+    {
+        const string profile = """
+{
+  "spec": 0,
+  "profile": "forge",
+  "version": "1.12.2-forge-14.23.5.2859",
+  "minecraft": "1.12.2",
+  "json": "/version.json",
+  "libraries": []
+}
+""";
+        const string versionJson = """
+{
+  "id": "1.12.2-forge-14.23.5.2859",
+  "inheritsFrom": "1.12.2",
+  "mainClass": "net.minecraft.launchwrapper.Launch",
+  "libraries": []
+}
+""";
+        var universal = Encoding.ASCII.GetBytes(new string('F', 1024));
+        var installerPath = BuildSpec0Installer(profile, versionJson, universal);
+        var payload = File.ReadAllBytes(installerPath);
+        File.Delete(installerPath);
+
+        var saved = HttpClient.DefaultProxy;
+        HttpClient.DefaultProxy = new WebProxy();
+        using var server = new StaticServer(payload);
+        var dotMc = Path.Combine(Path.GetTempPath(), "sc-spec0-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(Path.Combine(dotMc, "versions", "1.12.2"));
+        try
+        {
+            var settings = new LauncherSettings { DotMinecraft = dotMc, DownloadSource = "auto" };
+            var downloader = new DownloadService(() => settings);
+            var forge = new ForgeInstallerService(downloader, new JavaService(downloader));
+
+            var installed = await forge.InstallViaInstallerAsync(
+                server.Url + "forge-1.12.2-14.23.5.2859-installer.jar", "1.12.2", 8,
+                settings, null, CancellationToken.None);
+
+            Assert.Equal("1.12.2-forge-14.23.5.2859", installed);
+            Assert.True(File.Exists(Path.Combine(dotMc, "versions", installed!, installed + ".json")));
+            var lib = Path.Combine(dotMc, "libraries", "net", "minecraftforge", "forge",
+                "1.12.2-14.23.5.2859", "forge-1.12.2-14.23.5.2859.jar");
+            Assert.True(File.Exists(lib));
+            Assert.Equal(universal.Length, new FileInfo(lib).Length);
+        }
+        finally
+        {
+            HttpClient.DefaultProxy = saved;
+            try { Directory.Delete(dotMc, true); } catch { }
+        }
+    }
+
+    /// <summary>spec:0 安装器：install_profile + version.json + maven/ 内嵌 universal jar。</summary>
+    private static string BuildSpec0Installer(string profileJson, string versionJson, byte[] universal)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"fake-spec0-{Guid.NewGuid():N}.jar");
+        using var zip = System.IO.Compression.ZipFile.Open(path,
+            System.IO.Compression.ZipArchiveMode.Create);
+        using (var w = new StreamWriter(zip.CreateEntry("install_profile.json").Open()))
+            w.Write(profileJson);
+        using (var w = new StreamWriter(zip.CreateEntry("version.json").Open()))
+            w.Write(versionJson);
+        var libEntry = zip.CreateEntry(
+            "maven/net/minecraftforge/forge/1.12.2-14.23.5.2859/forge-1.12.2-14.23.5.2859.jar");
+        using var s = libEntry.Open();
+        s.Write(universal);
+        return path;
+    }
+
+    [Fact]
     public void Maven坐标转路径_点分层级()
     {
         var p = ForgeInstallerService.MavenArtifactPath(

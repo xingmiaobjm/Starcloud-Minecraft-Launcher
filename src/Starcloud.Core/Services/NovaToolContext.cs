@@ -2,6 +2,7 @@
 // 必需项 = 不管在哪种宿主里都有的服务；可选项 = 该宿主没提供时对应工具直接不注册
 // （宁可不给模型这个能力，也不给一个必然失败的工具）。
 
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Services.Multiplayer;
 
 namespace Starcloud.Core.Services;
@@ -54,6 +55,9 @@ public sealed record NovaToolContext
     public required ModrinthService Mods { get; init; }
     public required ContentLibraryService Library { get; init; }
     public required Func<LauncherSettings> Settings { get; init; }
+
+    /// <summary>加载器识别（系统插件提供）；Core 单测可省略，工具会退回 id 前缀解析。</summary>
+    public ILoaderDetector? LoaderDetector { get; init; }
 
     /// <summary>写设置后落盘（App 传 Settings.Save）</summary>
     public Action? SaveSettings { get; init; }

@@ -259,13 +259,60 @@ public sealed class LauncherViewModel : ObservableObject
         catch (Exception ex) { ErrorText = $"保存首页显示方式失败：{ex.Message}"; }
     }
 
+    /// <summary>
+    /// 首页在置顶/收藏切换前播放旧列表的离场动画；由已挂载的 HomePage 注册。
+    /// </summary>
+    public Func<Task>? FlagTransitionOut { get; set; }
+
+    /// <summary>置顶/收藏已写入并完成重排：页面可播放入场动画。</summary>
+    public event Action? FlagTransitionIn;
+
+    private readonly SemaphoreSlim _flagGate = new(1, 1);
+
     public async Task ToggleFlagAsync(LocalVersionItem item, bool favorite)
     {
         if (IsBusy) return;
-        IsWorking = true;
-        try { await _services.SetVersionFlagAsync(item, favorite); await RefreshAsync(); }
+        await _flagGate.WaitAsync();
+        var exited = false;
+        try
+        {
+            // 先让页面把旧顺序羽化掉，再改数据；这样用户看到的是"旧列表消失 → 新顺序出现"。
+            if (FlagTransitionOut is { } exit)
+            {
+                await exit();
+                exited = true;
+            }
+            await _services.SetVersionFlagAsync(item, favorite);
+            ApplyFlag(item.Id, favorite);
+        }
         catch (Exception ex) { ErrorText = $"保存版本标记失败：{ex.Message}"; }
-        finally { IsWorking = false; }
+        finally
+        {
+            if (exited) FlagTransitionIn?.Invoke();
+            _flagGate.Release();
+        }
+    }
+
+    /// <summary>只替换受影响版本的标记并重排，不重新扫描磁盘（避免整页闪烁）。</summary>
+    private void ApplyFlag(string id, bool favorite)
+    {
+        var index = -1;
+        for (var i = 0; i < _installed.Count; i++)
+        {
+            if (string.Equals(_installed[i].Id, id, StringComparison.Ordinal)) { index = i; break; }
+        }
+        if (index < 0) return;
+
+        var current = _installed[index];
+        var updated = favorite
+            ? current with { Favorite = !current.Favorite }
+            : current with { Pinned = !current.Pinned };
+        var list = _installed.ToArray();
+        list[index] = updated;
+        _installed = list;
+        if (_selectedVersion?.Id == updated.Id) _selectedVersion = updated;
+        ApplyFilters();
+        NotifySelection();
     }
 
     public Task LaunchVersionAsync(LocalVersionItem item)

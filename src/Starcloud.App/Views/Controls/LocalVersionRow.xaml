@@ -31,7 +31,6 @@
             <MenuItem Header="版本详情" Click="Detail_Click">
                 <MenuItem.Icon><TextBlock Text="&#xEBA0;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
             </MenuItem>
-            <Separator/>
             <MenuItem Header="打开版本文件夹" Tag="version" Click="OpenFolder_Click">
                 <MenuItem.Icon><TextBlock Text="&#xEA94;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
             </MenuItem>
@@ -41,7 +40,6 @@
             <MenuItem Header="打开模组文件夹" Tag="mods" Click="OpenFolder_Click">
                 <MenuItem.Icon><TextBlock Text="&#xEA93;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
             </MenuItem>
-            <Separator/>
             <MenuItem Header="重命名" Click="Rename_Click">
                 <MenuItem.Icon><TextBlock Text="&#xEA97;" FontFamily="{DynamicResource ScIconFont}"/></MenuItem.Icon>
             </MenuItem>

@@ -186,8 +186,38 @@ public sealed class DownloadBrowserViewModel : ObservableObject
     };
     private string DateOf(string id) => _manifest?.Versions.FirstOrDefault(v => v.Id == id) is { } v ? $"发布于 {FormatDate(v.ReleaseTime)}" : "";
     private static string FormatDate(string value) => DateTimeOffset.TryParse(value, out var date) ? date.ToString("yyyy/MM/dd HH:mm") : value;
+    public DownloadEntry? LatestEntry(bool snapshot) =>
+        _manifest?.Versions.FirstOrDefault(v => v.Id == (snapshot ? LatestSnapshot : LatestRelease)) is { } v
+            ? ToEntry(v) : null;
+
     public Task ActivateLatestAsync(bool snapshot, TopLevel? owner)
-        => _manifest?.Versions.FirstOrDefault(v => v.Id == (snapshot ? LatestSnapshot : LatestRelease)) is { } v ? ActivateAsync(ToEntry(v), owner) : Task.CompletedTask;
+        => LatestEntry(snapshot) is { } entry ? ActivateAsync(entry, owner) : Task.CompletedTask;
+
+    /// <summary>详情页点「开始下载」时由页面调用：开始一次安装并返回可取消的令牌。</summary>
+    public CancellationTokenSource BeginInstall()
+    {
+        _install?.Cancel();
+        _install?.Dispose();
+        var cts = new CancellationTokenSource();
+        _install = cts;
+        IsInstalling = true;
+        InstallProgress = 0;
+        Status = "准备中…";
+        return cts;
+    }
+
+    public void ReportInstall(BatchProgress progress)
+    {
+        InstallProgress = progress.Percentage;
+        Status = progress.Percentage > 0 ? $"{progress.Stage} · {progress.Percentage:0}%" : progress.Stage;
+    }
+
+    public void EndInstall(string status)
+    {
+        IsInstalling = false;
+        _install = null;
+        Status = status;
+    }
 
     public async Task ActivateAsync(DownloadEntry entry, TopLevel? owner)
     {

@@ -15,6 +15,7 @@ public partial class MainWindow
     private object? _committedNavigation, _committedFooter;
     private int _shellInputLocks;
     private bool _shellHostWasEnabled;
+    private IDisposable? _pendingTransitionSnapshot;
 
     /// <summary>
     /// All shell entry points share this boundary. A rejected transition leaves the
@@ -40,6 +41,10 @@ public partial class MainWindow
 
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _shellNavigation = completion.Task;
+        // 必须在 LockShellContent（禁用 PageHost）之前取快照：异步导航期间旧页会先
+        // 渲染成禁用态，提交时再拍就把灰掉的控件底带进过渡动画了。
+        _pendingTransitionSnapshot?.Dispose();
+        _pendingTransitionSnapshot = PageTransitionAnimator.CaptureSnapshot(this, _pageHost, _pageHost.Content as Control);
         LockShellContent();
         // Run immediately: ordinary routes without a detail editor still commit
         // synchronously, preserving the existing public void navigation contract.
@@ -90,7 +95,11 @@ public partial class MainWindow
             if (_shellClosePending || _windowLifetime.IsCancellationRequested) return;
 
             if (route?.Id == "Logs" && context == "game") LogsPage.OpenGameSourceOnNextLoad = true;
-            AnimatePageTransition(target, IsForwardNavigation(route?.Id));
+            // 版本详情等非侧栏页面属于"内容页"，用横向展开过渡；回到侧栏页面则反向收起。
+            var transitionKind = route is null
+                ? PageTransitionKind.ContentIn
+                : oldDetail is not null ? PageTransitionKind.ContentOut : PageTransitionKind.Vertical;
+            AnimatePageTransition(target, IsForwardNavigation(route?.Id), transitionKind);
             CurrentPage = route?.Id ?? "VersionDetail";
             if (route is not null)
             {
@@ -109,6 +118,9 @@ public partial class MainWindow
         }
         finally
         {
+            // 导航未提交时释放未使用的旧页快照。
+            _pendingTransitionSnapshot?.Dispose();
+            _pendingTransitionSnapshot = null;
             stagedDetail?.CancelAutoSave();
             RestoreCommittedSelection();
             UnlockShellContent();
@@ -149,12 +161,14 @@ public partial class MainWindow
 
 
     /// <summary>
-    /// 页面切换：同步提交内容，视觉上旧页快照先羽化离场、新页再从相反方向进场。
-    /// 方向由侧栏顺序决定（目标在下 → 旧页向上离开，目标在上 → 旧页向下离开）。
+    /// 页面切换：同步提交内容，视觉上由 <see cref="PageTransitionAnimator"/> 播放。
+    /// 一级页面按侧栏顺序纵向切换；内容页从右侧滑入、返回时反向。
     /// </summary>
-    private void AnimatePageTransition(Control newContent, bool forward)
+    private void AnimatePageTransition(Control newContent, bool forward, PageTransitionKind kind)
     {
-        PageTransitionAnimator.Play(this, _pageHost, _pageHost.Content as Control, newContent, forward);
+        var snapshot = _pendingTransitionSnapshot;
+        _pendingTransitionSnapshot = null;
+        PageTransitionAnimator.Play(this, _pageHost, _pageHost.Content as Control, newContent, forward, kind, snapshot);
     }
 
     /// <summary>目标路由在侧栏中位于当前页之下 → 正向（向下）切换。</summary>

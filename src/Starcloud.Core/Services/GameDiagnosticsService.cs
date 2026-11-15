@@ -60,7 +60,7 @@ public sealed class GameDiagnosticsService
             var tail = versionId[fabricPrefix.Length..].Split('-');
             if (tail.Length < 2)
                 throw new InvalidOperationException($"无法从「{versionId}」识别 Fabric 版本号");
-            await _installer.InstallFabricAsync(
+            await _installer.InstallFabricCompatibleAsync(
                 string.Join('-', tail[1..]), tail[0], settings, null, ct, targetId: versionId);
             return $"已重新安装 Fabric {tail[0]}（MC {string.Join('-', tail[1..])}），客户端与依赖文件已补齐";
         }

@@ -3,6 +3,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Core.Services.Loaders;
 
 namespace Starcloud.Core.Services;
 
@@ -529,37 +531,21 @@ public sealed class ContentLibraryService
 
     // ── 版本 id 推断 ──
 
-    /// <summary>从版本 id 推断加载器：fabric / forge / neoforge / vanilla</summary>
+    /// <summary>从版本 id 推断加载器（兼容入口；权威识别走 ILoaderDetector）。</summary>
     public static string ResolveLoader(string versionId, out string? loaderVersion)
     {
-        loaderVersion = null;
-        if (versionId.StartsWith("fabric-loader-", StringComparison.OrdinalIgnoreCase))
+        var (kind, version) = LoaderIdParser.Resolve(versionId);
+        loaderVersion = version;
+        return kind switch
         {
-            var parts = versionId.Split('-');
-            if (parts.Length >= 3) loaderVersion = parts[2];
-            return "fabric";
-        }
-        if (versionId.StartsWith("forge-", StringComparison.OrdinalIgnoreCase)) return "forge";
-        if (versionId.StartsWith("neoforge", StringComparison.OrdinalIgnoreCase)) return "neoforge";
-        return "vanilla";
+            LoaderKinds.LegacyFabric or LoaderKinds.Ornithe or LoaderKinds.Babric => "fabric",
+            LoaderKinds.Cleanroom => "forge",
+            LoaderKinds.LiteLoader or LoaderKinds.OptiFine or LoaderKinds.Rift => "vanilla",
+            _ => kind,
+        };
     }
 
-    /// <summary>从版本 id 推断 MC 版本</summary>
-    public static string ResolveMc(string versionId)
-    {
-        if (versionId.StartsWith("forge-", StringComparison.OrdinalIgnoreCase) ||
-            versionId.StartsWith("neoforge", StringComparison.OrdinalIgnoreCase))
-        {
-            var parts = versionId.Split('-');
-            return parts.Length >= 2 ? parts[1] : versionId;
-        }
-        // fabric-loader-{加载器版本}-{MC版本}：MC 版本是最后一段（不能整串返回，否则筛选永远匹配不上）
-        if (versionId.StartsWith("fabric-loader-", StringComparison.OrdinalIgnoreCase) ||
-            versionId.StartsWith("quilt-loader-", StringComparison.OrdinalIgnoreCase))
-        {
-            var parts = versionId.Split('-');
-            return parts.Length >= 3 ? parts[^1] : versionId;
-        }
-        return versionId;
-    }
+    /// <summary>从版本 id 推断 MC 版本（兼容入口；权威识别走 ILoaderDetector）。</summary>
+    public static string ResolveMc(string versionId) =>
+        LoaderIdParser.ResolveMc(versionId) ?? versionId;
 }

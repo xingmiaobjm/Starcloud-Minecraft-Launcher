@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,31 +7,64 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Starcloud.App.Services;
 using Stellaria.Controls.Animations;
 
 namespace Starcloud.App.Shell;
 
 /// <summary>
-/// 页面顺序过渡：旧页快照沿导航方向羽化离场，新页从相反方向羽化进入。
+/// 页面过渡，分两类：
+/// <list type="bullet">
+/// <item>一级页面（侧栏路由）：旧页快照按导航方向整页滑出（不淡出，避免半透明控件变灰），
+/// 新页随后从相反方向淡入 + 小幅上浮，方向由侧栏顺序决定。</item>
+/// <item>内容页 / 详情页：旧页羽化并向左（进入）或向右（返回）漂移消失，
+/// 新页从右侧（进入）或左侧（返回）滑入并淡入，像从页面右侧展开的下一层。</item>
+/// </list>
 /// <para>导航逻辑保持同步提交（CurrentPage / PageHost.Content 立即更新），
-/// 只有视觉走顺序动画，所以既满足"先消失再出现"的观感，也不破坏同步导航契约。</para>
-/// <para>方向由侧栏顺序决定：目标在下方 → 旧页向上离场、新页自下方进入；
-/// 目标在上方则相反。</para>
+/// 视觉动画只影响快照与页面透明度/位移，不破坏同步导航契约。</para>
 /// </summary>
+internal enum PageTransitionKind
+{
+    /// <summary>一级页面：按侧栏顺序纵向切换。</summary>
+    Vertical,
+
+    /// <summary>进入内容页：旧页左移羽化，新页从右侧滑入。</summary>
+    ContentIn,
+
+    /// <summary>内容页返回一级页面：旧页右移羽化，新页从左侧滑入。</summary>
+    ContentOut,
+}
+
 internal static class PageTransitionAnimator
 {
-    private static readonly TimeSpan ExitDuration = TimeSpan.FromMilliseconds(130);
+    private static readonly TimeSpan ExitDuration = TimeSpan.FromMilliseconds(160);
     private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(240);
+    private static readonly TimeSpan ContentExitDuration = TimeSpan.FromMilliseconds(130);
+    private static readonly TimeSpan ContentEnterDuration = TimeSpan.FromMilliseconds(320);
 
-    // 顺序播放：旧页离场结束后再开始新页入场。
-    // 重叠入场会让两层文字同时可见，工具栏等细字区域出现明显的重影/破碎感。
-    private const double Travel = 28;
+    /// <summary>新页入场时的上浮距离。</summary>
+    private const double EnterTravel = 28;
 
-    /// <summary>
-    /// 快照分辨率系数：必须为 1。RenderTargetBitmap 按逻辑尺寸 1:1 绘制，
-    /// 小于 1 会把页面裁掉右下角再被 Image 拉伸（表现为内容被放大）。
-    /// </summary>
-    private const double SnapshotScale = 1.0;
+    /// <summary>内容页横向入场的位移距离。</summary>
+    private const double ContentEnterTravel = 96;
+
+    /// <summary>内容页横向入场曲线：比默认 FastOutSlowIn 平缓，滑动过程看得见。</summary>
+    private static readonly Avalonia.Animation.Easings.Easing ContentEnterEasing =
+        EasingMath.CubicBezier(0.22, 0.61, 0.36, 1);
+
+    /// <summary>一级页面离场：二次方加速（先慢后快）。</summary>
+    private static readonly Avalonia.Animation.Easings.Easing VerticalExitEasing =
+        EasingMath.Power(2, easeIn: true, easeOut: false);
+
+    /// <summary>一级页面入场：三次方减速（先快后慢，落位稳定）。</summary>
+    private static readonly Avalonia.Animation.Easings.Easing VerticalEnterEasing =
+        EasingMath.Power(3, easeIn: false, easeOut: true);
+
+    /// <summary>内容页离场时旧页的横向漂移距离。</summary>
+    private const double ContentExitTravel = 24;
+
+    /// <summary>每个新页面实例的入场完成信号；页面可在加载后用它决定内容揭示时机。</summary>
+    private static readonly ConditionalWeakTable<Control, TaskCompletionSource> Gates = new();
 
     /// <summary>调试：STARCLOUD_PAGE_ANIM_SLOWDOWN=10 可把过渡放慢 10 倍便于观察。</summary>
     private static readonly double Slowdown =
@@ -41,22 +74,36 @@ internal static class PageTransitionAnimator
             out var factor) && factor > 0 ? factor : 1;
 
     private static TimeSpan Scaled(TimeSpan duration)
-        => TimeSpan.FromTicks((long)(duration.Ticks * Slowdown));
-
-    /// <summary>每个新页面实例的入场完成信号；页面可在加载后用它决定内容揭示时机。</summary>
-    private static readonly ConditionalWeakTable<Control, TaskCompletionSource> Gates = new();
+        => TimeSpan.FromTicks((long)(duration.Ticks * UiMotion.Speed * Slowdown));
 
     /// <summary>页面本次入场的完成任务；没有登记的页面返回已完成的 Task。</summary>
     public static Task EntranceTaskFor(Control page)
         => Gates.TryGetValue(page, out var gate) ? gate.Task : Task.CompletedTask;
 
+    /// <summary>
+    /// 在导航禁用 PageHost 之前预先捕获旧页快照。异步导航（如版本详情加载）
+    /// 会让禁用样式先渲染出来，提交时再取快照就会拍到灰掉的控件底。
+    /// 未交给 <see cref="Play"/> 的返回值必须释放。
+    /// </summary>
+    public static IDisposable? CaptureSnapshot(Window window, ContentControl host, Control? content)
+        => content is null ? null : TryCapture(window, host, content);
+
     /// <summary>播放一次页面切换。旧内容会被快照覆盖层替代，原控件立即交给 host 替换。</summary>
-    public static void Play(Window window, ContentControl host, Control? oldContent, Control? newContent, bool forward)
+    public static void Play(
+        Window window,
+        ContentControl host,
+        Control? oldContent,
+        Control? newContent,
+        bool forward,
+        PageTransitionKind kind = PageTransitionKind.Vertical,
+        IDisposable? preparedSnapshot = null)
     {
         // gate 必须在 Content 赋值前登记：页面会在挂载瞬间读取它。
         var gate = newContent is null ? null : RegisterGate(newContent);
 
-        var snapshot = oldContent is null ? null : TryCapture(window, oldContent, forward);
+        var snapshot = preparedSnapshot as OverlaySnapshot
+                       ?? (oldContent is null ? null : TryCapture(window, host, oldContent));
+        if (!ReferenceEquals(snapshot, preparedSnapshot)) preparedSnapshot?.Dispose();
         host.Content = newContent;
 
         if (newContent is null || gate is null)
@@ -74,7 +121,7 @@ internal static class PageTransitionAnimator
         }
 
         newContent.Opacity = 0;
-        _ = RunAsync(snapshot, newContent, forward, gate);
+        _ = RunAsync(snapshot, newContent, forward, kind, gate);
     }
 
     private static TaskCompletionSource RegisterGate(Control page)
@@ -85,17 +132,56 @@ internal static class PageTransitionAnimator
         return gate;
     }
 
-    private static async Task RunAsync(OverlaySnapshot snapshot, Control newContent, bool forward, TaskCompletionSource gate)
+    private static async Task RunAsync(
+        OverlaySnapshot snapshot,
+        Control newContent,
+        bool forward,
+        PageTransitionKind kind,
+        TaskCompletionSource gate)
     {
+        var exitSpec = kind switch
+        {
+            PageTransitionKind.ContentIn => MotionPresets.PageExit.With(
+                direction: MotionDirection.FromLeft,
+                distance: ContentExitTravel,
+                duration: Scaled(ContentExitDuration),
+                fromOpacity: 0),
+            PageTransitionKind.ContentOut => MotionPresets.PageExit.With(
+                direction: MotionDirection.FromRight,
+                distance: ContentExitTravel,
+                duration: Scaled(ContentExitDuration),
+                fromOpacity: 0),
+            _ => MotionPresets.PageExit.With(
+                direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
+                distance: snapshot.Travel,
+                duration: Scaled(ExitDuration),
+                easing: VerticalExitEasing,
+                fromOpacity: 1),
+        };
+
+        var enterSpec = kind switch
+        {
+            PageTransitionKind.ContentIn => MotionPresets.PageEnter.With(
+                direction: MotionDirection.FromRight,
+                distance: ContentEnterTravel,
+                duration: Scaled(ContentEnterDuration),
+                easing: ContentEnterEasing),
+            PageTransitionKind.ContentOut => MotionPresets.PageEnter.With(
+                direction: MotionDirection.FromLeft,
+                distance: ContentEnterTravel,
+                duration: Scaled(ContentEnterDuration),
+                easing: ContentEnterEasing),
+            _ => MotionPresets.PageEnter.With(
+                direction: forward ? MotionDirection.FromBottom : MotionDirection.FromTop,
+                distance: EnterTravel,
+                duration: Scaled(EnterDuration),
+                easing: VerticalEnterEasing),
+        };
+
         try
         {
-            // 1) 旧页按导航方向羽化离场：向下导航时向上离开，向上导航时向下离开。
-            await StellariaAnim.ExitAsync(
-                snapshot.Image,
-                MotionPresets.PageExit.With(
-                    direction: forward ? MotionDirection.FromTop : MotionDirection.FromBottom,
-                    distance: Travel,
-                    duration: Scaled(ExitDuration))).ConfigureAwait(true);
+            // 1) 旧页离场：一级页面整页滑出（保持不透明）；内容页淡出并横向漂移。
+            await StellariaAnim.ExitAsync(snapshot.Image, exitSpec).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -108,11 +194,8 @@ internal static class PageTransitionAnimator
 
         try
         {
-            // 2) 新页淡入。不对整页做位移：页内 TextBox/ComboBox/Tab 在合成层位移动画里
-            //    会重栅格化出错（文字破碎、底色叠加）。方向感由旧页快照的位移提供。
-            await StellariaAnim.EnterAsync(
-                newContent,
-                MotionPresets.Fade.With(duration: Scaled(EnterDuration))).ConfigureAwait(true);
+            // 2) 新页入场（实时渲染，不受快照限制）。
+            await StellariaAnim.EnterAsync(newContent, enterSpec).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -126,7 +209,7 @@ internal static class PageTransitionAnimator
         }
     }
 
-    private static OverlaySnapshot? TryCapture(Window window, Control source, bool forward)
+    private static OverlaySnapshot? TryCapture(Window window, ContentControl host, Control source)
     {
         try
         {
@@ -134,29 +217,42 @@ internal static class PageTransitionAnimator
             var layer = OverlayLayer.GetOverlayLayer(window);
             if (layer is null) return null;
 
-            var size = source.Bounds.Size;
+            // 渲染宿主而不是页面本身：页面根控件没有背景，只渲染页面时
+            // RenderTargetBitmap 会把透明像素压暗（半透明控件底变灰）。
+            // 宿主垫上窗口底色后一起渲染，快照才和实时画面一致。
+            var size = host.Bounds.Size;
+            if (size.Width < 1 || size.Height < 1) size = source.Bounds.Size;
             if (size.Width < 1 || size.Height < 1) return null;
 
-            var position = source.TranslatePoint(new Point(0, 0), layer);
+            var position = host.TranslatePoint(new Point(0, 0), layer);
             if (position is null) return null;
 
-            // 按 1:1 逻辑尺寸捕获：Avalonia 的 Image 会按像素尺寸排版快照，
-            // 用 RenderScaling 放大捕获会导致旧页瞬间被放大到 1.5 倍。
+            // RenderTargetBitmap 按逻辑单位绘制：位图尺寸必须与逻辑尺寸 1:1，
+            // 否则内容只占位图一角，再被 Image 拉伸后表现为快照放大/错位。
             var pixelSize = new PixelSize(
-                Math.Max(1, (int)Math.Ceiling(size.Width * SnapshotScale)),
-                Math.Max(1, (int)Math.Ceiling(size.Height * SnapshotScale)));
+                Math.Max(1, (int)Math.Ceiling(size.Width)),
+                Math.Max(1, (int)Math.Ceiling(size.Height)));
             var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96, 96));
-            // 透明底上做亚像素抗锯齿，混色后笔画会发彩、发碎；
-            // 捕获期间临时降为灰度抗锯齿，淡出时文字保持干净。
-            var previousTextMode = RenderOptions.GetTextRenderingMode(source);
-            RenderOptions.SetTextRenderingMode(source, TextRenderingMode.Antialias);
+
+            // 页面本身通常没有背景，而 RenderTargetBitmap 会把透明像素压暗：
+            // 半透明控件底在快照里会变成灰色。捕获期间给 PageHost 垫上窗口底色，
+            // 结束后原样恢复。
+            var wasEnabled = host.IsEnabled;
+            var previousBackground = host.Background;
+            host.IsEnabled = true;
+            host.Background = window.Background;
+            // 透明底上做亚像素抗锯齿，混色后笔画会发彩、发碎；捕获期间降为灰度抗锯齿。
+            var previousTextMode = TextOptions.GetTextRenderingMode(host);
+            TextOptions.SetTextRenderingMode(host, TextRenderingMode.Antialias);
             try
             {
-                bitmap.Render(source);
+                bitmap.Render(host);
             }
             finally
             {
-                RenderOptions.SetTextRenderingMode(source, previousTextMode);
+                TextOptions.SetTextRenderingMode(host, previousTextMode);
+                host.Background = previousBackground;
+                host.IsEnabled = wasEnabled;
             }
 
             var image = new Image
@@ -165,15 +261,24 @@ internal static class PageTransitionAnimator
                 Width = size.Width,
                 Height = size.Height,
                 Stretch = Stretch.Fill,
+                IsHitTestVisible = false,
+            };
+
+            // 固定裁剪容器：只显示页面区域，滑动时不会压到标题栏/侧栏。
+            var clipHost = new Border
+            {
+                Width = size.Width,
+                Height = size.Height,
+                ClipToBounds = true,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(position.Value.X, position.Value.Y, 0, 0),
                 IsHitTestVisible = false,
-                OpacityMask = CreateFeatherMask(forward),
+                Child = image,
             };
 
-            layer.Children.Add(image);
-            return new OverlaySnapshot(image, bitmap);
+            layer.Children.Add(clipHost);
+            return new OverlaySnapshot(clipHost, image, bitmap, size.Height + 32);
         }
         catch (Exception ex)
         {
@@ -182,47 +287,31 @@ internal static class PageTransitionAnimator
         }
     }
 
-    /// <summary>沿运动方向的渐变遮罩：尾部羽化，避免硬边。</summary>
-    private static IBrush CreateFeatherMask(bool forward) => new LinearGradientBrush
-    {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-        GradientStops = forward
-            ? new GradientStops
-            {
-                new(Colors.White, 0),
-                new(Colors.White, 0.82),
-                new(Color.FromArgb(0, 255, 255, 255), 1),
-            }
-            : new GradientStops
-            {
-                new(Color.FromArgb(0, 255, 255, 255), 0),
-                new(Colors.White, 0.18),
-                new(Colors.White, 1),
-            },
-    };
-
     private sealed class OverlaySnapshot : IDisposable
     {
         private readonly RenderTargetBitmap _bitmap;
         private bool _disposed;
 
-        public OverlaySnapshot(Image image, RenderTargetBitmap bitmap)
+        public OverlaySnapshot(Border host, Image image, RenderTargetBitmap bitmap, double travel)
         {
+            Host = host;
             Image = image;
             _bitmap = bitmap;
+            Travel = travel;
         }
 
+        public Border Host { get; }
         public Image Image { get; }
+        public double Travel { get; }
 
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
 
-            if (Image.Parent is Panel { } layer)
+            if (Host.Parent is Panel { } layer)
             {
-                layer.Children.Remove(Image);
+                layer.Children.Remove(Host);
             }
 
             Image.Source = null;

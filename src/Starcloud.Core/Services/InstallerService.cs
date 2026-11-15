@@ -3,6 +3,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Starcloud.Core.Models;
 
 namespace Starcloud.Core.Services;
@@ -97,11 +98,36 @@ public sealed class InstallerService
     /// <summary>子版本（如 Fabric）合并到父版本：库/参数追加，mainClass 覆盖</summary>
     public static MinecraftVersion MergeVersions(MinecraftVersion parent, MinecraftVersion child)
     {
-        parent.MainClass = string.IsNullOrEmpty(child.MainClass) ? parent.MainClass : child.MainClass;
+        // 合并后 parent.Id 会被子层覆盖；先记住父层 id，供客户端 jar 回退查找。
+        var parentId = parent.Id;
+        // 实例 id 以子层为准：加载器 JSON 会带自己的 id，${version_name} 与日志应看到它。
+        if (!string.IsNullOrEmpty(child.Id)) parent.Id = child.Id;
+        // 壳版本的 mainClass 可能被写成原版 Main，但它 inheritsFrom 的是加载器版本；
+        // 直接覆盖会把 Forge/NeoForge 的启动类降级成原版，表现为「加载器装了却不生效」。
+        if (!string.IsNullOrEmpty(child.MainClass) &&
+            !(IsVanillaMain(child.MainClass) && IsLoaderMain(parent.MainClass)))
+            parent.MainClass = child.MainClass;
+
         // **子版本的库排在父版本前面**：Java 8 及更早版本按 -cp 顺序取第一个同名类，
         // 加载器（Forge / OptiFine / Cleanroom / lwjgl3ify）正是靠"自己的 jar 覆盖原版类"
         // 生效的 —— 反过来排会让游戏加载到原版类，表现为找不到主类或 tweak 不生效。
         parent.Libraries.InsertRange(0, child.Libraries);
+
+        // 旧版加载器（Forge ≤1.12.2、LiteLoader、OptiFine）只写 minecraftArguments；
+        // 不合并子层就会丢掉 --tweakClass，表现为「装了 Forge 却进原版」。
+        // 但壳版本可能写一份纯原版参数再 inheritsFrom 加载器版本，此时不能让子层覆盖掉 tweak。
+        if (!string.IsNullOrEmpty(child.MinecraftArguments) &&
+            (HasLoaderArgs(child.MinecraftArguments) || !HasLoaderArgs(parent.MinecraftArguments)))
+            parent.MinecraftArguments = child.MinecraftArguments;
+
+        // Forge 1.13+ 生成的 legacyClassPath 是整条 classpath；子层优先，父层缺失才继承。
+        if (!string.IsNullOrEmpty(child.LegacyClassPath))
+        {
+            parent.LegacyClassPath = string.IsNullOrEmpty(parent.LegacyClassPath)
+                ? child.LegacyClassPath
+                : parent.LegacyClassPath + PlatformInfo.ClasspathSeparator + child.LegacyClassPath;
+        }
+
         // Java 要求以子版本声明为准：lwjgl3ify / Cleanroom 这类特殊启动链在子层声明 Java 21+，
         // 不合并的话会沿用父版本（老原版无声明→默认 8），直接起不来
         if (child.JavaVersion is not null) parent.JavaVersion = child.JavaVersion;
@@ -111,6 +137,23 @@ public sealed class InstallerService
             parent.Arguments.Game.AddRange(child.Arguments.Game);
             parent.Arguments.Jvm.InsertRange(0, child.Arguments.Jvm);
         }
+
+        // 这些字段子层有值时必须覆盖父层，否则资源、日志、类型都会沿用原版。
+        if (child.AssetIndex is not null) parent.AssetIndex = child.AssetIndex;
+        if (!string.IsNullOrEmpty(child.Assets)) parent.Assets = child.Assets;
+        if (child.Downloads is not null)
+        {
+            parent.Downloads ??= new VersionDownloads();
+            if (child.Downloads.Client is not null) parent.Downloads.Client = child.Downloads.Client;
+            if (child.Downloads.ClientMappings is not null) parent.Downloads.ClientMappings = child.Downloads.ClientMappings;
+        }
+        if (child.Logging is not null) parent.Logging = child.Logging;
+        if (!string.IsNullOrEmpty(child.Type)) parent.Type = child.Type;
+        if (!string.IsNullOrEmpty(child.ReleaseTime)) parent.ReleaseTime = child.ReleaseTime;
+        if (!string.IsNullOrEmpty(child.Jar)) parent.Jar = child.Jar;
+        else if (string.IsNullOrEmpty(parent.Jar) && !string.IsNullOrEmpty(parentId)) parent.Jar = parentId;
+        if (!string.IsNullOrEmpty(child.ClientVersion)) parent.ClientVersion = child.ClientVersion;
+
         parent.InheritsFrom = null;
         return parent;
     }
@@ -153,6 +196,31 @@ public sealed class InstallerService
         InstallLoaderProfileAsync(mcVersion, loaderVersion, settings, progress, ct,
             "meta.quiltmc.org", "v3", targetId);
 
+    /// <summary>安装 Legacy Fabric：meta v2 与 Fabric 同构，profile 里带 net.legacyfabric 中间层</summary>
+    public Task InstallLegacyFabricAsync(string mcVersion, string loaderVersion,
+        LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct = default,
+        string? targetId = null) =>
+        InstallLoaderProfileAsync(mcVersion, loaderVersion, settings, progress, ct,
+            "meta.legacyfabric.net", "v2", targetId);
+
+    /// <summary>
+    /// 安装 Fabric；旧版 MC（官方 meta 没有该版本）自动回退 Legacy Fabric。
+    /// 只对“官方 meta 找不到版本”类错误回退，网络/磁盘错误不掩盖。
+    /// </summary>
+    public async Task InstallFabricCompatibleAsync(string mcVersion, string loaderVersion,
+        LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct = default,
+        string? targetId = null)
+    {
+        try
+        {
+            await InstallFabricAsync(mcVersion, loaderVersion, settings, progress, ct, targetId);
+        }
+        catch (HttpRequestException)
+        {
+            await InstallLegacyFabricAsync(mcVersion, loaderVersion, settings, progress, ct, targetId);
+        }
+    }
+
     private async Task InstallLoaderProfileAsync(string mcVersion, string loaderVersion,
         LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct,
         string metaHost, string metaApi, string? targetId = null)
@@ -168,15 +236,14 @@ public sealed class InstallerService
         var id = targetId ?? UniqueVersionId(dotMc, profile.Id);
         Directory.CreateDirectory(VersionDir(dotMc, id));
 
-        // 读取原版版本 JSON 并合并。
+        // 读取原版/父版本并走完整 inheritsFrom 合并，而不是只解析单层 JSON：
+        // 在已有 Forge/NeoForge 实例上再叠 Fabric/Quilt 时，父链的库、资源、args 都要保留。
         // 副本安装（targetId ≠ mcVersion）时原版 JSON 理应还在；万一被清理过，
         // 回落到目标实例自己的 JSON（刚装好的那份原版副本），别在这里直接抛错。
-        var basePath = VersionJsonPath(dotMc, mcVersion);
-        if (!File.Exists(basePath) && targetId is { Length: > 0 })
-            basePath = VersionJsonPath(dotMc, targetId);
-        var baseJson = await File.ReadAllTextAsync(basePath, ct);
-        var baseVersion = JsonSerializer.Deserialize<MinecraftVersion>(baseJson)
-                          ?? throw new InvalidOperationException($"原版 {mcVersion} 解析失败");
+        var baseId = File.Exists(VersionJsonPath(dotMc, mcVersion)) ? mcVersion : targetId;
+        if (string.IsNullOrWhiteSpace(baseId))
+            throw new InvalidOperationException($"找不到 {mcVersion} 的版本 JSON，无法安装 {profile.Id}");
+        var baseVersion = await LoadVersionAsync(dotMc, baseId, ct);
         var merged = MergeVersions(baseVersion, profile.ToVersion(id));
 
         await File.WriteAllTextAsync(
@@ -229,6 +296,8 @@ public sealed class InstallerService
         }
 
         // 资源索引
+        AssetIndexFile? assetIndex = null;
+        string? assetIndexId = null;
         if (version.AssetIndex is { } index)
         {
             var indexDir = Path.Combine(dotMc, "assets", "indexes");
@@ -239,11 +308,12 @@ public sealed class InstallerService
                     settings.DownloadMaxRetries, ct);
 
             var indexJson = await File.ReadAllTextAsync(indexPath, ct);
-            var assetIndex = JsonSerializer.Deserialize<AssetIndexFile>(indexJson);
+            assetIndex = JsonSerializer.Deserialize<AssetIndexFile>(indexJson);
+            assetIndexId = index.Id;
             if (assetIndex is not null)
             {
                 var objectsDir = Path.Combine(dotMc, "assets", "objects");
-                foreach (var (name, obj) in assetIndex.Objects)
+                foreach (var (_, obj) in assetIndex.Objects)
                 {
                     var hashPrefix = obj.Hash[..2];
                     files.Add((
@@ -275,6 +345,63 @@ public sealed class InstallerService
             foreach (var job in nativesJobs)
             {
                 ExtractNatives(job.Dest, nativesDir, job.Extract);
+            }
+        }
+
+        // 旧版资源：index 里声明 virtual / map_to_resources 时，objects 只是哈希池，
+        // 游戏按原文件名找资源；必须复制到对应目录，否则 1.5/1.6 及部分 1.7.10 包会缺贴图/声音。
+        if (assetIndex is not null &&
+            (assetIndex.Virtual || assetIndex.MapToResources) &&
+            assetIndexId is { Length: > 0 })
+        {
+            var objectsDir = Path.Combine(dotMc, "assets", "objects");
+            if (assetIndex.Virtual)
+                await Task.Run(() => MaterializeLegacyAssets(
+                    assetIndex.Objects, objectsDir,
+                    Path.Combine(dotMc, "assets", "virtual", assetIndexId)), ct);
+            if (assetIndex.MapToResources)
+                await Task.Run(() => MaterializeLegacyAssets(
+                    assetIndex.Objects, objectsDir,
+                    Path.Combine(dotMc, "resources")), ct);
+        }
+    }
+
+    /// <summary>
+    /// 把 assets/objects 的哈希文件按资源名复制到旧版目录（virtual 或 resources）。
+    /// 已存在且大小一致时跳过；单个资源失败不阻断整个安装。
+    /// </summary>
+    internal static void MaterializeLegacyAssets(
+        IReadOnlyDictionary<string, AssetObject> objects, string objectsDir,
+        string destinationRoot)
+    {
+        var root = Path.GetFullPath(destinationRoot);
+        Directory.CreateDirectory(root);
+        var rootWithSep = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+        foreach (var (name, obj) in objects)
+        {
+            if (string.IsNullOrWhiteSpace(name) || obj.Hash.Length < 2) continue;
+            var source = Path.Combine(objectsDir, obj.Hash[..2], obj.Hash);
+            if (!File.Exists(source)) continue;
+
+            var relative = name.Replace('/', Path.DirectorySeparatorChar);
+            var destination = Path.GetFullPath(Path.Combine(root, relative));
+            // 防止 index 里的 ../ 越界；官方 index 不会有，但不能信任外部文件。
+            if (!destination.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                var directory = Path.GetDirectoryName(destination);
+                if (directory is not null) Directory.CreateDirectory(directory);
+                if (File.Exists(destination) && new FileInfo(destination).Length == obj.Size) continue;
+                File.Copy(source, destination, overwrite: true);
+            }
+            catch (IOException ex)
+            {
+                LauncherLog.Write("install", $"旧版资源复制失败：{name} → {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LauncherLog.Write("install", $"旧版资源复制失败：{name} → {ex.Message}");
             }
         }
     }
@@ -313,26 +440,99 @@ public sealed class InstallerService
         return null;
     }
 
-    /// <summary>Minecraft 库规则判定（默认按当前平台 os.name；osName 显式传入便于跨平台单测）</summary>
-    public static bool RulesAllow(List<OsRule>? rules, string? osName = null)
+    /// <summary>
+    /// Minecraft 规则判定（默认按当前平台；osName/features 显式传入便于跨平台单测）。
+    /// <para>规则语义：有 rules 且最终没有匹配项 → 不允许；按顺序最后一条匹配规则决定结果。</para>
+    /// </summary>
+    public static bool RulesAllow(List<OsRule>? rules, string? osName = null,
+        IReadOnlyDictionary<string, bool>? features = null, string? osVersion = null,
+        string? osArch = null)
     {
         osName ??= PlatformInfo.MojangOsName;
+        osVersion ??= Environment.OSVersion.Version.ToString();
+        osArch ??= PlatformInfo.IsArm64Process ? "arm64" : Environment.Is64BitProcess ? "x86_64" : "x86";
+
         if (rules is null || rules.Count == 0) return true;
         var allowed = false;
         foreach (var rule in rules)
         {
-            // 带 features 的规则：启动器未启用任何 feature，不匹配（杜绝 --demo 等试玩参数）
-            if (rule.Features is { Count: > 0 }) continue;
-            var matches = rule.Os is null || rule.Os.Name is null ||
-                          rule.Os.Name.Equals(osName, StringComparison.OrdinalIgnoreCase);
-            // 32 位专用规则在 64 位进程上不匹配（如 -Xss1M）
-            if (matches && rule.Os?.Arch == "x86" && Environment.Is64BitProcess) matches = false;
-            if (!matches) continue;
-            if (rule.Action == "allow") allowed = true;
-            else if (rule.Action == "deny") allowed = false;
+            if (rule.Os is { } os)
+            {
+                if (os.Name is { Length: > 0 } name &&
+                    !name.Equals(osName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (os.Arch is { Length: > 0 } arch && !ArchMatches(arch, osArch)) continue;
+                if (os.Version is { Length: > 0 } version)
+                {
+                    try
+                    {
+                        if (!Regex.IsMatch(osVersion, version, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100)))
+                            continue;
+                    }
+                    catch (ArgumentException)
+                    {
+                        // 清单里的正则坏了：不要把整条规则判成匹配
+                        continue;
+                    }
+                }
+            }
+
+            if (rule.Features is { Count: > 0 } wanted)
+            {
+                var matches = true;
+                foreach (var (key, value) in wanted)
+                {
+                    var expected = ReadFeature(value);
+                    var actual = features is not null && features.TryGetValue(key, out var flag) && flag;
+                    if (actual != expected)
+                    {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (!matches) continue;
+            }
+
+            allowed = string.Equals(rule.Action, "allow", StringComparison.OrdinalIgnoreCase);
         }
         return allowed;
     }
+
+    private static bool IsVanillaMain(string mainClass) =>
+        string.Equals(mainClass, "net.minecraft.client.main.Main", StringComparison.Ordinal);
+
+    private static bool HasLoaderArgs(string? arguments) =>
+        !string.IsNullOrEmpty(arguments) &&
+        (arguments.Contains("--tweakClass", StringComparison.OrdinalIgnoreCase) ||
+         arguments.Contains("--launchTarget", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsLoaderMain(string? mainClass)
+    {
+        if (string.IsNullOrEmpty(mainClass)) return false;
+        return mainClass.Contains("launchwrapper", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("modlauncher", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("bootstraplauncher", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("knotclient", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("quilt", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("neoforge", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("cleanroom", StringComparison.OrdinalIgnoreCase) ||
+               mainClass.Contains("riftloader", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ArchMatches(string wanted, string actual) => wanted.ToLowerInvariant() switch
+    {
+        "x86" => actual is "x86" or "i386" or "i686",
+        "x86_64" or "amd64" or "x64" => actual is "x86_64" or "amd64" or "x64",
+        "arm64" or "aarch64" => actual is "arm64" or "aarch64",
+        _ => wanted.Equals(actual, StringComparison.OrdinalIgnoreCase),
+    };
+
+    private static bool ReadFeature(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.String => bool.TryParse(value.GetString(), out var flag) && flag,
+        _ => false,
+    };
 }
 
 internal static class FabricProfileExtensions

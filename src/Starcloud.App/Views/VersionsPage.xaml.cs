@@ -8,6 +8,7 @@ using Starcloud.App.Services;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
 using Starcloud.App.Views.Shared;
+using Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 
@@ -19,7 +20,12 @@ public partial class VersionsPage : UserControl
         AvaloniaXamlLoader.Load(this);
         AddHandler(KeyDownEvent, Version_KeyDown, RoutingStrategies.Tunnel);
         DataContext = State;
-        Loaded += async (_, _) => await State.InitializeAsync();
+        Loaded += async (_, _) =>
+        {
+            if (this.FindControl<StellariaList>("VersionList") is { } list)
+                list.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
+            await State.InitializeAsync();
+        };
     }
     private async void Directory_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {

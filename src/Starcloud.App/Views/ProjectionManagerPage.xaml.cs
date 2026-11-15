@@ -1,4 +1,7 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Starcloud.App.Views.Dialogs;
 
 namespace Starcloud.App.Views;
 
@@ -8,8 +11,6 @@ public partial class ProjectionManagerPage : UserControl
     private Starcloud.App.ViewModels.ProjectionPageScan? _scan;
     private bool _busy;
     private int _revision;
-    private PendingOperation? _pending;
-    private sealed record PendingOperation(Starcloud.App.ViewModels.ProjectionPageEntry Source, Starcloud.App.ViewModels.ProjectionPageTarget? Target, bool Delete);
     private T Named<T>(string name) where T : Control => this.FindControl<T>(name)!;
     private Starcloud.App.ViewModels.ProjectionPageEntry? Selected => Named<ListBox>("ProjectionList").SelectedItem as Starcloud.App.ViewModels.ProjectionPageEntry;
     private Starcloud.App.ViewModels.ProjectionPageTarget? Target => Named<ComboBox>("TargetCombo").SelectedItem as Starcloud.App.ViewModels.ProjectionPageTarget;
@@ -17,7 +18,7 @@ public partial class ProjectionManagerPage : UserControl
     {
         Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
         Loaded += async (_, _) => await RefreshAsync();
-        Unloaded += (_, _) => { _revision++; _pending = null; Named<Border>("ConfirmPanel").IsVisible = false; };
+        Unloaded += (_, _) => { _revision++; };
     }
     private async Task RefreshAsync(string? status = null)
     {
@@ -57,7 +58,7 @@ public partial class ProjectionManagerPage : UserControl
     private void UpdateButtons()
     {
         if (this.FindControl<Button>("CopyButton") is null) return;
-        var editable = !_busy && _pending is null;
+        var editable = !_busy;
         var selected = Selected is not null;
         Named<Button>("RefreshButton").IsEnabled = editable;
         Named<ListBox>("ProjectionList").IsEnabled = editable;
@@ -101,22 +102,44 @@ public partial class ProjectionManagerPage : UserControl
     private void Projection_SelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateButtons();
     private void Target_SelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateButtons();
     private async void Copy_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) { if (!_busy && Selected is { } source && Target is { } target) await ExecuteAsync(source, target, false, false); }
-    private void Move_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) { if (Selected is { } source && Target is { } target) Ask(new(source, target, false)); }
-    private void Delete_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) { if (Selected is { } source) Ask(new(source, null, true)); }
-    private void Ask(PendingOperation operation)
+    private async void Move_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (_busy) return;
-        _pending = operation;
-        Named<TextBlock>("ConfirmText").Text = operation.Delete ? $"删除「{operation.Source.Name}」？此操作不可撤销。\n{operation.Source.FilePath}" : $"将「{operation.Source.Name}」移动到下列目录？成功复制后会删除原位置的文件。\n来源：{operation.Source.FilePath}\n目标：{operation.Target!.Directory}";
-        Named<Button>("ConfirmButton").Content = operation.Delete ? "确认删除" : "确认移动";
-        Named<Border>("ConfirmPanel").IsVisible = true; UpdateButtons();
+        if (_busy || Selected is not { } source || Target is not { } target) return;
+        var confirmed = await ConfirmAsync(
+            "移动投影",
+            $"将「{source.Name}」移动到下列目录？成功复制后会删除原位置的文件。\n\n来源：{source.FilePath}\n\n目标：{target.Directory}",
+            "确认移动");
+        if (confirmed) await ExecuteAsync(source, target, move: true, delete: false);
     }
-    private void Cancel_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) { _pending = null; Named<Border>("ConfirmPanel").IsVisible = false; UpdateButtons(); }
-    private async void Confirm_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+
+    private async void Delete_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (_pending is not { } pending || _busy) return;
-        _pending = null; Named<Border>("ConfirmPanel").IsVisible = false;
-        await ExecuteAsync(pending.Source, pending.Target, !pending.Delete, pending.Delete);
+        if (_busy || Selected is not { } source) return;
+        var confirmed = await ConfirmAsync(
+            "删除投影",
+            $"删除「{source.Name}」？此操作不可撤销。\n\n{source.FilePath}",
+            "确认删除");
+        if (confirmed) await ExecuteAsync(source, null, move: false, delete: true);
+    }
+
+    /// <summary>确认操作走框架的无边框弹窗，不再占用右侧卡片内的空间。</summary>
+    private async Task<bool> ConfirmAsync(string title, string message, string primary)
+    {
+        var dialog = new ThemedDialog
+        {
+            Title = title,
+            Content = new TextBlock
+            {
+                Text = message,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 520,
+                Margin = new Thickness(24),
+            },
+            PrimaryButtonText = primary,
+            CloseButtonText = "取消",
+            DefaultButton = DialogButton.Close,
+        };
+        return await dialog.ShowAsync(TopLevel.GetTopLevel(this) as Window) == DialogResult.Primary;
     }
     private void Reveal_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

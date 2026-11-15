@@ -44,6 +44,7 @@ public sealed class LauncherKernelServices : IAsyncDisposable
         var skins = new SkinLibraryService();
         var deferred = new Dictionary<string, string>(StringComparer.Ordinal);
         kernel.Register(BuiltinDownloadPlugin.Descriptor, _ => new BuiltinDownloadPlugin(settings));
+        kernel.Register(BuiltinLoaderDetectionPlugin.Descriptor, _ => new BuiltinLoaderDetectionPlugin());
         kernel.Register(BuiltinVersionPlugin.Descriptor, _ => new BuiltinVersionPlugin());
         kernel.Register(BuiltinTranslatePlugin.Descriptor, _ => new BuiltinTranslatePlugin());
         kernel.Register(BuiltinIconCachePlugin.Descriptor, _ => new BuiltinIconCachePlugin(settings));
