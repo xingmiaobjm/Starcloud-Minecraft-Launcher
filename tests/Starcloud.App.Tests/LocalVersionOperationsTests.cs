@@ -460,7 +460,7 @@ public sealed class LocalVersionOperationsTests
         var owner = new Window { Content = row };
         try
         {
-            typeof(AppServices).GetProperty(nameof(AppServices.Settings))!.SetValue(services, f.Settings);
+            services.Data.Settings = f.Settings;
             await LauncherUi.State.RefreshAsync();
             owner.Show();
             owner.UpdateLayout();
@@ -470,7 +470,7 @@ public sealed class LocalVersionOperationsTests
         {
             foreach (var dialog in owner.OwnedWindows.ToArray()) dialog.Close();
             owner.Close();
-            typeof(AppServices).GetProperty(nameof(AppServices.Settings))!.SetValue(services, originalSettings);
+            services.Data.Settings = originalSettings;
             File.WriteAllBytes(LauncherPaths.SettingsFile, originalFile);
             await LauncherUi.State.RefreshAsync();
         }

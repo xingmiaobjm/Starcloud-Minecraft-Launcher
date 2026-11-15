@@ -11,6 +11,9 @@ internal sealed class AppDataStore(SemaphoreSlim gate)
 {
     public LauncherSettings Settings { get; set; } = new();
 
+    // 测试 seam：暴露磁盘串行化闸门，替代对 AppServices._diskGate 的反射。
+    internal SemaphoreSlim Gate => gate;
+
     /// <summary>在 Core 的容错加载器覆盖原文件之前先验证结构。</summary>
     public void Load()
     {

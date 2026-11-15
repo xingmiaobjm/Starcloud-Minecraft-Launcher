@@ -17,6 +17,8 @@ public sealed partial class AppServices
     private readonly AppDataStore _data;
     private Task? _initialization;
     public LauncherSettings Settings { get => _data.Settings; private set => _data.Settings = value; }
+    // 测试 seam：暴露数据层，避免反射 _diskGate/_data。
+    internal AppDataStore Data => _data;
     public AccountStore Accounts { get; private set; } = null!;
     public DownloadService Download { get; private set; } = null!;
     public ManifestService Manifest { get; private set; } = null!;
