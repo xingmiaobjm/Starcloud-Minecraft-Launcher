@@ -4,20 +4,26 @@ using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
 
 public partial class FriendsPage : UserControl
 {
-    private readonly FriendsPageWorkspace _model = new(() => AppServices.Instance.StarcloudId?.Current);
+    private readonly IFriendsServices _services;
+    private readonly FriendsPageWorkspace _model;
     private bool _active;
     private bool _subscribed;
     private bool _restoringSelection;
     private Grid? _openOverlay;
     private MainWindow? _overlayWindow;
-    public FriendsPage()
+    public FriendsPage() : this(new AppNovaFriendsServices(AppServices.Instance)) { }
+
+    internal FriendsPage(IFriendsServices services)
     {
+        _services = services;
+        _model = new FriendsPageWorkspace(() => services.Accounts.CurrentSession);
         AvaloniaXamlLoader.Load(this);
         DataContext = _model;
         Loaded += OnLoaded;
@@ -25,7 +31,7 @@ public partial class FriendsPage : UserControl
         {
             CloseOverlay();
             _active = false;
-            if (_subscribed) { AppServices.Instance.StarcloudId.SessionChanged -= OnSessionChanged; _subscribed = false; }
+            if (_subscribed) { _services.Accounts.SessionChanged -= OnSessionChanged; _subscribed = false; }
             _model.Pause();
             Find<TextBox>("MessageInput").Text = "";
             Find<Grid>("AddFriendPanel").IsVisible = false;
@@ -39,9 +45,9 @@ public partial class FriendsPage : UserControl
         _active = true;
         try
         {
-            await AppServices.Instance.Runtime.EnsureInitializedAsync();
+            await _services.Accounts.EnsureInitializedAsync();
             if (!_active) return;
-            if (!_subscribed) { AppServices.Instance.StarcloudId.SessionChanged += OnSessionChanged; _subscribed = true; }
+            if (!_subscribed) { _services.Accounts.SessionChanged += OnSessionChanged; _subscribed = true; }
             await RefreshAsync();
         }
         catch (Exception ex) { LauncherUi.State.ReportError($"读取好友服务失败：{ex.Message}"); }
@@ -58,7 +64,7 @@ public partial class FriendsPage : UserControl
     });
     public async Task RefreshAsync()
     {
-        await AppServices.Instance.Runtime.EnsureInitializedAsync();
+        await _services.Accounts.EnsureInitializedAsync();
         await _model.RefreshAsync();
     }
     private async void Refresh_Click(object? sender, RoutedEventArgs e)
