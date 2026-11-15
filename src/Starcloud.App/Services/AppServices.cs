@@ -13,19 +13,19 @@ public sealed partial class AppServices
 {
     public static AppServices Instance { get; } = new();
     private readonly SemaphoreSlim _diskGate = new(1, 1);
-    private readonly object _initializationGate = new();
     private readonly AppDataStore _data;
-    private Task? _initialization;
+    private readonly AppBootstrap _bootstrap;
+    // 服务图属性由 AppBootstrap 在初始化时填充，因此 setter 是 internal（组合根内部）。
     public LauncherSettings Settings { get => _data.Settings; private set => _data.Settings = value; }
-    public AccountStore Accounts { get; private set; } = null!;
-    public DownloadService Download { get; private set; } = null!;
-    public ManifestService Manifest { get; private set; } = null!;
-    public InstallerService Installer { get; private set; } = null!;
-    public JavaService Java { get; private set; } = null!;
-    public GameLauncher Launcher { get; private set; } = null!;
-    public LaunchAccountService LaunchAccount { get; private set; } = null!;
-    public LaunchPreflightService Preflight { get; private set; } = null!;
-    public StarcloudIdService StarcloudId { get; private set; } = null!;
+    public AccountStore Accounts { get; internal set; } = null!;
+    public DownloadService Download { get; internal set; } = null!;
+    public ManifestService Manifest { get; internal set; } = null!;
+    public InstallerService Installer { get; internal set; } = null!;
+    public JavaService Java { get; internal set; } = null!;
+    public GameLauncher Launcher { get; internal set; } = null!;
+    public LaunchAccountService LaunchAccount { get; internal set; } = null!;
+    public LaunchPreflightService Preflight { get; internal set; } = null!;
+    public StarcloudIdService StarcloudId { get; internal set; } = null!;
     public ILaunchCoordinator LaunchCoordinator { get; }
     public ISettingsStore SettingsStore { get; }
     public IVersionSnapshotService Snapshots { get; }
@@ -42,6 +42,7 @@ public sealed partial class AppServices
     private AppServices()
     {
         _data = new AppDataStore(_diskGate);
+        _bootstrap = new AppBootstrap(this);
         // 先建协调器/适配器：LauncherViewModel 构造时要订阅 GameExited、持有 UI 契约。
         LaunchCoordinator = new LaunchCoordinator(this);
         SettingsStore = new AppSettingsStore(this);
@@ -60,42 +61,13 @@ public sealed partial class AppServices
     public static Task InitializeAsync() =>
         LauncherUi.EnsureCreated(Instance).InitializeAsync();
 
-    internal Task InitializeCoreAsync()
-    {
-        lock (_initializationGate)
-        {
-            if (_shutdownRequested) return Task.FromException(new ObjectDisposedException(nameof(AppServices), "启动器服务正在关闭或已经关闭。"));
-            return _initialization ??= Task.Run(async () =>
-            {
-                // Detect unreadable data before Core's tolerant loaders can replace it on save.
-                _data.Load();
-                UiMotion.Configure(Settings.UiAnimationSpeed);
-                Accounts = AccountStore.Load();
-                await InitializeKernelServicesAsync().ConfigureAwait(false);
-                try
-                {
-                    Installer = new InstallerService(Download);
-                    Java = new JavaService(Download);
-                    Launcher = new GameLauncher(Installer, Java);
-                    LaunchAccount = new LaunchAccountService(Accounts, () => Settings);
-                    Preflight = new LaunchPreflightService(Installer, Download, Manifest);
-                    StarcloudId = new StarcloudIdService();
-                    InitializePluginRuntime();
-                }
-                catch
-                {
-                    if (_kernelServices is not null) await _kernelServices.DisposeAsync().ConfigureAwait(false);
-                    throw;
-                }
-            });
-        }
-    }
+    // 初始化/关闭编排移入 AppBootstrap；这里只保留组合根入口。
+    internal Task InitializeCoreAsync() => _bootstrap.InitializeCoreAsync();
 
-    internal void RetryInitialization()
-    {
-        lock (_initializationGate)
-            if (!_shutdownRequested && _initialization?.IsFaulted == true) _initialization = null;
-    }
+    internal void RetryInitialization() => _bootstrap.RetryInitialization();
+
+    /// <summary>测试 seam：暴露数据层，避免反射 _diskGate/_data。</summary>
+    internal AppDataStore Data => _data;
 
     internal async Task<LauncherSettings> ReadSettingsAsync()
     {
