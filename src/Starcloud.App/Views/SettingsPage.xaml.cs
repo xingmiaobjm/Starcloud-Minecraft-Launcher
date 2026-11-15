@@ -93,7 +93,7 @@ public partial class SettingsPage : UserControl
                     x.BackgroundFollowTheme = false;
                     Control<CheckBox>("MaskFollowCheck").IsChecked = false;
                 }
-            });
+            }, preview: v => (TopLevel.GetTopLevel(this) as Starcloud.App.MainWindow)?.PreviewAcrylicVeil(v));
             var follow = Control<CheckBox>("MaskFollowCheck");
             follow.IsChecked = s.BackgroundFollowTheme;
             if (!_hooked) follow.IsCheckedChanged += async (_, _) => { if (_ready) { var value = follow.IsChecked == true; await SaveAsync(x => { x.BackgroundFollowTheme = value; if (value) x.BackgroundMaskOpacity = null; }); } };
@@ -143,7 +143,7 @@ public partial class SettingsPage : UserControl
         if (_hooked) return;
         box.LostFocus += async (_, _) => { if (_ready) { var chosen = box.Text?.Trim() ?? ""; await SaveAsync(s => update(s, chosen), proxy: proxy); } };
     }
-    private void BindSlider(string name, double value, Action<Starcloud.Core.Services.LauncherSettings, double> update)
+    private void BindSlider(string name, double value, Action<Starcloud.Core.Services.LauncherSettings, double> update, Action<double>? preview = null)
     {
         var slider = Control<Slider>(name);
         slider.Value = value;
@@ -152,6 +152,7 @@ public partial class SettingsPage : UserControl
         {
             if (!_ready || e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty) return;
             var chosen = slider.Value;
+            preview?.Invoke(chosen); // 拖动即时预览，不等防抖落盘
             _sliderChanges[name] = s => update(s, chosen);
             UpdateSliderLabels();
             _sliderTimer.Stop();

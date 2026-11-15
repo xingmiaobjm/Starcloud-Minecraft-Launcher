@@ -105,6 +105,17 @@ public partial class MainWindow : Window
     public string CurrentPage { get; private set; } = "Home";
     public bool IsNavigationPaneOpen { get; private set; }
 
+    /// <summary>设置页拖动「毛玻璃强度」时的即时预览：不等落盘，直接改轻纱（仅无壁纸态）。</summary>
+    internal void PreviewAcrylicVeil(double opacity)
+    {
+        if (_wallpaper is not null) return; // 有壁纸时滑条作用于壁纸遮罩，落盘后由外观刷新统一处理
+        var veil = this.FindControl<Border>("ContentVeil");
+        if (veil is null) return;
+        var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        veil.Background = new Avalonia.Media.SolidColorBrush(dark ? Avalonia.Media.Colors.Black : Avalonia.Media.Colors.White);
+        veil.Opacity = Math.Clamp(opacity, 0, 1);
+    }
+
     private void OnSettingsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
     {
         try { await ApplyAppearanceAsync(); }
@@ -144,9 +155,21 @@ public partial class MainWindow : Window
         var mask = settings.BackgroundFollowTheme || settings.BackgroundMaskOpacity is null
             ? dark ? 0.45 : 0.25 : Math.Clamp(settings.BackgroundMaskOpacity.Value, 0, 1);
         this.FindControl<Border>("WallpaperMask")!.Background = new Avalonia.Media.SolidColorBrush(dark ? Avalonia.Media.Colors.Black : Avalonia.Media.Colors.White, bitmap is null ? 0 : mask);
-        // 无壁纸时：内容区轻纱浓度由「毛玻璃强度」滑条控制（作用于亚克力毛玻璃）；
-        // 有壁纸时轻纱保持原浓度，避免与壁纸遮罩叠加变暗。
-        this.FindControl<Border>("ContentVeil")!.Opacity = bitmap is null ? mask : 1;
+        var veil = this.FindControl<Border>("ContentVeil")!;
+        if (bitmap is null)
+        {
+            // 无壁纸：调色层直接用应用主题色（浅色白纱 / 深色黑纱），浓度由「毛玻璃强度」控制——
+            // 毛玻璃的色调跟应用主题走，而不是 DWM 材质默认的系统主题色。
+            veil.Background = new Avalonia.Media.SolidColorBrush(dark ? Avalonia.Media.Colors.Black : Avalonia.Media.Colors.White);
+            veil.Opacity = mask;
+        }
+        else
+        {
+            // 有壁纸：恢复默认轻纱（半透明 LayerFill），浓度仍由壁纸遮罩承担。
+            veil.Background = this.TryFindResource("LayerFillColorDefaultBrush", out var layerFill) && layerFill is Avalonia.Media.IBrush fill
+                ? fill : Avalonia.Media.Brushes.Transparent;
+            veil.Opacity = 1;
+        }
         this.FindControl<AcrylicBackdrop>("CardBackdrop")!.InvalidateBackdrop();
         if (!ReferenceEquals(previous, bitmap)) previous?.Dispose();
     }
