@@ -144,6 +144,9 @@ public partial class MainWindow : Window
         var mask = settings.BackgroundFollowTheme || settings.BackgroundMaskOpacity is null
             ? dark ? 0.45 : 0.25 : Math.Clamp(settings.BackgroundMaskOpacity.Value, 0, 1);
         this.FindControl<Border>("WallpaperMask")!.Background = new Avalonia.Media.SolidColorBrush(dark ? Avalonia.Media.Colors.Black : Avalonia.Media.Colors.White, bitmap is null ? 0 : mask);
+        // 无壁纸时：内容区轻纱浓度由「毛玻璃强度」滑条控制（作用于亚克力毛玻璃）；
+        // 有壁纸时轻纱保持原浓度，避免与壁纸遮罩叠加变暗。
+        this.FindControl<Border>("ContentVeil")!.Opacity = bitmap is null ? mask : 1;
         this.FindControl<AcrylicBackdrop>("CardBackdrop")!.InvalidateBackdrop();
         if (!ReferenceEquals(previous, bitmap)) previous?.Dispose();
     }

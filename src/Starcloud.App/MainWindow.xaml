@@ -94,7 +94,7 @@
       <Grid RowDefinitions="48,*" ColumnDefinitions="48,*">
         <Image x:Name="WallpaperImage" Grid.RowSpan="2" Grid.ColumnSpan="2" Stretch="UniformToFill"/>
         <Border x:Name="WallpaperMask" Grid.RowSpan="2" Grid.ColumnSpan="2"/>
-        <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"/>
+        <Border x:Name="ContentVeil" Grid.Row="1" Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"/>
       </Grid>
     </sc:AcrylicBackdrop>
     <Grid x:Name="TitleBar" ColumnDefinitions="*,Auto" Background="{DynamicResource AppPaneBackgroundBrush}"

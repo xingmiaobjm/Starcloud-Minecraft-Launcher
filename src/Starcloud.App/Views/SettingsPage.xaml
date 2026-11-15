@@ -53,8 +53,8 @@
                             <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
                         </ListBox>
                         <StackPanel x:Name="LocalImagePanel" Orientation="Horizontal" Spacing="8"><TextBlock Text="图片文件" Classes="label"/><Button Content="选择图片…" Click="PickImage_Click"/><TextBlock x:Name="ImagePathText" Classes="hint" VerticalAlignment="Center" MaxWidth="360"/></StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="模糊强度" Classes="label"/><Slider x:Name="BlurSlider" Width="240" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True"/><TextBlock x:Name="BlurText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="不透明度" Classes="label"/><Slider x:Name="OpacitySlider" Width="240" Minimum="0.2" Maximum="1"/><TextBlock x:Name="OpacityText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="壁纸模糊" Classes="label"/><Slider x:Name="BlurSlider" Width="240" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True"/><TextBlock x:Name="BlurText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="壁纸不透明度" Classes="label"/><Slider x:Name="OpacitySlider" Width="240" Minimum="0.2" Maximum="1"/><TextBlock x:Name="OpacityText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="毛玻璃强度" Classes="label"/><Slider x:Name="MaskSlider" Width="240" Minimum="0" Maximum="1"/><CheckBox x:Name="MaskFollowCheck" Content="跟随主题"/></StackPanel>
                     </StackPanel></Border>
                     <Border Classes="settingsCard"><StackPanel Spacing="12">

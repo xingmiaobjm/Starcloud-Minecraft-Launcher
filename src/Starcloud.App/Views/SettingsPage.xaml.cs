@@ -84,7 +84,16 @@ public partial class SettingsPage : UserControl
             Control<TextBlock>("MemoryHint").Text = $"本机物理内存 {physicalGb} GB，推荐约 {Math.Max(1, Starcloud.Core.Services.SystemMemory.AutoMaxMb() / 1024)} GB。";
             BindSlider("BlurSlider", s.BackgroundBlurRadius, (x, v) => x.BackgroundBlurRadius = Math.Clamp(v, 0, 64));
             BindSlider("OpacitySlider", s.BackgroundImageOpacity, (x, v) => x.BackgroundImageOpacity = Math.Clamp(v, 0.2, 1));
-            BindSlider("MaskSlider", s.BackgroundMaskOpacity ?? 0.5, (x, v) => x.BackgroundMaskOpacity = Math.Clamp(v, 0, 1));
+            // 拖动滑条 = 切换到手动浓度：自动关掉「跟随主题」，否则写进来的值会被主题默认值压住（表现为滑条无效）。
+            BindSlider("MaskSlider", s.BackgroundMaskOpacity ?? 0.5, (x, v) =>
+            {
+                x.BackgroundMaskOpacity = Math.Clamp(v, 0, 1);
+                if (x.BackgroundFollowTheme)
+                {
+                    x.BackgroundFollowTheme = false;
+                    Control<CheckBox>("MaskFollowCheck").IsChecked = false;
+                }
+            });
             var follow = Control<CheckBox>("MaskFollowCheck");
             follow.IsChecked = s.BackgroundFollowTheme;
             if (!_hooked) follow.IsCheckedChanged += async (_, _) => { if (_ready) { var value = follow.IsChecked == true; await SaveAsync(x => { x.BackgroundFollowTheme = value; if (value) x.BackgroundMaskOpacity = null; }); } };
