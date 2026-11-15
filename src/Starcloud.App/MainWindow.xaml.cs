@@ -44,6 +44,9 @@ public partial class MainWindow : Window
             .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
         this.FindControl<TextBlock>("VersionBadgeText")!.Text = $"开发版 V{version}";
         AcrylicBorder.SetBackdrop(this, this.FindControl<AcrylicBackdrop>("CardBackdrop"));
+        // 毛玻璃 = 透明 + 模糊：SetBackdrop 只保证能透（Transparent 级别），这里显式要求
+        // DWM 亚克力模糊；系统不支持时按 AcrylicBlur → Blur → Transparent 自动降级。
+        TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.Transparent };
         this.FindControl<Grid>("ShellAccount")!.DataContext = _profile;
         _navigation = this.FindControl<StellariaList>("NavigationList")!;
         _footer = this.FindControl<StellariaList>("FooterList")!;
