@@ -8,7 +8,7 @@
         Title="Starcloud Minecraft Launcher" Width="1280" Height="800" MinWidth="920" MinHeight="620"
         WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True"
         CanResize="False" CanMaximize="False" WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource AppPaneBackgroundBrush}">
+        Background="Transparent">
   <Window.Styles>
     <Style Selector="ListBox.shell-nav">
       <Setter Property="Background" Value="Transparent" />
