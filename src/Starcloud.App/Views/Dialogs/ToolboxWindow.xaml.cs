@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
 
@@ -14,6 +15,7 @@ namespace Starcloud.App.Views.Dialogs;
 public partial class ToolboxWindow : Window
 {
     private readonly ToolboxPanel _panel = new();
+    private readonly IToolboxWindowServices _services;
     private readonly List<IDisposable> _appearanceBindings = new();
     public event EventHandler<CardSize>? SizeRequested;
     public event EventHandler<string>? RemoveRequested;
@@ -22,8 +24,11 @@ public partial class ToolboxWindow : Window
     public event Action<string, PixelPoint, bool>? CardDragEnded;
     public event Action? CardDragStarted;
 
-    public ToolboxWindow()
+    public ToolboxWindow() : this(new AppToolboxWindowServices(AppServices.Instance)) { }
+
+    public ToolboxWindow(IToolboxWindowServices services)
     {
+        _services = services ?? throw new ArgumentNullException(nameof(services));
         InitializeComponent();
         var host = this.FindControl<ContentControl>("PanelHost")!;
         host.Content = _panel;
@@ -95,8 +100,8 @@ public partial class ToolboxWindow : Window
     {
         if (Owner is not Window owner) return;
         var screens = Screens;
-        var savedX = AppServices.Instance.Settings.ToolboxWindowX;
-        var savedY = AppServices.Instance.Settings.ToolboxWindowY;
+        var savedX = _services.Settings.ToolboxWindowX;
+        var savedY = _services.Settings.ToolboxWindowY;
         var saved = savedX is { } sx && savedY is { } sy ? new PixelPoint(sx, sy) : (PixelPoint?)null;
         var screen = (saved is { } p ? screens.ScreenFromPoint(p) : null)
             ?? screens.ScreenFromWindow(owner) ?? screens.Primary;
@@ -117,7 +122,7 @@ public partial class ToolboxWindow : Window
         var position = Position;
         try
         {
-            await AppServices.Instance.SettingsStore.UpdateAsync(settings =>
+            await _services.UpdateAsync(settings =>
             {
                 settings.ToolboxWindowX = position.X;
                 settings.ToolboxWindowY = position.Y;
