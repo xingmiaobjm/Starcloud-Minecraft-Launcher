@@ -49,6 +49,8 @@ public sealed class BuiltinVersionPlugin : PluginBase
 
         public IReadOnlyList<InstalledVersionInfo> ListInstalled(string dotMinecraft) =>
             inner.ListInstalled(dotMinecraft);
+
+        public bool LastLoadFromCache => inner.LastLoadFromCache;
     }
 }
 
