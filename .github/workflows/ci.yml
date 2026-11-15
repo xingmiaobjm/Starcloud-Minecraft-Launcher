@@ -1,0 +1,49 @@
+name: build
+
+on:
+  push:
+    branches: [main, alpha]
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Starcloud.slnx
+      - name: Build
+        run: dotnet build Starcloud.slnx -c Debug --no-restore
+      - name: Core tests
+        run: dotnet test tests/Starcloud.Core.Tests/Starcloud.Core.Tests.csproj -c Debug --no-build
+      - name: App tests
+        run: dotnet test tests/Starcloud.App.Tests/Starcloud.App.Tests.csproj -c Debug --no-build
+      - name: Host scope tests
+        run: |
+          dotnet test tests/AppServicesKernelScope.Tests/AppServicesKernelScope.Tests.csproj -c Debug --no-build
+          dotnet test tests/PluginsPageScope.Tests/PluginsPageScope.Tests.csproj -c Debug --no-build
+          dotnet test tests/Starcloud.NovaSettings.Tests/Starcloud.NovaSettings.Tests.csproj -c Debug --no-build
+      - name: Bridge
+        run: dotnet build src/Starcloud.Bridge/Starcloud.Bridge.csproj -c Debug --no-restore
+
+  cross-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Starcloud.slnx
+      # App 在非 Windows 上只验证可编译；UI 页面行为由 Windows 的 headless 测试覆盖。
+      - name: Build solution
+        run: dotnet build Starcloud.slnx -c Debug --no-restore
+      - name: Core tests
+        run: dotnet test tests/Starcloud.Core.Tests/Starcloud.Core.Tests.csproj -c Debug --no-build
