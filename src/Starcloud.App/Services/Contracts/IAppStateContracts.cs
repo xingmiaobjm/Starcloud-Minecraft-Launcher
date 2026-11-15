@@ -16,6 +16,9 @@ public interface IVersionManagementService
     Task<VersionProfile> ReadProfileAsync(LocalVersionItem item);
     Task UpdateProfileAsync(LocalVersionItem item, Action<VersionProfile> update);
     Task SetFlagAsync(LocalVersionItem item, bool favorite);
+    Task<Starcloud.Core.Services.PreflightReport> CheckFilesAsync(LocalVersionItem item);
+    Task RepairFilesAsync(LocalVersionItem item, IProgress<Starcloud.Core.Services.BatchProgress> progress,
+        CancellationToken ct);
 }
 
 /// <summary>本地版本列表快照（与 UI ViewModel 解耦前保留在 App.Services 命名空间）。</summary>

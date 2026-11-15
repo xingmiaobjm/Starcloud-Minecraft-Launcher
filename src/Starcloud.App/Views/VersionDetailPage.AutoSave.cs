@@ -187,7 +187,7 @@ public partial class VersionDetailPage
                     Named<TextBlock>("StatusText").Text = "有活动操作，请完成后重试保存。";
                     return false;
                 }
-                await Services.UpdateVersionProfileAsync(item, profile =>
+                await Services.VersionManagement.UpdateProfileAsync(item, profile =>
                 {
                     // This callback runs INSIDE AppServices' disk gate. Checking only before
                     // awaiting UpdateVersionProfileAsync would let queued stale pages write.

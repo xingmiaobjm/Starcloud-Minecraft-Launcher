@@ -65,7 +65,7 @@ public partial class VersionDetailPage : UserControl
             if (generation != _generation) return;
             var item = suppliedItem ?? Services.State.InstalledVersions.FirstOrDefault(v => v.Id == versionId)
                 ?? throw new InvalidOperationException($"未找到已安装版本 {versionId}。");
-            var profile = await Services.ReadVersionProfileAsync(item);
+            var profile = await Services.VersionManagement.ReadProfileAsync(item);
             if (generation != _generation) return;
             await DisplayAsync(item, profile, Services.Settings, generation);
             if (generation == _generation) _loadedSuccessfully = true;
@@ -189,7 +189,7 @@ public partial class VersionDetailPage : UserControl
             if (generation != _generation) return;
             if (running && _profile is not null && Named<RadioButtons>("IsolationInput").SelectedIndex != IsolationIndex(_profile.Isolation))
             {
-                var persisted = await Services.ReadVersionProfileAsync(item);
+                var persisted = await Services.VersionManagement.ReadProfileAsync(item);
                 if (generation != _generation) return;
                 _profile.Isolation = persisted.Isolation;
                 var wasLoading = _loading;
@@ -290,7 +290,7 @@ public partial class VersionDetailPage : UserControl
         try
         {
             Named<TextBlock>("StatusText").Text = "正在验证游戏文件…";
-            var report = await Services.CheckVersionAsync(item);
+            var report = await Services.VersionManagement.CheckFilesAsync(item);
             if (generation != _generation) return;
             string? message = report.MissingParentVersion is { } parent ? $"缺少继承版本 {parent}，请先在下载页安装该版本。"
                 : report.VersionJsonBroken && !report.CanAutoRestoreJson ? "版本 JSON 缺失或损坏且无法自动恢复，请到下载页重新安装。"
@@ -313,7 +313,7 @@ public partial class VersionDetailPage : UserControl
             dialog.Closing += (_, args) => { if (busy) { args.Cancel = true; cancellation.Cancel(); step.Text = "正在取消…"; } };
             var shown = dialog.ShowAsync(owner);
             var progress = new Progress<BatchProgress>(p => { bar.IsIndeterminate = false; bar.Value = p.Percentage; step.Text = $"{p.DoneFiles}/{p.TotalFiles}（{p.Percentage}%）"; });
-            try { await Services.RepairVersionAsync(item, progress, cancellation.Token); }
+            try { await Services.VersionManagement.RepairFilesAsync(item, progress, cancellation.Token); }
             finally { busy = false; dialog.Close(); await shown; }
             if (generation == _generation)
                 await new ThemedDialog { Title = "验证文件", Content = "补全完成，文件已恢复完整。", CloseButtonText = "确定" }.ShowAsync(owner);
@@ -371,7 +371,7 @@ public partial class VersionDetailPage : UserControl
                 await data.CopyToAsync(output);
             }
             if (generation != _generation) return;
-            await Services.UpdateVersionProfileAsync(item, profile => profile.IconPath = name);
+            await Services.VersionManagement.UpdateProfileAsync(item, profile => profile.IconPath = name);
             saved = true;
             if (generation != _generation) return;
             using var iconStream = File.OpenRead(createdPath);

@@ -40,6 +40,10 @@ public sealed class AppVersionManagementService(AppServices services) : IVersion
         services.UpdateVersionProfileAsync(item, update);
     public Task SetFlagAsync(LocalVersionItem item, bool favorite) =>
         services.SetVersionFlagAsync(item, favorite);
+    public Task<PreflightReport> CheckFilesAsync(LocalVersionItem item) =>
+        services.CheckVersionAsync(item);
+    public Task RepairFilesAsync(LocalVersionItem item, IProgress<BatchProgress> progress,
+        CancellationToken ct) => services.RepairVersionAsync(item, progress, ct);
 }
 
 /// <summary>生命周期适配器。</summary>
