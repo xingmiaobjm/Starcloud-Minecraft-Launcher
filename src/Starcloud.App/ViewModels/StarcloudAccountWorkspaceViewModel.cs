@@ -1,9 +1,9 @@
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
 
@@ -13,7 +13,13 @@ namespace Starcloud.App.ViewModels;
 public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisposable
 {
     private static readonly SemaphoreSlim Changes = new(1, 1);
-    private readonly AppServices _services = AppServices.Instance;
+    private readonly IAccountWorkspaceService _accounts;
+
+    public StarcloudAccountWorkspaceViewModel() : this(LauncherUi.Accounts) { }
+
+    public StarcloudAccountWorkspaceViewModel(IAccountWorkspaceService accounts) =>
+        _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
+
     private IReadOnlyList<StarcloudAccountRow> _rows = [];
     private bool _isLoading;
     private string? _errorText;
@@ -53,11 +59,11 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         var next = new List<StarcloudAccountRow>();
         try
         {
-            await _services.Runtime.EnsureInitializedAsync();
+            await _accounts.EnsureInitializedAsync();
             if (revision != _revision) return;
-            if (!_observingSession) { _services.StarcloudId.SessionChanged += OnSessionChanged; _observingSession = true; }
+            if (!_observingSession) { _accounts.SessionChanged += OnSessionChanged; _observingSession = true; }
             _ = RefreshStarcloudSessionAsync();
-            foreach (var account in _services.Accounts.Accounts.OrderBy(a => a.Type switch { "microsoft" => 0, "offline" => 1, "external" => 2, _ => 3 }).ThenByDescending(a => a.IsDefault))
+            foreach (var account in _accounts.Accounts.OrderBy(a => a.Type switch { "microsoft" => 0, "offline" => 1, "external" => 2, _ => 3 }).ThenByDescending(a => a.IsDefault))
                 next.Add(new StarcloudAccountRow(account));
             await Task.WhenAll(next.Select(row => row.LoadHeadAsync()));
             if (revision != _revision) { foreach (var row in next) row.Dispose(); return; }
@@ -79,7 +85,7 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
     {
         if (!_observingSession) return;
         var revision = ++_avatarRevision;
-        var session = _services.StarcloudId.Current;
+        var session = _accounts.CurrentSession;
         IsStarcloudLoggedIn = session is not null;
         StarcloudName = session?.DisplayName ?? "";
         StarcloudUserId = session?.UserId ?? "";
@@ -112,26 +118,21 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         if (wasRefreshing) await state.RefreshAsync();
     }
 
-    private static async Task<T> ChangeAsync<T>(Func<AppServices, T> change)
+    private static async Task<T> ChangeAsync<T>(Func<IAccountWorkspaceService, Task<T>> change)
     {
         Dispatcher.UIThread.VerifyAccess();
         await Changes.WaitAsync();
         try
         {
-            var services = AppServices.Instance;
-            await services.Runtime.EnsureInitializedAsync();
+            var accounts = LauncherUi.Accounts;
+            await accounts.EnsureInitializedAsync();
             if (LauncherUi.State.IsLaunching || LauncherUi.State.IsWorking)
                 throw new InvalidOperationException("启动或修改游戏期间无法更改账户，请稍后重试。");
             // Finish any Core snapshot before mutating its List<StoredAccount> on the UI thread.
             if (LauncherUi.State.IsRefreshing) await LauncherUi.State.RefreshAsync();
             if (LauncherUi.State.IsLaunching || LauncherUi.State.IsWorking)
                 throw new InvalidOperationException("启动或修改游戏期间无法更改账户，请稍后重试。");
-            var lastName = services.Settings.LastUsername;
-            var result = change(services);
-            // 账户变更可能顺带改 LastUsername：统一走 ISettingsStore 的原子写与磁盘 gate。
-            if (!string.Equals(lastName, services.Settings.LastUsername, StringComparison.Ordinal))
-                await services.SettingsStore.UpdateAsync(x =>
-                    x.LastUsername = services.Settings.LastUsername);
+            var result = await change(accounts);
             await RefreshLauncherAccountsAsync();
             return result;
         }
@@ -139,78 +140,21 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
     }
 
     public static Task<StoredAccount> AddOfflineAsync(string username) =>
-        ChangeAsync(s => s.Accounts.AddOrUpdateOffline(username));
+        ChangeAsync(a => a.AddOfflineAsync(username));
 
-    public static Task<StoredAccount> SaveMicrosoftLoginAsync(MicrosoftAuthService.LoginResult login) => ChangeAsync(s =>
-    {
-        if (!Guid.TryParse(login.Uuid, out _) || string.IsNullOrWhiteSpace(login.Username) || string.IsNullOrWhiteSpace(login.AccessToken))
-            throw new InvalidOperationException("微软未返回完整的 Minecraft 身份与会话凭据，账户未保存。");
-        var account = s.Accounts.AddOrUpdateMicrosoft(login.Uuid, login.Username);
-        s.Accounts.SetSession(account.Uuid, new AccountSession(login.AccessToken, login.RefreshToken, login.Xuid));
-        if (!string.IsNullOrEmpty(login.RefreshToken))
-        {
-            MicrosoftTokenStore.SaveNew(account.Uuid, login.RefreshToken);
-            // Core logs and swallows credential write failures; verify persistence before success.
-            if (!MicrosoftTokenStore.TryGet(account.Uuid, out var saved) || saved != login.RefreshToken)
-                throw new IOException("微软授权已完成，但刷新凭据未能保存。请检查数据目录权限后重新登录。");
-        }
-        return account;
-    });
+    public static Task<StoredAccount> SaveMicrosoftLoginAsync(MicrosoftAuthService.LoginResult login) =>
+        ChangeAsync(a => a.SaveMicrosoftLoginAsync(login));
 
-    public static Task<StoredAccount> SaveExternalLoginAsync(YggServer server, string alias, YggAuthResult login) => ChangeAsync(s =>
-    {
-        if (!Guid.TryParse(login.ProfileId, out _) || string.IsNullOrWhiteSpace(login.ProfileName) ||
-            string.IsNullOrWhiteSpace(login.AccessToken) || string.IsNullOrWhiteSpace(login.ClientToken))
-            throw new InvalidOperationException("认证服务器未返回完整的游戏角色与会话凭据，账户未保存。");
-        var account = s.Accounts.AddOrUpdateExternal(login.ProfileId, login.ProfileName, server.Base, alias, server.ServerName);
-        account.ClientToken = login.ClientToken;
-        s.Accounts.Save();
-        s.Accounts.SetSession(account.Uuid, new AccountSession(login.AccessToken));
-        if (!ExternalTokenStore.TryGet(account.Uuid, out var persisted) || persisted != login.AccessToken)
-            throw new IOException("第三方授权已完成，但会话凭据未能保存。请检查数据目录权限后重新登录。");
-        return account;
-    });
+    public static Task<StoredAccount> SaveExternalLoginAsync(YggServer server, string alias, YggAuthResult login) =>
+        ChangeAsync(a => a.SaveExternalLoginAsync(server, alias, login));
 
-    public static Task<bool> SetDefaultAsync(string uuid) => ChangeAsync(s =>
-    {
-        var account = s.Accounts.Accounts.FirstOrDefault(a => a.Uuid == uuid)
-            ?? throw new InvalidOperationException("该账户已被删除，请返回列表刷新。");
-        s.Accounts.SetDefault(uuid);
-        if (s.LaunchAccount.Mode == account.Type)
-        {
-            s.Settings.LastUsername = LaunchAccountService.PrefixFor(account.Type) + account.Username;
-            // Keep Home's active selection aligned with the newly chosen default.
-            LauncherUi.State.SelectedAccount = account;
-        }
-        return true;
-    });
+    public static Task<bool> SetDefaultAsync(string uuid) => ChangeAsync(a => a.SetDefaultAsync(uuid));
 
-    public static Task<bool> RemoveAsync(string uuid) => ChangeAsync(s =>
-    {
-        var account = s.Accounts.Accounts.FirstOrDefault(a => a.Uuid == uuid)
-            ?? throw new InvalidOperationException("该账户已被删除，请返回列表刷新。");
-        s.Accounts.Remove(uuid);
-        VerifyCredentialRemoved(LauncherPaths.MicrosoftTokensFile, uuid);
-        VerifyCredentialRemoved(LauncherPaths.ExternalTokensFile, uuid);
-        if (s.LaunchAccount.Mode == account.Type)
-        {
-            s.Settings.LastUsername = LaunchAccountService.PrefixFor(account.Type) + (s.Accounts.DefaultOf(account.Type)?.Username ?? "");
-        }
-        return true;
-    });
+    public static Task<bool> RemoveAsync(string uuid) => ChangeAsync(a => a.RemoveAsync(uuid));
 
     public static async Task<bool> SetSkinAsync(string uuid, string? skinId, string? model)
     {
-        var result = await ChangeAsync(s =>
-        {
-            var account = s.Accounts.Accounts.FirstOrDefault(a => a.Uuid == uuid)
-                ?? throw new InvalidOperationException("该账户已被删除，请返回列表刷新。");
-            if (account.Type == "external") throw new InvalidOperationException("第三方账户的皮肤由认证服务器管理，请前往对应皮肤站修改。");
-            if (skinId is not null && new SkinLibraryService().Find(skinId) is null)
-                throw new InvalidOperationException("该皮肤已不在本地皮肤库中，请重新选择。");
-            s.Accounts.SetSkin(uuid, skinId, model);
-            return true;
-        });
+        var result = await ChangeAsync(a => a.SetSkinAsync(uuid, skinId, model));
         var state = LauncherUi.State;
         if (state.SelectedAccount is { } selected && selected.Uuid == uuid)
         {
@@ -221,19 +165,11 @@ public sealed class StarcloudAccountWorkspaceViewModel : ObservableObject, IDisp
         return result;
     }
 
-    private static void VerifyCredentialRemoved(string path, string uuid)
-    {
-        if (!File.Exists(path)) return;
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
-        if (document.RootElement.ValueKind != JsonValueKind.Object || document.RootElement.TryGetProperty(uuid, out _))
-            throw new IOException("账户身份已移除，但保存的登录凭据未能清除。请检查数据目录权限。");
-    }
-
     public void Dispose()
     {
         ++_revision;
         ++_avatarRevision;
-        if (_observingSession) { _services.StarcloudId.SessionChanged -= OnSessionChanged; _observingSession = false; }
+        if (_observingSession) { _accounts.SessionChanged -= OnSessionChanged; _observingSession = false; }
         var avatar = StarcloudAvatar;
         StarcloudAvatar = null;
         avatar?.Dispose();

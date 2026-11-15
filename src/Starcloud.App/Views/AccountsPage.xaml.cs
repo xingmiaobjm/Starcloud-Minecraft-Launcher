@@ -101,9 +101,9 @@ public partial class AccountsPage : UserControl
         Find<TextBlock>("ScLoginError").Text = "";
         try
         {
-            await AppServices.Instance.Runtime.EnsureInitializedAsync();
+            await LauncherUi.Accounts.EnsureInitializedAsync();
             cancellation.Token.ThrowIfCancellationRequested();
-            await AppServices.Instance.StarcloudId.LoginAsync(id, password, cancellation.Token);
+            await LauncherUi.Accounts.LoginStarcloudAsync(id, password, cancellation.Token);
             Find<Grid>("ScLoginDialog").IsVisible = false;
             _model.StatusText = "已登录 Starcloud ID。";
             await RefreshAsync();
@@ -126,7 +126,7 @@ public partial class AccountsPage : UserControl
     {
         try
         {
-            AppServices.Instance.StarcloudId.Logout();
+            LauncherUi.Accounts.LogoutStarcloud();
             Find<Border>("ScLogoutConfirmation").IsVisible = false;
             _model.StatusText = "已退出 Starcloud ID。";
             await RefreshAsync();

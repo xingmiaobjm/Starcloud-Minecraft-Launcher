@@ -63,8 +63,8 @@ public partial class AccountDetailPage : UserControl
         _binding = true;
         try
         {
-            await AppServices.Instance.Runtime.EnsureInitializedAsync();
-            var saved = AppServices.Instance.Accounts.Accounts.FirstOrDefault(a => a.Uuid == _uuid)
+            await LauncherUi.Accounts.EnsureInitializedAsync();
+            var saved = LauncherUi.Accounts.Find(_uuid)
                 ?? throw new InvalidOperationException("找不到这个账户，请返回账户列表重新选择。");
             var row = new StarcloudAccountRow(saved);
             await row.LoadHeadAsync();
@@ -75,7 +75,7 @@ public partial class AccountDetailPage : UserControl
             previous?.Dispose();
             Find<TextBlock>("HeaderName").Text = row.Username;
             Find<SelectableTextBlock>("ServerText").Text = row.ServerBase ?? (row.Type == "offline" ? "无需认证服务器" : "Microsoft / Xbox / Minecraft");
-            var session = AppServices.Instance.Accounts.GetSession(row.Uuid);
+            var session = LauncherUi.Accounts.GetSession(row.Uuid);
             Find<TextBlock>("SessionText").Text = row.Type == "offline" ? "离线身份，无需登录；仅用于单人 / 局域网。"
                 : session?.HasAccessToken == true ? "已有会话凭据；有效性将在启动时由认证服务验证。"
                 : row.Type == "microsoft" && MicrosoftTokenStore.HasValid(row.Uuid) ? "已保存刷新凭据；启动时尝试续期。" : "尚无可用会话，请重新登录。";

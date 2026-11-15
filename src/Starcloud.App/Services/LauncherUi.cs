@@ -15,6 +15,9 @@ public static class LauncherUi
     public static LauncherViewModel State =>
         _state ?? throw new InvalidOperationException("LauncherUi 尚未初始化。");
 
+    /// <summary>账户页面使用的契约入口；不暴露 AppServices 的 concrete 服务。</summary>
+    public static IAccountWorkspaceService Accounts => AppServices.Instance.AccountsWorkspace;
+
     public static LauncherViewModel EnsureCreated(AppServices services)
     {
         lock (Gate)

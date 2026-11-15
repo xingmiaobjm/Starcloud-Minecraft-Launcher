@@ -35,6 +35,7 @@ public sealed partial class AppServices
     public IAppRuntime Runtime { get; }
     public IContentDownloadSessionFactory ContentDownloads { get; }
     public IContentDownloadHost ContentDownloadHost { get; }
+    public IAccountWorkspaceService AccountsWorkspace { get; }
     public event Action? SettingsChanged;
     private AppServices()
     {
@@ -49,6 +50,7 @@ public sealed partial class AppServices
         Runtime = new AppRuntimeAdapter(this);
         ContentDownloads = new AppContentDownloadSessionFactory(this);
         ContentDownloadHost = new AppContentDownloadHost(this);
+        AccountsWorkspace = new AppAccountWorkspaceService(this);
     }
 
     public static Task InitializeAsync() =>

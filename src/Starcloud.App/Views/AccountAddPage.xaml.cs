@@ -69,7 +69,7 @@ public partial class AccountAddPage : UserControl
         _login = cancellation;
         try
         {
-            await AppServices.Instance.Runtime.EnsureInitializedAsync();
+            await LauncherUi.Accounts.EnsureInitializedAsync();
             var auth = new MicrosoftAuthService();
             Find<TextBlock>("MsStatus").Text = "正在向微软获取设备码…";
             _deviceCode = await auth.StartDeviceCodeAsync(cancellation.Token);
@@ -139,11 +139,11 @@ public partial class AccountAddPage : UserControl
         _login = cancellation;
         try
         {
-            await AppServices.Instance.Runtime.EnsureInitializedAsync();
+            await LauncherUi.Accounts.EnsureInitializedAsync();
             var yggdrasil = new YggdrasilService();
             Find<TextBlock>("ExtStatus").Text = "正在解析认证服务器并验证账户…";
             var server = await yggdrasil.ResolveServerAsync(url, cancellation.Token);
-            var saved = AppServices.Instance.Accounts.Accounts.FirstOrDefault(a => a.Type == "external" &&
+            var saved = LauncherUi.Accounts.Accounts.FirstOrDefault(a => a.Type == "external" &&
                 a.Username == username && (a.ServerBase == server.Base || a.ServerAlias == url));
             var client = Guid.TryParse(saved?.ClientToken, out var parsed) ? parsed.ToString() : Guid.NewGuid().ToString();
             var login = await yggdrasil.AuthenticateAsync(server.Base, username, password, client, cancellation.Token);
