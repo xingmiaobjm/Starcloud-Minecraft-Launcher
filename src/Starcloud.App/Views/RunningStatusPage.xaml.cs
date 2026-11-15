@@ -6,21 +6,25 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
 
 public partial class RunningStatusPage : UserControl
 {
-    private readonly GameRuntimeMonitor _monitor = GameRuntimeMonitor.Instance;
+    private readonly IRunningStatusServices _monitor;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _active, _filling, _readingLog;
     private int _pendingKillPid, _lastPid;
     private int[] _pids = [];
     private sealed record SessionChoice(int Pid, string Version) { public override string ToString() => $"{Version} · PID {Pid}"; }
 
-    public RunningStatusPage()
+    public RunningStatusPage() : this(new AppRunningStatusServices(AppServices.Instance)) { }
+
+    public RunningStatusPage(IRunningStatusServices monitor)
     {
+        _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         AvaloniaXamlLoader.Load(this);
         Loaded += OnLoaded;
         Unloaded += (_, _) => { _active = false; _timer.Stop(); _monitor.Changed -= RuntimeChanged; };
@@ -32,13 +36,13 @@ public partial class RunningStatusPage : UserControl
         _active = true;
         try
         {
-            await AppServices.Instance.Runtime.EnsureInitializedAsync();
+            await _monitor.EnsureInitializedAsync();
             if (!_active) return;
             // The shared monitor discovers genuine session registrations, including games
             // launched before this page opened or before the launcher restarted.
             await Task.Run(() =>
             {
-                _monitor.Configure(() => AppServices.Instance.Settings.DotMinecraft);
+                _monitor.Configure(() => _monitor.DotMinecraft);
                 _monitor.Start();
             });
             if (!_active) return;

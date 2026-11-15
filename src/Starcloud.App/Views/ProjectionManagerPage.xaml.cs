@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;
 
@@ -8,6 +10,7 @@ namespace Starcloud.App.Views;
 
 public partial class ProjectionManagerPage : UserControl
 {
+    private readonly ISettingsStore _settings;
     private Starcloud.App.ViewModels.ProjectionPageWorkspace? _workspace;
     private Starcloud.App.ViewModels.ProjectionPageScan? _scan;
     private bool _busy;
@@ -15,8 +18,11 @@ public partial class ProjectionManagerPage : UserControl
     private T Named<T>(string name) where T : Control => this.FindControl<T>(name)!;
     private Starcloud.App.ViewModels.ProjectionPageEntry? Selected => Named<ListBox>("ProjectionList").SelectedItem as Starcloud.App.ViewModels.ProjectionPageEntry;
     private Starcloud.App.ViewModels.ProjectionPageTarget? Target => Named<ComboBox>("TargetCombo").SelectedItem as Starcloud.App.ViewModels.ProjectionPageTarget;
-    public ProjectionManagerPage()
+    public ProjectionManagerPage() : this(AppServices.Instance.SettingsStore) { }
+
+    public ProjectionManagerPage(ISettingsStore settings)
     {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
         Loaded += async (_, _) => await RefreshAsync();
         Unloaded += (_, _) => { _revision++; };
@@ -30,7 +36,7 @@ public partial class ProjectionManagerPage : UserControl
         UpdateButtons();
         try
         {
-            var settings = await Starcloud.App.Services.AppServices.Instance.SettingsStore.ReadAsync();
+            var settings = await _settings.ReadAsync();
             var workspace = new Starcloud.App.ViewModels.ProjectionPageWorkspace(settings);
             var scan = await Task.Run(workspace.Scan);
             if (revision != _revision) return;
@@ -77,7 +83,7 @@ public partial class ProjectionManagerPage : UserControl
     }
     private async Task<Starcloud.App.ViewModels.ProjectionPageWorkspace> CurrentWorkspaceAsync()
     {
-        var latest = new Starcloud.App.ViewModels.ProjectionPageWorkspace(await Starcloud.App.Services.AppServices.Instance.SettingsStore.ReadAsync());
+        var latest = new Starcloud.App.ViewModels.ProjectionPageWorkspace(await _settings.ReadAsync());
         if (_workspace is null || !Starcloud.Core.Services.PlatformInfo.PathComparer.Equals(latest.Root, _workspace.Root))
             throw new InvalidOperationException("当前游戏目录已改变，请刷新投影列表。");
         return latest;

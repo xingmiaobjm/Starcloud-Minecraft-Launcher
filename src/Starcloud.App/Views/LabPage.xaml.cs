@@ -8,9 +8,11 @@ using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
 using Starcloud.App.Views.Dialogs;
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Lab;
 using Starcloud.Core.Services.Projection;
@@ -19,6 +21,7 @@ namespace Starcloud.App.Views;
 
 public partial class LabPage : UserControl
 {
+    private readonly ILabServices _lab;
     private ProjectionService? _projections;
     private ProjectionInfo? _current;
     private readonly LabPageTextDocument _text = new();
@@ -36,8 +39,11 @@ public partial class LabPage : UserControl
     private Thickness _previousLabMargin;
     private T Named<T>(string name) where T : Control => this.FindControl<T>(name)!;
     private static FilePickerFileType ProjectionType => new("Minecraft 投影") { Patterns = ["*.litematic", "*.nbt", "*.schematic", "*.schem"] };
-    public LabPage()
+    public LabPage() : this(new AppLabServices(AppServices.Instance)) { }
+
+    public LabPage(ILabServices lab)
     {
+        _lab = lab ?? throw new ArgumentNullException(nameof(lab));
         InitializeComponent();
         _xamlLoaded = true;
         Named<ProjectionPreview>("VoxelPreview").SpaceModeChanged += SetPreviewSpaceLayout;
@@ -78,7 +84,7 @@ public partial class LabPage : UserControl
         var revision = ++_loadRevision;
         try
         {
-            var settings = await AppServices.Instance.SettingsStore.ReadAsync();
+            var settings = await _lab.ReadSettingsAsync();
             var service = new ProjectionService(() => settings);
             var files = await Task.Run(service.List);
             if (!_active || revision != _loadRevision) return;
@@ -152,8 +158,8 @@ public partial class LabPage : UserControl
         try
         {
             Named<TextBlock>("PreviewStatus").Text = "正在读取方块模型与贴图…";
-            var settings = await AppServices.Instance.SettingsStore.ReadAsync();
-            var engine = AppServices.Instance.Projections;
+            var settings = await _lab.ReadSettingsAsync();
+            var engine = _lab.Engine;
             var budget = full || _fullPreviewApproved.Contains(path) ? int.MaxValue : PreviewSampleBudget;
             var data = await Task.Run(() => ProjectionPreviewData.Load(engine, settings, path, budget, loading.Token), loading.Token);
             if (!IsCurrent()) return;
