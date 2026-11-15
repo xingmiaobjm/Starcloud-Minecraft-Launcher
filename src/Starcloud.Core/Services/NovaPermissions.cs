@@ -73,10 +73,17 @@ public sealed class NovaPermissionStore
         _ => "关闭",
     };
 
-    /// <summary>设置档位（UI 侧必须先弹确认清单再调用）；写一条许可记录。</summary>
+    /// <summary>
+    /// 设置档位。Auto/Full 必须由 UI 的确认清单显式传入 <paramref name="confirmed"/>，
+    /// 防止模型或插件静默把权限升到“自主/完全访问”。
+    /// </summary>
     public Task SetLevelAsync(string key, NovaPermissionLevel level, NovaActionLog log,
-        CancellationToken ct = default) =>
-        SaveAsync(key, level >= NovaPermissionLevel.Confirm, level, log, ct);
+        bool confirmed = false, CancellationToken ct = default)
+    {
+        if (level >= NovaPermissionLevel.Auto && !confirmed)
+            throw new InvalidOperationException("自主模式/完全访问必须经过用户确认，不能直接设置。");
+        return SaveAsync(key, level >= NovaPermissionLevel.Confirm, level, log, ct);
+    }
 
     /// <summary>设置开关状态（UI 侧必须先弹确认清单再调用）；写一条许可记录</summary>
     public Task SetAsync(string key, bool on, NovaActionLog log, CancellationToken ct = default) =>

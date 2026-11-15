@@ -46,6 +46,18 @@ public class NovaPermissionLevelTests
     }
 
     [Fact]
+    public async Task 自主与完全访问必须显式确认()
+    {
+        var store = new NovaPermissionStore();
+        var log = new NovaActionLog();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.SetLevelAsync(NovaPermissionStore.Computer, NovaPermissionLevel.Auto, log));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.SetLevelAsync(NovaPermissionStore.Computer, NovaPermissionLevel.Full, log));
+        Assert.Equal(NovaPermissionLevel.Off, store.Level(NovaPermissionStore.Computer));
+    }
+
+    [Fact]
     public void 档位文案齐全()
     {
         Assert.Equal("关闭", NovaPermissionStore.LevelText(NovaPermissionLevel.Off));
