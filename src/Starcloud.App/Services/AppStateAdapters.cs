@@ -44,6 +44,11 @@ public sealed class AppVersionManagementService(AppServices services) : IVersion
         services.CheckVersionAsync(item);
     public Task RepairFilesAsync(LocalVersionItem item, IProgress<BatchProgress> progress,
         CancellationToken ct) => services.RepairVersionAsync(item, progress, ct);
+    public Task<LocalVersionOperationSource> CaptureLocalVersionOperationAsync(LocalVersionItem item) =>
+        services.CaptureLocalVersionOperationAsync(item);
+    public Task ApplyLocalVersionOperationAsync(LocalVersionOperationSource source, string newId,
+        bool copy, bool copyContent, bool confirmed) =>
+        services.ApplyLocalVersionOperationAsync(source, newId, copy, copyContent, confirmed);
 }
 
 /// <summary>生命周期适配器。</summary>

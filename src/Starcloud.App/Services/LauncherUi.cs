@@ -18,6 +18,9 @@ public static class LauncherUi
     /// <summary>账户页面使用的契约入口；不暴露 AppServices 的 concrete 服务。</summary>
     public static IAccountWorkspaceService Accounts => AppServices.Instance.AccountsWorkspace;
 
+    /// <summary>版本行重命名/复制等 CRUD 契约入口；控件不直接持有 AppServices。</summary>
+    public static IVersionManagementService VersionManagement => AppServices.Instance.VersionManagement;
+
     public static LauncherViewModel EnsureCreated(AppServices services)
     {
         lock (Gate)

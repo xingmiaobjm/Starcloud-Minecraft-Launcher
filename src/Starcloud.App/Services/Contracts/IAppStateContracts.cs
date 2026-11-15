@@ -9,7 +9,7 @@ public interface IVersionSnapshotService
     Task<LauncherSnapshot> GetAsync();
 }
 
-/// <summary>本地版本 CRUD：删除、实例配置读写、置顶/收藏。</summary>
+/// <summary>本地版本 CRUD：删除、重命名/复制、实例配置读写、置顶/收藏、文件校验补全。</summary>
 public interface IVersionManagementService
 {
     Task DeleteAsync(LocalVersionItem item);
@@ -19,6 +19,13 @@ public interface IVersionManagementService
     Task<Starcloud.Core.Services.PreflightReport> CheckFilesAsync(LocalVersionItem item);
     Task RepairFilesAsync(LocalVersionItem item, IProgress<Starcloud.Core.Services.BatchProgress> progress,
         CancellationToken ct);
+
+    /// <summary>重命名/复制前的源信息采集（对话框数据 + 校验基准）。</summary>
+    Task<LocalVersionOperationSource> CaptureLocalVersionOperationAsync(LocalVersionItem item);
+
+    /// <summary>应用重命名/复制；confirmed 必须为 true，未确认调用直接失败。</summary>
+    Task ApplyLocalVersionOperationAsync(LocalVersionOperationSource source, string newId,
+        bool copy, bool copyContent, bool confirmed);
 }
 
 /// <summary>本地版本列表快照（与 UI ViewModel 解耦前保留在 App.Services 命名空间）。</summary>

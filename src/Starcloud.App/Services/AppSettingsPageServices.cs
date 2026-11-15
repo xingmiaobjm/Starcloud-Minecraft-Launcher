@@ -5,8 +5,9 @@ namespace Starcloud.App.Services;
 
 internal sealed class AppJavaRuntimeService(AppServices services) : IJavaRuntimeService
 {
-    public async Task<IReadOnlyList<JavaRuntime>> ListRuntimesAsync(CancellationToken ct = default) =>
-        await services.Java.ListRuntimesAsync(ct);
+    public async Task<IReadOnlyList<JavaRuntime>> ListRuntimesAsync(CancellationToken ct = default,
+        string? officialRuntimeDir = null) =>
+        await services.Java.ListRuntimesAsync(ct, officialRuntimeDir: officialRuntimeDir);
 }
 
 internal sealed class AppSettingsEffects(AppServices services) : ISettingsEffects

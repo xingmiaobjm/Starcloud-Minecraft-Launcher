@@ -1,4 +1,5 @@
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -188,7 +189,7 @@ public partial class VersionDetailPage
                     Named<TextBlock>("StatusText").Text = "有活动操作，请完成后重试保存。";
                     return false;
                 }
-                await Services.VersionManagement.UpdateProfileAsync(item, profile =>
+                await _services.VersionManagement.UpdateProfileAsync(item, profile =>
                 {
                     // This callback runs INSIDE AppServices' disk gate. Checking only before
                     // awaiting UpdateVersionProfileAsync would let queued stale pages write.
@@ -200,7 +201,7 @@ public partial class VersionDetailPage
                 _autoSaveNeedsRefresh = true;
                 // Patch only editor-owned fields; do not restore the UI from a stale profile.
                 edit.ApplyTo(_profile!);
-                _settings = Services.Settings;
+                _settings = _services.Settings;
                 var root = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(_profile!, _settings));
                 if (!PlatformInfo.PathComparer.Equals(root, _gameRoot))
                 {

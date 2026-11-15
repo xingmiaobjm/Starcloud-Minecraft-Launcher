@@ -1,4 +1,5 @@
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Avalonia.Controls;
 using Starcloud.App.Views.Dialogs;
 
@@ -40,7 +41,7 @@ public partial class VersionDetailPage
             if (LauncherUi.State.IsBusy) throw new InvalidOperationException("有活动操作，请稍后再删除内容。");
             // Stay on the UI thread between the final page check and the small filesystem mutation.
             // Core liveness, isolation, file metadata and link checks run again after confirmation.
-            VersionDetailContent.Delete(item, Services.Settings, root, category, entry, confirmed: true);
+            VersionDetailContent.Delete(item, _services.Settings, root, category, entry, confirmed: true);
             Named<TextBlock>("StatusText").Text = $"{filename} 已删除。";
         }
         catch (Exception error)

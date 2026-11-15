@@ -41,7 +41,7 @@ public partial class LocalVersionRow
             (isCurrent?.Invoke() ?? true);
         if (!Current()) return null;
         _versionOperationPending = true;
-        var services = AppServices.Instance;
+        var services = LauncherUi.VersionManagement;
         var mutationAttempted = false;
         var wasSelected = State.SelectedVersion is { } selected && selected.Id == item.Id &&
             PlatformInfo.PathComparer.Equals(selected.RootDirectory, item.RootDirectory);

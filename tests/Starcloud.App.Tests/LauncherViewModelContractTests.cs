@@ -1,3 +1,4 @@
+using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Services;
@@ -59,6 +60,9 @@ public class LauncherViewModelContractTests
         public Task SetFlagAsync(LocalVersionItem item, bool favorite) => Task.CompletedTask;
         public Task<PreflightReport> CheckFilesAsync(LocalVersionItem item) => Task.FromResult(new PreflightReport());
         public Task RepairFilesAsync(LocalVersionItem item, IProgress<BatchProgress> progress, CancellationToken ct) => Task.CompletedTask;
+        public Task<LocalVersionOperationSource> CaptureLocalVersionOperationAsync(LocalVersionItem item) => throw new NotSupportedException();
+        public Task ApplyLocalVersionOperationAsync(LocalVersionOperationSource source, string newId,
+            bool copy, bool copyContent, bool confirmed) => throw new NotSupportedException();
     }
 
     private sealed class FakeLaunchCoordinator : ILaunchCoordinator

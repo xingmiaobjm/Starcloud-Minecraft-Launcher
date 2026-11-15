@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
 using Stellaria.Controls.Controls;
@@ -143,7 +144,7 @@ public partial class VersionDetailPage
         _javaCancellation = cancellation;
         try
         {
-            var runtimes = await Services.Java.ListRuntimesAsync(cancellation.Token, officialRuntimeDir: _item?.RootDirectory);
+            var runtimes = await _services.Java.ListRuntimesAsync(cancellation.Token, officialRuntimeDir: _item?.RootDirectory);
             if (generation != _generation || TopLevel.GetTopLevel(this) is null) return;
             var choices = runtimes.Select(runtime => new JavaChoice(runtime.Executable, $"Java {runtime.MajorVersion} · {runtime.Executable}")).ToList();
             if (_javaOverride is not null && !choices.Any(choice => PlatformInfo.PathComparer.Equals(choice.Path, _javaOverride)))
