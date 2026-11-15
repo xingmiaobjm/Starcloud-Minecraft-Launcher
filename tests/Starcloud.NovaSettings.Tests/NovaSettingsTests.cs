@@ -47,7 +47,10 @@ public sealed class NovaSettingsTests
         var services = AppServices.Instance; services.Reset(new LauncherSettings());
         var response = new TaskCompletionSource<LlmProbeResult>();
         var calls = 0; CancellationToken requestToken = default;
-        var page = new NovaPage(services, (_, _, ct) => { calls++; requestToken = ct; return response.Task; });
+        var page = new NovaPage(new ProbeOverrideNovaServices(new AppNovaFriendsServices(services))
+        {
+            Probe = (_, _, ct) => { calls++; requestToken = ct; return response.Task; },
+        });
         var window = new Window { Content = page }; window.Show();
         try
         {

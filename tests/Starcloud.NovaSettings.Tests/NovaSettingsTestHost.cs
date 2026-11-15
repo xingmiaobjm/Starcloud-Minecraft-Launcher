@@ -32,6 +32,9 @@ namespace Starcloud.App.Services
         public AppServices() => SettingsStore = new TestSettingsStore(this);
         public ISettingsStore SettingsStore { get; }
 
+        // NovaPage 组合适配器经此读取会话能力；测试桩提供与 StarcloudId 同源的只读实现。
+        public IAccountWorkspaceService AccountsWorkspace { get; } = new TestAccountsWorkspace();
+
         public void Reset(LauncherSettings settings) { Settings = settings; Writes = 0; }
         internal Task<LauncherSettings> ReadSettingsAsync() => Task.FromResult(Clone(Settings));
         internal Task UpdateSettingsAsync(Action<LauncherSettings> update)
@@ -66,5 +69,45 @@ namespace Starcloud.App.Services
             }
             public Task SetHomeModeAsync(string mode) => Task.CompletedTask;
         }
+    }
+
+    /// <summary>
+    /// 页面测试用会话契约：与桩 StarcloudId 同源（CurrentSession/SessionChanged 直接转发），
+    /// 持久化变更不支持——Nova 设置页只读会话，不改游戏账户。
+    /// </summary>
+    public sealed class TestAccountsWorkspace : IAccountWorkspaceService
+    {
+        private readonly StarcloudIdService _starcloudId = new();
+
+        public Task EnsureInitializedAsync() => Task.CompletedTask;
+        public IReadOnlyList<StoredAccount> Accounts => [];
+        public StoredAccount? Find(string uuid) => null;
+        public AccountSession? GetSession(string uuid) => null;
+        public StarcloudSession? CurrentSession => _starcloudId.Current;
+        public event Action? SessionChanged
+        {
+            add => _starcloudId.SessionChanged += value;
+            remove => _starcloudId.SessionChanged -= value;
+        }
+        public Task LoginStarcloudAsync(string id, string password, CancellationToken ct) => throw new NotSupportedException();
+        public void LogoutStarcloud() => throw new NotSupportedException();
+        public Task<StoredAccount> AddOfflineAsync(string username) => throw new NotSupportedException();
+        public Task<StoredAccount> SaveMicrosoftLoginAsync(MicrosoftAuthService.LoginResult login) => throw new NotSupportedException();
+        public Task<StoredAccount> SaveExternalLoginAsync(YggServer server, string alias, YggAuthResult login) => throw new NotSupportedException();
+        public Task<bool> SetDefaultAsync(string uuid) => throw new NotSupportedException();
+        public Task<bool> RemoveAsync(string uuid) => throw new NotSupportedException();
+        public Task<bool> SetSkinAsync(string uuid, string? skinId, string? model) => throw new NotSupportedException();
+        public event Action? Changed { add { } remove { } }
+    }
+
+    /// <summary>探针覆盖：除 ProbeEndpointAsync 外全部转发真实适配器，供超时/竞态测试注入受控响应。</summary>
+    public sealed class ProbeOverrideNovaServices(INovaPageServices inner) : INovaPageServices
+    {
+        public Func<string, string, CancellationToken, Task<LlmProbeResult>>? Probe { get; init; }
+        public ISettingsStore SettingsStore => inner.SettingsStore;
+        public IAccountWorkspaceService Accounts => inner.Accounts;
+        public Task<LlmProbeResult> ProbeEndpointAsync(string address, string key, CancellationToken ct) =>
+            Probe is { } probe ? probe(address, key, ct) : inner.ProbeEndpointAsync(address, key, ct);
+        public Task<IReadOnlyList<NovaPermission>> ReadPermissionsAsync() => inner.ReadPermissionsAsync();
     }
 }

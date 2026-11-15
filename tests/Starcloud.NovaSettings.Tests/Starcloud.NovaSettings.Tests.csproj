@@ -17,6 +17,10 @@
     <Reference Include="Stellaria.Controls"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Controls.dll</HintPath></Reference>
     <Reference Include="Stellaria.Theming.Fluent"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Theming.Fluent.dll</HintPath></Reference>
     <Compile Include="../../src/Starcloud.App/Services/Contracts/ISettingsStore.cs" Link="Services/Contracts/ISettingsStore.cs"/>
+    <Compile Include="../../src/Starcloud.App/Services/Contracts/INovaPageServices.cs" Link="Services/Contracts/INovaPageServices.cs"/>
+    <Compile Include="../../src/Starcloud.App/Services/Contracts/IFriendsServices.cs" Link="Services/Contracts/IFriendsServices.cs"/>
+    <Compile Include="../../src/Starcloud.App/Services/Contracts/IAccountWorkspaceService.cs" Link="Services/Contracts/IAccountWorkspaceService.cs"/>
+    <Compile Include="../../src/Starcloud.App/Services/AppNovaFriendsServices.cs" Link="Services/AppNovaFriendsServices.cs"/>
     <Compile Include="../../src/Starcloud.App/Views/NovaPage.xaml.cs" Link="NovaPage.xaml.cs"/>
     <Compile Include="../../src/Starcloud.App/ViewModels/NovaSettingsData.cs" Link="NovaSettingsData.cs"/>
     <Compile Include="../../src/Starcloud.App/Services/NovaSettingsCheckinClient.cs" Link="NovaSettingsCheckinClient.cs"/>

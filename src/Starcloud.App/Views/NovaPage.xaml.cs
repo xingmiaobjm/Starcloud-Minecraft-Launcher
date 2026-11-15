@@ -30,7 +30,7 @@ public partial class NovaPage : UserControl
 
     public NovaPage() : this(new AppNovaFriendsServices(AppServices.Instance)) { }
 
-    internal NovaPage(INovaPageServices services)
+    public NovaPage(INovaPageServices services)
     {
         _services = services;
         InitializeComponent();
