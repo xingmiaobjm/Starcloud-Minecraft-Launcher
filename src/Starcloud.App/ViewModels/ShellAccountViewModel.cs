@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 
 namespace Starcloud.App.ViewModels;
 
@@ -10,6 +11,7 @@ public sealed class ShellAccountViewModel : ObservableObject, IDisposable
 {
     private static readonly HttpClient Images = new() { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly IAccountWorkspaceService _accounts;
     private Bitmap? _avatar;
     private string _initial = "";
     private bool _observing, _hasSession;
@@ -19,11 +21,16 @@ public sealed class ShellAccountViewModel : ObservableObject, IDisposable
     public string Initial { get => _initial; private set => SetProperty(ref _initial, value); }
     public bool HasSession { get => _hasSession; private set => SetProperty(ref _hasSession, value); }
 
+    public ShellAccountViewModel() : this(LauncherUi.Accounts) { }
+
+    public ShellAccountViewModel(IAccountWorkspaceService accounts) =>
+        _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
+
     public async Task InitializeAsync()
     {
-        await AppServices.Instance.Runtime.EnsureInitializedAsync();
+        await _accounts.EnsureInitializedAsync();
         if (_lifetime.IsCancellationRequested) return;
-        if (!_observing) { AppServices.Instance.StarcloudId.SessionChanged += OnSessionChanged; _observing = true; }
+        if (!_observing) { _accounts.SessionChanged += OnSessionChanged; _observing = true; }
         await RefreshAsync();
     }
     private void OnSessionChanged() => Dispatcher.UIThread.Post(async () => await RefreshAsync());
@@ -31,7 +38,7 @@ public sealed class ShellAccountViewModel : ObservableObject, IDisposable
     {
         if (_lifetime.IsCancellationRequested) return;
         var revision = ++_revision;
-        var session = AppServices.Instance.StarcloudId.Current;
+        var session = _accounts.CurrentSession;
         HasSession = session is not null;
         Initial = string.IsNullOrWhiteSpace(session?.DisplayName) ? "?" : System.Globalization.StringInfo.GetNextTextElement(session.DisplayName);
         var previous = Avatar;
@@ -54,7 +61,7 @@ public sealed class ShellAccountViewModel : ObservableObject, IDisposable
     {
         _lifetime.Cancel();
         ++_revision;
-        if (_observing) AppServices.Instance.StarcloudId.SessionChanged -= OnSessionChanged;
+        if (_observing) _accounts.SessionChanged -= OnSessionChanged;
         _observing = false;
         var previous = Avatar;
         Avatar = null;

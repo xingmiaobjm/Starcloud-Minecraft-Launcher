@@ -20,6 +20,8 @@
 | HITL | Bridge 计划走 `ExecuteConfirmedAsync`；工具有 TTL 与审计；插件宿主只读；Auto/Full 显式确认；自动执行写审计 |
 | 令牌保护 | Windows 用 DPAPI；其它平台用 AES-GCM + 用户级密钥文件（Unix 0600），旧 `plain:` 可迁移 |
 | 打开目录/链接 | 统一走 `PlatformShell`（Windows 资源管理器 / macOS open / Linux xdg-open） |
+| 设置页 | 只依赖 `ISettingsStore` / `IJavaRuntimeService` / `ISettingsEffects` |
+| Shell 账户头像 | 只依赖 `IAccountWorkspaceService` |
 | 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容与账户新增契约 fake |
 
 仍未完成（按优先级）：
@@ -27,7 +29,7 @@
 | 项 | 现状 |
 |---|---|
 | `DownloadBrowserViewModel` / `DownloadPage` | 仍直接持有 `AppServices`，下载页搜索/安装尚未契约化 |
-| 其它页面 | `SettingsPage`、`FriendsPage`、`NovaPage`、`ProjectionManagerPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
+| 其它页面 | `FriendsPage`、`NovaPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow`、`SavesLibraryViewModel`、`ProjectionPageWorkspace` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
 | `AppServices` 初始化编排 | 仍在 `InitializeCoreAsync`，尚未拆成独立 `AppBootstrap` |
 | 账户/设置事件 | `SettingsChanged` 仍有页面直接订阅 |
 | 跨平台 | 录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建；macOS/Linux 真机未验证 |

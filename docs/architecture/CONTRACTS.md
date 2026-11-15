@@ -40,7 +40,8 @@ UI / ViewModel
 | `ILauncherReadModel` | MainWindow/页面 | 只读版本/选中/忙碌状态，替代直接读 `AppServices.State` |
 | `IAppRuntime` | Shell | 初始化、retry、shutdown；页面不再调用 `InitializeCoreAsync` |
 | `IContentDownloadSession` / `IContentDownloadSessionFactory` / `IContentDownloadHost` | `ContentDownloadDialog` | 搜索、版本、依赖、下载、安装、存档列表与原始文件下载 |
-| `IAccountWorkspaceService` | 账户页、账户 VM | 账户列表、Starcloud 会话、持久化变更；不暴露 `AccountStore` |
+| `IAccountWorkspaceService` | 账户页、账户 VM、Shell 头像 | 账户列表、Starcloud 会话、持久化变更；不暴露 `AccountStore` |
+| `IJavaRuntimeService` / `ISettingsEffects` | `SettingsPage` | Java 扫描、写入设置后的日志/代理副作用 |
 
 ---
 
