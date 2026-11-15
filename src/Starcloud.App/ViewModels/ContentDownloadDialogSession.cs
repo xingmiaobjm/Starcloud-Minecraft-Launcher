@@ -1,16 +1,14 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.ViewModels;
 
-public sealed record ContentDownloadDependency(ModrinthVersion Version, string Title);
-public sealed record ContentDownloadDependencyPlan(IReadOnlyList<ContentDownloadDependency> Downloads, IReadOnlyList<string> Errors);
-
 /// <summary>Content-dialog operations over the preserved Core services. No UI or synthetic completion.</summary>
-public sealed class ContentDownloadDialogSession
+public sealed class ContentDownloadDialogSession : IContentDownloadSession
 {
     // ContentLibraryService holds its index in memory; share one instance across dialog sessions.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AppServices, ContentLibraryService> Libraries = new();
@@ -43,6 +41,34 @@ public sealed class ContentDownloadDialogSession
         Mods = new ModrinthService(services.Download, services.ResourceCache);
         Library = Libraries.GetValue(services, s => new ContentLibraryService(s.Download, Mods, s.Manifest, () => s.Settings));
     }
+
+    // List<string> 不满足接口的只读属性签名；显式实现避免把可变集合暴露给窗口。
+    IReadOnlyList<string> IContentDownloadSession.InstalledPaths => InstalledPaths;
+
+    public bool TryReadCachedSearch(out ModrinthSearchResult? result) =>
+        Mods.TryReadCachedSearch(Kind, Loader, MinecraftVersion, out result);
+
+    public Task<ModrinthSearchResult> SearchAsync(string query, bool forceRefresh, int offset, int limit, CancellationToken ct) =>
+        Mods.SearchAsync(query, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh);
+
+    public async Task<IReadOnlyList<ModrinthVersion>> ListProjectVersionsAsync(string projectId, CancellationToken ct) =>
+        await Mods.ListVersionsAsync(projectId, Kind == "mod" ? Loader : null, null, ct);
+
+    public async Task<IReadOnlyList<ModrinthProject>> GetProjectsAsync(IReadOnlyCollection<string> ids, CancellationToken ct) =>
+        await Mods.GetProjectsAsync(ids, ct);
+
+    public async Task<IReadOnlyList<SaveInfo>> ListSavesAsync(CancellationToken ct)
+    {
+        var savesDir = TargetDirectory();
+        var gameRoot = Path.GetDirectoryName(savesDir)!;
+        var profile = new InstanceSettingsStore(_root).Get(VersionId);
+        return await Task.Run(() => new SaveService().ListSaves(gameRoot, VersionId,
+            InstanceLayout.IsIsolated(profile, _services.Settings)), ct);
+    }
+
+    public string ContentDirectoryFor(string kind) => Library.DirFor(kind);
+
+    public bool HasShaderLoaderForTarget() => Library.HasShaderLoader(VersionId);
 
     private static string? NormalizeLoader(string? value)
     {

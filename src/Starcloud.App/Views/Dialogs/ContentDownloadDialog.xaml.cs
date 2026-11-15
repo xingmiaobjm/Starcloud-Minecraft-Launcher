@@ -11,6 +11,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Services;
 
@@ -47,7 +48,8 @@ public partial class ContentDownloadDialog : ThemedDialog
     private StackPanel DepPromptList => this.FindControl<StackPanel>(nameof(DepPromptList))!;
     private Button DepPromptAuto => this.FindControl<Button>(nameof(DepPromptAuto))!;
     private Panel DepPrompt => this.FindControl<Panel>(nameof(DepPrompt))!;
-    private readonly AppServices _services;
+    private readonly IContentDownloadSessionFactory _sessions;
+    private readonly IContentDownloadHost _host;
     private readonly string _kind, _versionId;
     private readonly string? _loader, _mc;
     private readonly Action? _onInstalled;
@@ -55,7 +57,7 @@ public partial class ContentDownloadDialog : ThemedDialog
     private readonly Func<string, Task>? _installModpack;
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _operation;
-    private ContentDownloadDialogSession? _session;
+    private IContentDownloadSession? _session;
     private ThemedDialog? _childPrompt;
     private TaskCompletionSource<bool?>? _dependencyChoice;
     private Func<Task>? _retry;
@@ -72,7 +74,7 @@ public partial class ContentDownloadDialog : ThemedDialog
     /// <summary>Optional cancellable modpack importer. Set before showing. Returning successfully means installation completed.</summary>
     public Func<string, CancellationToken, Task>? ModpackInstaller { get; set; }
     public bool HasInstalledContent => _completedInstalls > 0 || (_session?.InstalledPaths.Count ?? 0) > 0;
-    public IReadOnlyList<string> InstalledPaths => _session?.InstalledPaths.AsReadOnly() ?? (IReadOnlyList<string>)Array.Empty<string>();
+    public IReadOnlyList<string> InstalledPaths => _session?.InstalledPaths ?? Array.Empty<string>();
 
     public ContentDownloadDialog() : this(AppServices.Instance, "mod", null, null,
         LauncherUi.State.SelectedVersion?.Id ?? "", null) { }
@@ -85,13 +87,22 @@ public partial class ContentDownloadDialog : ThemedDialog
     public ContentDownloadDialog(AppServices state, string kind, string? loader, string? mcVersion, string versionId,
         Action? onInstalled, ModrinthHit? initialHit = null, Func<string, Task>? installModpack = null,
         string source = ContentSourceIds.Modrinth)
+        : this((state ?? throw new ArgumentNullException(nameof(state))).ContentDownloads,
+            state.ContentDownloadHost, kind, loader, mcVersion, versionId, onInstalled, initialHit, installModpack, source)
+    { }
+
+    /// <summary>契约注入入口：测试或其它宿主可提供 fake 会话，不启动 AppServices。</summary>
+    public ContentDownloadDialog(IContentDownloadSessionFactory sessions, IContentDownloadHost host, string kind,
+        string? loader, string? mcVersion, string versionId, Action? onInstalled, ModrinthHit? initialHit = null,
+        Func<string, Task>? installModpack = null, string source = ContentSourceIds.Modrinth)
     {
         if (source != ContentSourceIds.Modrinth || initialHit?.Source == ContentSourceIds.CurseForge)
             throw new NotSupportedException("此窗口使用 Modrinth 服务，请传入 Modrinth 项目。");
         if (kind is not ("mod" or "modpack" or "datapack" or "resourcepack" or "shader"))
             throw new ArgumentException("Unknown content kind.", nameof(kind));
         AvaloniaXamlLoader.Load(this);
-        _services = state ?? throw new ArgumentNullException(nameof(state));
+        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
+        _host = host ?? throw new ArgumentNullException(nameof(host));
         _kind = kind; _versionId = versionId; _loader = loader; _mc = mcVersion;
         _onInstalled = onInstalled; _initialHit = initialHit; _installModpack = installModpack;
         Title = kind switch { "resourcepack" => "下载 资源包", "shader" => "下载 光影包", "modpack" => "安装 整合包", "datapack" => "下载数据包", _ => "下载 Mod" };
@@ -114,9 +125,9 @@ public partial class ContentDownloadDialog : ThemedDialog
 
     private async Task EnsureSessionAsync(CancellationToken ct)
     {
-        await _services.Runtime.EnsureInitializedAsync();
+        await _host.EnsureInitializedAsync(ct);
         ct.ThrowIfCancellationRequested();
-        _session ??= new ContentDownloadDialogSession(_services, _kind, _versionId, _loader, _mc);
+        _session ??= _sessions.Create(_kind, _versionId, _loader, _mc);
     }
 
     private async Task RunOperationAsync(Func<CancellationToken, Task> action, Func<Task>? retry = null)
@@ -174,8 +185,8 @@ public partial class ContentDownloadDialog : ThemedDialog
         Info("正在加载 Modrinth 资源…");
         if (!append) { _query = DlSearch.Text?.Trim() ?? ""; _offset = 0; }
         ModrinthSearchResult result;
-        if (!append && _query.Length == 0 && _session!.Mods.TryReadCachedSearch(_kind, _session.Loader, _session.MinecraftVersion, out var cached) && cached is not null) result = cached;
-        else result = await _session!.Mods.SearchAsync(_query, _kind, _session.Loader, _session.MinecraftVersion, offset: _offset, limit: 24, ct: ct, forceRefresh: true);
+        if (!append && _query.Length == 0 && _session!.TryReadCachedSearch(out var cached) && cached is not null) result = cached;
+        else result = await _session!.SearchAsync(_query, true, _offset, 24, ct);
         ct.ThrowIfCancellationRequested();
         _selected = null;
         DownloadDetail.IsVisible = false;
@@ -213,7 +224,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         DownloadDetail.IsVisible = true; DownloadBack.IsVisible = true; DlSearchPanel.IsVisible = false;
         DlDepsSection.IsVisible = false; DlDepsList.Children.Clear(); DlVersionChips.Children.Clear(); DlVersionList.Children.Clear();
         Info("正在加载项目版本…");
-        _versions = await _session!.Mods.ListVersionsAsync(hit.ProjectId, _kind == "mod" ? _session.Loader : null, null, ct);
+        _versions = (await _session!.ListProjectVersionsAsync(hit.ProjectId, ct)).ToList();
         ct.ThrowIfCancellationRequested();
         BuildChips();
         DlInfoBar.IsVisible = false;
@@ -227,7 +238,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         var temp = Path.Combine(Path.GetTempPath(), "starcloud-dialog-icon-" + Guid.NewGuid().ToString("N"));
         try
         {
-            await _services.Download.DownloadFileAsync(hit.IconUrl, temp, ct: ct);
+            await _host.DownloadFileAsync(hit.IconUrl, temp, null, ct);
             ct.ThrowIfCancellationRequested();
             using var stream = File.OpenRead(temp);
             var bitmap = new Bitmap(stream);
@@ -248,7 +259,7 @@ public partial class ContentDownloadDialog : ThemedDialog
     {
         var ids = SupplementalDependencies();
         if (ids.Count == 0) return;
-        var projects = await _session!.Mods.GetProjectsAsync(ids, ct);
+        var projects = await _session!.GetProjectsAsync(ids, ct);
         ct.ThrowIfCancellationRequested();
         foreach (var id in ids)
         {
@@ -385,7 +396,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         if (_kind == "modpack")
         {
             Info("正在安装整合包并创建游戏版本…");
-            var path = Path.Combine(_session.Library.DirFor("modpack"), downloaded.FileName);
+            var path = Path.Combine(_session.ContentDirectoryFor("modpack"), downloaded.FileName);
             if (ModpackInstaller is not null) await ModpackInstaller(path, ct);
             else await _installModpack!(path);
             message = $"{hit.Title} 整合包安装完成。";
@@ -408,7 +419,7 @@ public partial class ContentDownloadDialog : ThemedDialog
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { message += $" 前置复核失败：{ex.Message}"; }
         }
-        if (_kind == "shader" && !_session.Library.HasShaderLoader(_versionId)) message += " 未检测到 Iris / OptiFine，安装光影加载器后才能启用。";
+        if (_kind == "shader" && !_session.HasShaderLoaderForTarget()) message += " 未检测到 Iris / OptiFine，安装光影加载器后才能启用。";
         Info(message);
     }
 
@@ -440,10 +451,7 @@ public partial class ContentDownloadDialog : ThemedDialog
 
     private async Task<string?> PickSaveAsync(CancellationToken ct)
     {
-        var savesDir = _session!.TargetDirectory();
-        var gameRoot = Path.GetDirectoryName(savesDir)!;
-        var profile = new InstanceSettingsStore(_services.Settings.DotMinecraft).Get(_versionId);
-        var saves = await Task.Run(() => new SaveService().ListSaves(gameRoot, _versionId, InstanceLayout.IsIsolated(profile, _services.Settings)), ct);
+        var saves = await _session!.ListSavesAsync(ct);
         ct.ThrowIfCancellationRequested();
         if (saves.Count == 0) { Info("该版本没有存档，请先创建世界。", true); return null; }
         var combo = new ComboBox { ItemsSource = saves.Select(s => s.LevelName).ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -480,7 +488,7 @@ public partial class ContentDownloadDialog : ThemedDialog
         try
         {
             Info($"正在下载并校验：{file.Filename}…");
-            await _services.Download.DownloadFileAsync(file.Url, temp, verified.Sha1, ct: ct);
+            await _host.DownloadFileAsync(file.Url, temp, verified.Sha1, ct);
             ct.ThrowIfCancellationRequested();
             if (_kind == "mod") ContentDownloadDialogSession.EnsureNoDuplicateMod(temp, Path.GetDirectoryName(path)!);
             // Copy across volumes via a sibling temporary file, then commit without overwriting.

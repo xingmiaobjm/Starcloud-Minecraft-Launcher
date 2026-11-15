@@ -14,8 +14,9 @@ public sealed partial class AppServices
     public static AppServices Instance { get; } = new();
     private readonly SemaphoreSlim _diskGate = new(1, 1);
     private readonly object _initializationGate = new();
+    private readonly AppDataStore _data;
     private Task? _initialization;
-    public LauncherSettings Settings { get; private set; } = new();
+    public LauncherSettings Settings { get => _data.Settings; private set => _data.Settings = value; }
     public AccountStore Accounts { get; private set; } = null!;
     public DownloadService Download { get; private set; } = null!;
     public ManifestService Manifest { get; private set; } = null!;
@@ -32,9 +33,12 @@ public sealed partial class AppServices
     public IAppInitialization Initialization { get; }
     public IAccountAvatarService AccountAvatars { get; }
     public IAppRuntime Runtime { get; }
+    public IContentDownloadSessionFactory ContentDownloads { get; }
+    public IContentDownloadHost ContentDownloadHost { get; }
     public event Action? SettingsChanged;
     private AppServices()
     {
+        _data = new AppDataStore(_diskGate);
         // 先建协调器/适配器：LauncherViewModel 构造时要订阅 GameExited、持有 UI 契约。
         LaunchCoordinator = new LaunchCoordinator(this);
         SettingsStore = new AppSettingsStore(this);
@@ -43,6 +47,8 @@ public sealed partial class AppServices
         Initialization = new AppInitialization(this);
         AccountAvatars = new AppAccountAvatarService(this);
         Runtime = new AppRuntimeAdapter(this);
+        ContentDownloads = new AppContentDownloadSessionFactory(this);
+        ContentDownloadHost = new AppContentDownloadHost(this);
     }
 
     public static Task InitializeAsync() =>
@@ -56,9 +62,7 @@ public sealed partial class AppServices
             return _initialization ??= Task.Run(async () =>
             {
                 // Detect unreadable data before Core's tolerant loaders can replace it on save.
-                ValidateJsonFile(LauncherPaths.SettingsFile, JsonValueKind.Object);
-                ValidateJsonFile(LauncherPaths.AccountsFile, JsonValueKind.Array);
-                Settings = LauncherSettings.Load();
+                _data.Load();
                 UiMotion.Configure(Settings.UiAnimationSpeed);
                 Accounts = AccountStore.Load();
                 await InitializeKernelServicesAsync().ConfigureAwait(false);
@@ -90,30 +94,15 @@ public sealed partial class AppServices
     internal async Task<LauncherSettings> ReadSettingsAsync()
     {
         await InitializeCoreAsync().ConfigureAwait(false);
-        return await OnDiskAsync(() => JsonSerializer.Deserialize<LauncherSettings>(
-            JsonSerializer.Serialize(Settings, SettingsJson.Options), SettingsJson.Options)!).ConfigureAwait(false);
+        return await _data.ReadSettingsAsync().ConfigureAwait(false);
     }
 
     internal async Task UpdateSettingsAsync(Action<LauncherSettings> update)
     {
         ArgumentNullException.ThrowIfNull(update);
         await InitializeCoreAsync().ConfigureAwait(false);
-        await OnDiskAsync(() =>
-        {
-            var candidate = JsonSerializer.Deserialize<LauncherSettings>(
-                JsonSerializer.Serialize(Settings, SettingsJson.Options), SettingsJson.Options)!;
-            update(candidate);
-            Directory.CreateDirectory(LauncherPaths.DataDir);
-            var temporary = LauncherPaths.SettingsFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temporary, JsonSerializer.Serialize(candidate, SettingsJson.Options));
-                File.Move(temporary, LauncherPaths.SettingsFile, true);
-                Settings = candidate;
-                UiMotion.Configure(Settings.UiAnimationSpeed);
-            }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        }).ConfigureAwait(false);
+        await _data.UpdateSettingsAsync(update).ConfigureAwait(false);
+        UiMotion.Configure(Settings.UiAnimationSpeed);
         SettingsChanged?.Invoke();
     }
 
@@ -266,45 +255,10 @@ public sealed partial class AppServices
         return png is null ? null : SkinHeadImage.Encode(png);
     });
 
-    internal static InstanceSettingsStore ReadProfiles(string root)
-    {
-        ValidateJsonFile(Path.Combine(root, "starcloud", "version-settings.json"), JsonValueKind.Object);
-        return new InstanceSettingsStore(root);
-    }
-    private static void ValidateJsonFile(string path, JsonValueKind expected)
-    {
-        if (!File.Exists(path)) return;
-        try
-        {
-            using var json = JsonDocument.Parse(File.ReadAllText(path));
-            if (json.RootElement.ValueKind != expected) throw new JsonException("JSON 根节点类型不正确");
-            // Validate field types too: Core otherwise catches deserialization errors and
-            // returns defaults, which would overwrite the original data on the next save.
-            if (PlatformInfo.PathComparer.Equals(path, LauncherPaths.SettingsFile))
-                _ = json.RootElement.Deserialize<LauncherSettings>();
-            else if (PlatformInfo.PathComparer.Equals(path, LauncherPaths.AccountsFile))
-                _ = json.RootElement.Deserialize<List<StoredAccount>>();
-            else if (json.RootElement.TryGetProperty("profiles", out var profiles))
-            {
-                if (profiles.ValueKind != JsonValueKind.Object) throw new JsonException("profiles 必须为对象");
-                foreach (var profile in profiles.EnumerateObject())
-                    if (profile.Value.ValueKind != JsonValueKind.Null) _ = profile.Value.Deserialize<VersionProfile>();
-            }
-        }
-        catch (JsonException ex) { throw new InvalidDataException($"数据文件无法解析，原文件已保留：{path}。{ex.Message}", ex); }
-    }
-    internal Task OnDiskAsync(Action action) => OnDiskAsync(() => { action(); return true; });
-    internal Task<T> OnDiskAsync<T>(Func<T> action) => Task.Run(async () =>
-    {
-        await _diskGate.WaitAsync().ConfigureAwait(false);
-        try { return action(); }
-        finally { _diskGate.Release(); }
-    });
-    internal Task<T> OnDiskAsync<T>(Func<Task<T>> action) => Task.Run(async () =>
-    {
-        await _diskGate.WaitAsync().ConfigureAwait(false);
-        try { return await action().ConfigureAwait(false); }
-        finally { _diskGate.Release(); }
-    });
+    internal static InstanceSettingsStore ReadProfiles(string root) => AppDataStore.ReadProfiles(root);
+
+    internal Task OnDiskAsync(Action action) => _data.OnDiskAsync(action);
+    internal Task<T> OnDiskAsync<T>(Func<T> action) => _data.OnDiskAsync(action);
+    internal Task<T> OnDiskAsync<T>(Func<Task<T>> action) => _data.OnDiskAsync(action);
 }
 
