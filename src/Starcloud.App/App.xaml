@@ -119,12 +119,7 @@
                                    IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}" />
                         <Path Name="Chevron" Data="M 0 0 L 4.5 4.5 L 9 0"
                               Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.5"
-                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,13,0"
-                              RenderTransformOrigin="50%,50%">
-                            <Path.Transitions>
-                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut" />
-                            </Path.Transitions>
-                        </Path>
+                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,13,0" />
                         <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                                Placement="Bottom" PlacementTarget="{TemplateBinding}"
                                IsLightDismissEnabled="True">
