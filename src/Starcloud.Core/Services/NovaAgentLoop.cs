@@ -32,11 +32,13 @@ public sealed class NovaAgentLoop
 
     private readonly NovaService _nova;
     private readonly NovaToolRegistry _tools;
+    private readonly NovaActionLog? _log;
 
-    public NovaAgentLoop(NovaService nova, NovaToolRegistry tools)
+    public NovaAgentLoop(NovaService nova, NovaToolRegistry tools, NovaActionLog? log = null)
     {
         _nova = nova;
         _tools = tools;
+        _log = log;
     }
 
     /// <summary>Agent 行为约束：在 Nova 人格之上追加工具使用守则。</summary>
@@ -125,6 +127,11 @@ public sealed class NovaAgentLoop
                     try { result = await _tools.ExecuteAsync(call.Name, call.Arguments, ct); }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex) { result = $"执行失败：{ex.Message}"; }
+                    // 非只读工具走自主模式时也必须留审计：否则 Full 权限下的鼠标/游戏操作完全无痕。
+                    if (!tool.ReadOnly && _log is not null)
+                        _log.Append(new NovaActionEntry(
+                            Guid.NewGuid().ToString("N")[..12], DateTime.Now, "tool",
+                            tool.DisplayName, "自动执行", result));
                     messages.Add(new ChatMessage("tool", result, call.Id));
                 }
                 else

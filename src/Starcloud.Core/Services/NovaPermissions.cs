@@ -147,24 +147,33 @@ public sealed class NovaActionLog
     private const int MaxEntries = 200;
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
+    private readonly object _gate = new();
     private List<NovaActionEntry> _entries = [];
 
     public NovaActionLog() => Load();
 
-    public IReadOnlyList<NovaActionEntry> Entries =>
-        _entries.OrderByDescending(e => e.Time).ToList();
+    public IReadOnlyList<NovaActionEntry> Entries
+    {
+        get
+        {
+            lock (_gate) return _entries.OrderByDescending(e => e.Time).ToList();
+        }
+    }
 
     /// <summary>记录一条日志并落盘（失败静默：审计不可用时不得阻断正常流程）</summary>
     public void Append(NovaActionEntry entry)
     {
-        _entries.Add(entry);
-        if (_entries.Count > MaxEntries) _entries.RemoveRange(0, _entries.Count - MaxEntries);
-        try
+        lock (_gate)
         {
-            LauncherPaths.EnsureDataDir();
-            File.WriteAllText(LauncherPaths.NovaActionsFile, JsonSerializer.Serialize(_entries, JsonOpts));
+            _entries.Add(entry);
+            if (_entries.Count > MaxEntries) _entries.RemoveRange(0, _entries.Count - MaxEntries);
+            try
+            {
+                LauncherPaths.EnsureDataDir();
+                File.WriteAllText(LauncherPaths.NovaActionsFile, JsonSerializer.Serialize(_entries, JsonOpts));
+            }
+            catch { /* 审计落盘失败不阻断 */ }
         }
-        catch { /* 审计落盘失败不阻断 */ }
     }
 
     /// <summary>确认清单确认 → 执行 → 记日志；返回给用户看的结果摘要。
@@ -208,12 +217,15 @@ public sealed class NovaActionLog
 
     public void Clear()
     {
-        _entries.Clear();
-        try
+        lock (_gate)
         {
-            if (File.Exists(LauncherPaths.NovaActionsFile)) File.Delete(LauncherPaths.NovaActionsFile);
+            _entries.Clear();
+            try
+            {
+                if (File.Exists(LauncherPaths.NovaActionsFile)) File.Delete(LauncherPaths.NovaActionsFile);
+            }
+            catch { /* 清理失败不阻断 */ }
         }
-        catch { /* 清理失败不阻断 */ }
     }
 
     private void Load()
@@ -221,8 +233,9 @@ public sealed class NovaActionLog
         try
         {
             if (!File.Exists(LauncherPaths.NovaActionsFile)) return;
-            _entries = JsonSerializer.Deserialize<List<NovaActionEntry>>(
+            var loaded = JsonSerializer.Deserialize<List<NovaActionEntry>>(
                 File.ReadAllText(LauncherPaths.NovaActionsFile), JsonOpts) ?? [];
+            lock (_gate) _entries = loaded;
         }
         catch
         {

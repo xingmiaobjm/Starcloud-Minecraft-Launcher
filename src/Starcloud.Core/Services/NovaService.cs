@@ -104,7 +104,7 @@ public sealed class NovaService
         _translation = translation;
         // 云端网关走契约：未接线时退回静态实现，行为不变（Bridge / 单测不经过内核）
         _gateway = gateway ?? new NovaLlmGateway(() => new LauncherSettings());
-        if (tools is not null) _agent = new NovaAgentLoop(this, tools);
+        if (tools is not null) _agent = new NovaAgentLoop(this, tools, log);
     }
 
     /// <summary>同步当前实例上下文（供「体检 / 找整合包 / 搬家」等能力指代使用）</summary>
