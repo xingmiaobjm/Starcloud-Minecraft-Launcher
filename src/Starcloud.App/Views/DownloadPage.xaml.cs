@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Diagnostics;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Interactivity;
@@ -205,6 +206,7 @@ public partial class DownloadPage : UserControl
 
     private async Task OpenDetailAsync(DownloadEntry entry)
     {
+        if (_detailAnimating) return; // 上一段过场未结束：忽略本次点击，避免状态互相覆盖
         _detailToken++;
         _detailLoad?.Cancel();
         _detailLoad?.Dispose();
@@ -215,23 +217,71 @@ public partial class DownloadPage : UserControl
         Need<TextBlock>("DetailTitle").Text = entry.Title;
         Need<TextBlock>("DetailMeta").Text = entry.Description;
         Need<Image>("DetailIcon").Source = entry.Icon;
-        // 详情不是列表卡片里的一块，而是覆盖整个右侧内容区（筛选行、最新版瓦片一起盖住），
-        // 与旧版 0.3.13 的 PCL2 式详情一致。
-        SetDetailSurface(open: true);
-        Need<Grid>("DetailPanel").IsVisible = true;
-        Need<StellariaList>("VanillaList").IsVisible = false;
+
+        var token = _detailToken;
+        var detail = Need<Grid>("DetailPanel");
+        if (detail.IsVisible)
+        {
+            // 已在详情态（防御路径）：直接提交，不重复过场。
+            SetDetailSurface(open: true);
+            Need<StellariaList>("VanillaList").IsVisible = false;
+        }
+        else
+        {
+            // 点击版本：选择内容淡出 → 提交布局 → 详情从右滑入（与内容页转场同一手感）。
+            _detailAnimating = true;
+            try
+            {
+                await FadeListContentOutAsync().ConfigureAwait(true);
+                if (token != _detailToken) return; // 期间被返回/切分类打断：CloseDetail 已提交关闭态
+                // 详情不是列表卡片里的一块，而是覆盖整个右侧内容区（筛选行、最新版瓦片一起盖住），
+                // 与旧版 0.3.13 的 PCL2 式详情一致。
+                SetDetailSurface(open: true);
+                detail.Opacity = 0; // 先压透明再显示，避免入场闪一帧
+                detail.IsVisible = true;
+                Need<StellariaList>("VanillaList").IsVisible = false;
+                await StellariaAnim.EnterAsync(detail, MotionPresets.PageEnter.With(
+                    direction: MotionDirection.FromRight,
+                    distance: DetailEnterTravel,
+                    duration: UiMotion.Scale(DetailEnterDuration),
+                    easing: DetailEnterEasing)).ConfigureAwait(true);
+            }
+            catch (Exception ex) { Trace.WriteLine($"[DownloadDetail] 详情入场过场失败: {ex.Message}"); }
+            finally { _detailAnimating = false; }
+        }
 
         foreach (var kind in LoaderKinds) _picked[kind] = null;
         // 缓存优先：先出本地构建，网络刷新在后台接上；UI 不接触 LoaderBuildCache。
         ApplyOptions(_services.LoaderOptions.ReadCached(entry.Id));
         RefreshDetailState();
 
-        var token = _detailToken;
         _ = LoadBuildsAsync(entry.Id, token);
-        await Task.CompletedTask;
     }
 
-    private void DetailBack_Click(object? sender, RoutedEventArgs e) => CloseDetail(showList: true);
+    private async void DetailBack_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_detailAnimating) return;
+        _detailAnimating = true;
+        try
+        {
+            // 返回：详情淡出 → 提交关闭 → 列表内容从左羽化回来（与进入方向相反）。
+            var detail = Need<Grid>("DetailPanel");
+            await StellariaAnim.ExitAsync(detail, MotionPresets.PageExit.With(
+                direction: MotionDirection.None,
+                distance: 0,
+                duration: UiMotion.Scale(DetailListFadeDuration),
+                fromOpacity: 0)).ConfigureAwait(true);
+            foreach (var target in ListContentTargets()) target.Opacity = 0; // 显示前压透明，避免闪一帧
+            CloseDetail(showList: true);
+            await EnterListContentAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[DownloadDetail] 返回过场失败: {ex.Message}");
+            CloseDetail(showList: true);
+        }
+        finally { _detailAnimating = false; }
+    }
 
     private void CloseDetail(bool showList)
     {
@@ -243,6 +293,43 @@ public partial class DownloadPage : UserControl
         Need<Grid>("DetailPanel").IsVisible = false;
         SetDetailSurface(open: false);
         Need<StellariaList>("VanillaList").IsVisible = showList && Browser.IsVanilla;
+    }
+
+    // ── 详情过场：与页面级内容页转场同一手感（列表 130ms 淡出、详情 320ms 自右 96px 滑入）──
+    private static readonly TimeSpan DetailListFadeDuration = TimeSpan.FromMilliseconds(130);
+    private static readonly TimeSpan DetailEnterDuration = TimeSpan.FromMilliseconds(320);
+    private const double DetailEnterTravel = 96;
+    private static readonly Avalonia.Animation.Easings.Easing DetailEnterEasing =
+        EasingMath.CubicBezier(0.22, 0.61, 0.36, 1);
+    private bool _detailAnimating;
+
+    /// <summary>详情过场时需要联动淡出/淡入的列表内容。</summary>
+    private Control[] ListContentTargets() =>
+        [Need<Panel>("VanillaFilterHost"), Need<Panel>("LatestTilesHost"), Need<StellariaList>("VanillaList")];
+
+    private async Task FadeListContentOutAsync()
+    {
+        // 与首页版本列表离场同一写法（PageExit + 方向 None = 纯淡出）。
+        var fade = MotionPresets.PageExit.With(
+            direction: MotionDirection.None,
+            distance: 0,
+            duration: UiMotion.Scale(DetailListFadeDuration),
+            fromOpacity: 0);
+        var targets = ListContentTargets();
+        await Task.WhenAll(targets.Select(target => StellariaAnim.ExitAsync(target, fade))).ConfigureAwait(true);
+        // 已隐藏，恢复不透明度无视觉影响；下次显示从 1 开始。
+        foreach (var target in targets) target.Opacity = 1;
+    }
+
+    private Task EnterListContentAsync()
+    {
+        // 返回时列表内容从左羽化回来，与内容页"返回"方向一致。
+        var enter = MotionPresets.PageEnter.With(
+            direction: MotionDirection.FromLeft,
+            distance: 24,
+            duration: UiMotion.Scale(TimeSpan.FromMilliseconds(240)),
+            easing: DetailEnterEasing);
+        return Task.WhenAll(ListContentTargets().Select(target => StellariaAnim.EnterAsync(target, enter)));
     }
 
     /// <summary>详情打开时让列表卡片跨满右侧四行，并直接藏掉底下的筛选页签/最新版瓦片。</summary>
