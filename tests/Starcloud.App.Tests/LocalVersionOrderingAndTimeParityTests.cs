@@ -1,7 +1,8 @@
 using System.Globalization;
-using System.Reflection;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
+using Starcloud.Core.Services;
 using Xunit;
 
 namespace Starcloud.App.Tests;
@@ -29,9 +30,7 @@ public sealed class LocalVersionOrderingAndTimeParityTests
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             DateTime? time = timestamp is null ? null
                 : DateTime.ParseExact(timestamp, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            var format = typeof(LocalVersionItem).GetMethod("FormatLastPlayed", BindingFlags.Static | BindingFlags.NonPublic)!;
-            var actual = format.Invoke(null, [time, new DateTime(2026, 11, 12, 0, 5, 0)]);
-            Assert.Equal(expected, Assert.IsType<string>(actual));
+            Assert.Equal(expected, LocalVersionItem.FormatLastPlayed(time, new DateTime(2026, 11, 12, 0, 5, 0)));
         }
         finally { CultureInfo.CurrentCulture = previousCulture; }
     }
@@ -47,15 +46,9 @@ public sealed class LocalVersionOrderingAndTimeParityTests
     }
 
     [Fact]
-    public void Versions_filters_preserve_input_order_independently_of_home_priority()
+    public async Task Versions_filters_preserve_input_order_independently_of_home_priority()
     {
-        // Isolate view-model state with the actual service type; no shared settings or disk writes.
-        var services = (AppServices)Activator.CreateInstance(typeof(AppServices), nonPublic: true)!;
-        services.Settings.LastVersion = "a-match";
-        // 独立 VM：不污染 LauncherUi 的全局状态。
-        var state = new LauncherViewModel(services.SettingsStore, services.Snapshots,
-            services.VersionManagement, services.LaunchCoordinator,
-            services.Initialization, services.AccountAvatars);
+        // 独立 VM：契约 fake 驱动公开 API，不污染 LauncherUi 的全局状态，也不写磁盘。
         LocalVersionItem[] scanned =
         [
             Item("m-match", "packs", false, false),
@@ -63,10 +56,13 @@ public sealed class LocalVersionOrderingAndTimeParityTests
             Item("z-other", null, true, false),
             Item("b-match", "packs", false, false),
         ];
-        typeof(LauncherViewModel).GetField("_installed", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(state, scanned);
-        typeof(LauncherViewModel).GetMethod("ApplyFilters", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(state, null);
+        var settings = new FakeSettingsStore(new LauncherSettings { LastVersion = "a-match" });
+        var snapshot = new FakeSnapshotService(new LauncherSnapshot(
+            "unused", ["unused"], scanned, [], "a-match", "microsoft", "installed", null));
+        var state = new LauncherViewModel(settings, snapshot, new FakeVersionManagement(),
+            new FakeLaunchCoordinator(), new FakeInitialization(), new FakeAvatarService());
+
+        await state.InitializeAsync();
 
         Assert.Equal(scanned, state.FilteredVersions);
         Assert.Equal(new[] { "z-other", "a-match", "m-match", "b-match" }, state.HomeVersions.Select(i => i.Id));
@@ -85,4 +81,54 @@ public sealed class LocalVersionOrderingAndTimeParityTests
 
     private static LocalVersionItem Item(string id, string? category, bool pinned, bool favorite) =>
         new(id, "unused", "vanilla", "release", null, category, false, 0, null, pinned, favorite, null, null);
+
+    // 与 LauncherViewModelContractTests 相同形状的契约 fake（private 嵌套类无法跨文件复用）。
+    private sealed class FakeSettingsStore(LauncherSettings settings) : ISettingsStore
+    {
+        public LauncherSettings Current { get; } = settings;
+        public event Action? Changed;
+        public Task<LauncherSettings> ReadAsync() => Task.FromResult(Current);
+        public Task UpdateAsync(Action<LauncherSettings> update) { update(Current); Changed?.Invoke(); return Task.CompletedTask; }
+        public Task SaveSelectionAsync(string root, string instanceId) => Task.CompletedTask;
+        public Task SelectAccountAsync(string mode, string? uuid) => Task.CompletedTask;
+        public Task ChangeDirectoryAsync(string path) => Task.CompletedTask;
+        public Task SetHomeModeAsync(string mode) => Task.CompletedTask;
+    }
+
+    private sealed class FakeSnapshotService(LauncherSnapshot snapshot) : IVersionSnapshotService
+    {
+        public Task<LauncherSnapshot> GetAsync() => Task.FromResult(snapshot);
+    }
+
+    private sealed class FakeVersionManagement : IVersionManagementService
+    {
+        public Task DeleteAsync(LocalVersionItem item) => Task.CompletedTask;
+        public Task<VersionProfile> ReadProfileAsync(LocalVersionItem item) => Task.FromResult(new VersionProfile());
+        public Task UpdateProfileAsync(LocalVersionItem item, Action<VersionProfile> update) => Task.CompletedTask;
+        public Task SetFlagAsync(LocalVersionItem item, bool favorite) => Task.CompletedTask;
+        public Task<PreflightReport> CheckFilesAsync(LocalVersionItem item) => Task.FromResult(new PreflightReport());
+        public Task RepairFilesAsync(LocalVersionItem item, IProgress<BatchProgress> progress, CancellationToken ct) => Task.CompletedTask;
+        public Task<LocalVersionOperationSource> CaptureLocalVersionOperationAsync(LocalVersionItem item) => throw new NotSupportedException();
+        public Task ApplyLocalVersionOperationAsync(LocalVersionOperationSource source, string newId,
+            bool copy, bool copyContent, bool confirmed) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeLaunchCoordinator : ILaunchCoordinator
+    {
+        public event Action<LocalVersionItem, int, string>? GameExited;
+        public Task<LaunchStarted> LaunchAsync(LocalVersionItem item, string mode, string? uuid,
+            IProgress<string> progress, CancellationToken ct) => Task.FromResult(new LaunchStarted(1234, true));
+    }
+
+    private sealed class FakeInitialization : IAppInitialization
+    {
+        public void RetryInitialization() { }
+        public Task InitializeAsync() => Task.CompletedTask;
+        public Task ShutdownAsync() => Task.CompletedTask;
+    }
+
+    private sealed class FakeAvatarService : IAccountAvatarService
+    {
+        public Task<byte[]?> ReadHeadAsync(StoredAccount? account) => Task.FromResult<byte[]?>(null);
+    }
 }

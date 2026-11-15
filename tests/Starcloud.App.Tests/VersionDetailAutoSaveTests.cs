@@ -218,7 +218,8 @@ public sealed class VersionDetailAutoSaveTests
         {
             var mode = page.FindControl<Control>("JavaModeInput")!;
             // The parent migration replaces ComboBox with RadioButtons; both expose SelectedIndex.
-            mode.GetType().GetProperty("SelectedIndex")!.SetValue(mode, 1);
+            if (mode is Avalonia.Controls.Primitives.SelectingItemsControl selectable) selectable.SelectedIndex = 1;
+            else Assert.IsAssignableFrom<Stellaria.Controls.Controls.RadioButtons>(mode).SelectedIndex = 1;
             Assert.NotNull(Field("_autoSaveDelay").GetValue(page));
             Field("_working").SetValue(page, true);
             Assert.False(await page.FlushAutoSaveAsync());
@@ -308,8 +309,7 @@ public sealed class VersionDetailAutoSaveTests
     private static TextBox Text(VersionDetailPage page, string name) => page.FindControl<TextBox>(name)!;
     private static TextBlock TextBlock(VersionDetailPage page, string name) => page.FindControl<TextBlock>(name)!;
     private static FieldInfo Field(string name) => typeof(VersionDetailPage).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static SemaphoreSlim DiskGate() => (SemaphoreSlim)typeof(AppServices)
-        .GetField("_diskGate", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(AppServices.Instance)!;
+    private static SemaphoreSlim DiskGate() => AppServices.Instance.Data.Gate;
     private static async Task Until(Func<bool> predicate)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

@@ -385,8 +385,7 @@ public sealed class MainWindowAutoSaveNavigationTests
     }
     private static Task<bool>? NavigationInFlight(MainWindow window) =>
         (Task<bool>?)typeof(MainWindow).GetField("_shellNavigation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window);
-    private static SemaphoreSlim DiskGate() => (SemaphoreSlim)typeof(AppServices)
-        .GetField("_diskGate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(AppServices.Instance)!;
+    private static SemaphoreSlim DiskGate() => AppServices.Instance.Data.Gate;
     private static async Task<IDisposable> HoldDiskAsync()
     {
         var gate = DiskGate();
