@@ -48,4 +48,15 @@ public interface IVersionInstallCoordinator
         VersionInstallRequest request,
         IProgress<BatchProgress>? progress = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// 只安装/挂接一个加载器到已存在的原版版本；供整合包导入等“先解包、后装依赖”的流程复用。
+    /// Fabric/Quilt 直接写到 targetInstanceId（为空则生成标准 id）；Forge/NeoForge 返回 installer 产物 id。
+    /// </summary>
+    Task<VersionInstallResult> InstallLoaderAsync(
+        string mcVersion,
+        LoaderSelection loader,
+        string? targetInstanceId = null,
+        IProgress<BatchProgress>? progress = null,
+        CancellationToken ct = default);
 }

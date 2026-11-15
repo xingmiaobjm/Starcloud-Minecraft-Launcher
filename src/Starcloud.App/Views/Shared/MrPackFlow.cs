@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Starcloud.App.Services;
+using Starcloud.Core.Application.Contracts;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;
 
@@ -71,7 +72,7 @@ public static class MrPackFlow
         try
         {
             return await Task.Run(() => InstallPackageAsync(packPath, targetId, settings, services.Download, services.Manifest,
-                services.Installer, services.Java, progress, operation.Token), operation.Token);
+                services.VersionInstall, progress, operation.Token), operation.Token);
         }
         finally { busy = false; progressDialog.Close(); await shown; }
     }
@@ -88,7 +89,7 @@ public static class MrPackFlow
 
     // Publish a discoverable instance only after files and its actual parent have installed.
     public static async Task<string> InstallPackageAsync(string packPath, string targetId, LauncherSettings settings,
-        DownloadService download, ManifestService manifest, InstallerService installer, JavaService java,
+        DownloadService download, ManifestService manifest, IVersionInstallCoordinator install,
         IProgress<BatchProgress>? progress = null, CancellationToken ct = default)
     {
         if (!InstanceLayout.IsValidVersionId(targetId)) throw new ArgumentException("无效的实例名称。", nameof(targetId));
@@ -107,26 +108,36 @@ public static class MrPackFlow
             staging = Path.Combine(versions, ".starcloud-import-" + Guid.NewGuid().ToString("N"));
             var result = await packs.InstallAsync(packPath, settings, staging, progress: progress, ct: ct);
             var game = result.GameVersion;
-            if (!installer.IsInstalled(settings.DotMinecraft, game))
+            if (!install.IsInstalled(settings.DotMinecraft, game))
             {
                 var entry = (await manifest.GetManifestAsync(false, ct)).Versions.FirstOrDefault(v => v.Id == game)
                     ?? throw new InvalidDataException($"官方版本清单中没有整合包需要的 Minecraft {game}。");
-                await installer.InstallVanillaAsync(game, entry.Url, settings, progress, ct);
-                if (!installer.IsInstalled(settings.DotMinecraft, game)) throw new IOException("Minecraft 依赖安装不完整。");
+                await install.InstallAsync(new VersionInstallRequest(game, entry.Url, InstanceId: game), progress, ct);
+                if (!install.IsInstalled(settings.DotMinecraft, game)) throw new IOException("Minecraft 依赖安装不完整。");
                 VersionVisibility.MarkDependency(settings.DotMinecraft, game);
             }
             var parent = game;
             if (result.Dependencies.TryGetValue("fabric-loader", out var fabric))
             {
                 parent = $"fabric-loader-{fabric}-{game}";
-                if (!installer.IsInstalled(settings.DotMinecraft, parent))
-                { await installer.InstallFabricCompatibleAsync(game, fabric, settings, progress, ct, targetId: parent); VersionVisibility.MarkDependency(settings.DotMinecraft, parent); }
+                if (!install.IsInstalled(settings.DotMinecraft, parent))
+                {
+                    var loader = await install.InstallLoaderAsync(game,
+                        new LoaderSelection("fabric", fabric), parent, progress, ct);
+                    parent = loader.LoaderId ?? parent;
+                    VersionVisibility.MarkDependency(settings.DotMinecraft, parent);
+                }
             }
             else if (result.Dependencies.TryGetValue("quilt-loader", out var quilt))
             {
                 parent = $"quilt-loader-{quilt}-{game}";
-                if (!installer.IsInstalled(settings.DotMinecraft, parent))
-                { await installer.InstallQuiltAsync(game, quilt, settings, progress, ct); VersionVisibility.MarkDependency(settings.DotMinecraft, parent); }
+                if (!install.IsInstalled(settings.DotMinecraft, parent))
+                {
+                    var loader = await install.InstallLoaderAsync(game,
+                        new LoaderSelection("quilt", quilt), parent, progress, ct);
+                    parent = loader.LoaderId ?? parent;
+                    VersionVisibility.MarkDependency(settings.DotMinecraft, parent);
+                }
             }
             else if (result.Dependencies.ContainsKey("forge") || result.Dependencies.ContainsKey("neoforge"))
             {
@@ -134,17 +145,16 @@ public static class MrPackFlow
                 build ??= result.Dependencies["neoforge"];
                 var predicted = forge ? $"{game}-forge-{build}" : $"neoforge-{build}";
                 parent = predicted;
-                if (!installer.IsInstalled(settings.DotMinecraft, parent))
+                if (!install.IsInstalled(settings.DotMinecraft, parent))
                 {
-                    var version = await installer.LoadVersionAsync(settings.DotMinecraft, game);
-                    var major = JavaRequirement.Resolve(game, version.JavaVersion);
-                    var url = forge ? ForgeInstallerService.ForgeInstallerUrl(game, build) : ForgeInstallerService.NeoForgeInstallerUrl(game, build);
-                    parent = await new ForgeInstallerService(download, java).InstallViaInstallerAsync(url, game, major, settings, progress, ct) ?? predicted;
-                    if (installer.IsInstalled(settings.DotMinecraft, parent)) VersionVisibility.MarkDependency(settings.DotMinecraft, parent);
+                    var loader = await install.InstallLoaderAsync(game,
+                        new LoaderSelection(forge ? "forge" : "neoforge", build), null, progress, ct);
+                    parent = loader.LoaderId ?? predicted;
+                    if (install.IsInstalled(settings.DotMinecraft, parent)) VersionVisibility.MarkDependency(settings.DotMinecraft, parent);
                 }
             }
             ct.ThrowIfCancellationRequested();
-            if (!installer.IsInstalled(settings.DotMinecraft, parent)) throw new IOException($"依赖版本 {parent} 没有安装完成，整合包未标记为安装成功。");
+            if (!install.IsInstalled(settings.DotMinecraft, parent)) throw new IOException($"依赖版本 {parent} 没有安装完成，整合包未标记为安装成功。");
             var json = JsonSerializer.Serialize(new { id = targetId, inheritsFrom = parent, type = "release" });
             await File.WriteAllTextAsync(Path.Combine(staging, targetId + ".json"), json, ct);
             ct.ThrowIfCancellationRequested();

@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views;
 using Starcloud.App.Views.Shared;
+using Starcloud.Core.Application.Services;
 using Starcloud.Core.Services;
 using Xunit;
 
@@ -130,8 +131,14 @@ public sealed class LauncherPageParityImportTests
             Write(archive, "client-overrides/config/example.txt", "client");
             Write(archive, "server-overrides/server.properties", "server-only");
         }
-        public Task<string> Install(string name, CancellationToken ct = default) => MrPackFlow.InstallPackageAsync(
-            _pack, name, _settings, _download, new ManifestService(_download), new InstallerService(_download), new JavaService(_download), ct: ct);
+        public Task<string> Install(string name, CancellationToken ct = default)
+        {
+            var installer = new InstallerService(_download);
+            var coordinator = new VersionInstallCoordinator(() => _settings, installer,
+                new ForgeInstallerService(_download, new JavaService(_download)));
+            return MrPackFlow.InstallPackageAsync(
+                _pack, name, _settings, _download, new ManifestService(_download), coordinator, ct: ct);
+        }
         private static void Write(ZipArchive archive, string path, string text)
         { using var writer = new StreamWriter(archive.CreateEntry(path).Open()); writer.Write(text); }
         public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }

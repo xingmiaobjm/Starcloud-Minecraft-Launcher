@@ -40,10 +40,29 @@ public sealed class VersionInstallCoordinator(
 
         await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, progress, ct);
 
+        string? loaderId = null;
+        if (request.Loader is { } loader)
+            loaderId = (await InstallLoaderAsync(mcVersion, loader, instanceId, progress, ct)).LoaderId;
+
+        return new VersionInstallResult(instanceId, loaderId);
+    }
+
+    public async Task<VersionInstallResult> InstallLoaderAsync(
+        string mcVersion,
+        LoaderSelection loader,
+        string? targetInstanceId = null,
+        IProgress<BatchProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        var current = settings();
+        var dotMc = current.DotMinecraft;
+        if (!installer.IsInstalled(dotMc, mcVersion))
+            throw new InvalidOperationException($"原版 {mcVersion} 尚未安装，无法挂加载器。");
+
         var javaMajor = 8;
         try
         {
-            var version = await installer.LoadVersionAsync(dotMc, instanceId, ct);
+            var version = await installer.LoadVersionAsync(dotMc, mcVersion, ct);
             javaMajor = JavaRequirement.Resolve(mcVersion, version.JavaVersion);
         }
         catch
@@ -51,44 +70,52 @@ public sealed class VersionInstallCoordinator(
             // 读取失败按 Java 8 兜底；Forge/NeoForge 安装器会自行补齐运行时。
         }
 
-        string? loaderId = null;
-        if (request.Loader is { } loader)
+        switch (loader.Kind.ToLowerInvariant())
         {
-            switch (loader.Kind.ToLowerInvariant())
+            case "fabric":
             {
-                case "fabric":
-                    await installer.InstallFabricCompatibleAsync(mcVersion, loader.Version,
-                        current, progress, ct, targetId: instanceId);
-                    loaderId = instanceId;
-                    break;
-                case "legacyfabric":
-                    await installer.InstallLegacyFabricAsync(mcVersion, loader.Version,
-                        current, progress, ct, targetId: instanceId);
-                    loaderId = instanceId;
-                    break;
-                case "quilt":
-                    await installer.InstallQuiltAsync(mcVersion, loader.Version,
-                        current, progress, ct, targetId: instanceId);
-                    loaderId = instanceId;
-                    break;
-                case "forge":
-                    loaderId = await forge.InstallViaInstallerAsync(
-                        ForgeInstallerService.ForgeInstallerUrl(mcVersion, loader.Version),
-                        mcVersion, javaMajor, current, progress, ct);
-                    AttachLoader(dotMc, mcVersion, loader.Version, loaderId, instanceId, isNeoForge: false);
-                    break;
-                case "neoforge":
-                    loaderId = await forge.InstallViaInstallerAsync(
-                        ForgeInstallerService.NeoForgeInstallerUrl(mcVersion, loader.Version),
-                        mcVersion, javaMajor, current, progress, ct);
-                    AttachLoader(dotMc, mcVersion, loader.Version, loaderId, instanceId, isNeoForge: true);
-                    break;
-                default:
-                    throw new InvalidOperationException($"不支持的加载器：{loader.Kind}");
+                var id = targetInstanceId ?? $"fabric-loader-{loader.Version}-{mcVersion}";
+                await installer.InstallFabricCompatibleAsync(mcVersion, loader.Version,
+                    current, progress, ct, targetId: id);
+                return new VersionInstallResult(id, id);
             }
+            case "legacyfabric":
+            {
+                var id = targetInstanceId ?? $"fabric-loader-{loader.Version}-{mcVersion}";
+                await installer.InstallLegacyFabricAsync(mcVersion, loader.Version,
+                    current, progress, ct, targetId: id);
+                return new VersionInstallResult(id, id);
+            }
+            case "quilt":
+            {
+                var id = targetInstanceId ?? $"quilt-loader-{loader.Version}-{mcVersion}";
+                await installer.InstallQuiltAsync(mcVersion, loader.Version,
+                    current, progress, ct, targetId: id);
+                return new VersionInstallResult(id, id);
+            }
+            case "forge":
+            {
+                var installed = await forge.InstallViaInstallerAsync(
+                    ForgeInstallerService.ForgeInstallerUrl(mcVersion, loader.Version),
+                    mcVersion, javaMajor, current, progress, ct);
+                if (targetInstanceId is { Length: > 0 })
+                    AttachLoader(dotMc, mcVersion, loader.Version, installed, targetInstanceId, isNeoForge: false);
+                var loaderId = installed ?? $"{mcVersion}-forge-{loader.Version}";
+                return new VersionInstallResult(targetInstanceId ?? mcVersion, loaderId);
+            }
+            case "neoforge":
+            {
+                var installed = await forge.InstallViaInstallerAsync(
+                    ForgeInstallerService.NeoForgeInstallerUrl(mcVersion, loader.Version),
+                    mcVersion, javaMajor, current, progress, ct);
+                if (targetInstanceId is { Length: > 0 })
+                    AttachLoader(dotMc, mcVersion, loader.Version, installed, targetInstanceId, isNeoForge: true);
+                var loaderId = installed ?? $"neoforge-{loader.Version}";
+                return new VersionInstallResult(targetInstanceId ?? mcVersion, loaderId);
+            }
+            default:
+                throw new InvalidOperationException($"不支持的加载器：{loader.Kind}");
         }
-
-        return new VersionInstallResult(instanceId, loaderId);
     }
 
     private void AttachLoader(string dotMc, string mcVersion, string build, string? installed,
