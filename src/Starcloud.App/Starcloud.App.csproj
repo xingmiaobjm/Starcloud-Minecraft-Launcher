@@ -47,6 +47,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AppServicesKernelScope.Tests" />
     <InternalsVisibleTo Include="PluginsPageScope.Tests" />
+    <InternalsVisibleTo Include="Starcloud.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>
