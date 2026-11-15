@@ -54,12 +54,14 @@ public sealed class KernelHost : IKernel
     private readonly ServiceRegistry _services;
     private readonly ContributionRegistry _contributions = new();
     private readonly KernelOptions _options;
-    private string _activating = "";
+    // AsyncLocal 而不是单个字符串：插件 A 在 Initialize 里懒激活 B 时，
+    // B 的 provider 归属必须只在 B 的异步流里生效，返回 A 后恢复成 A。
+    private readonly AsyncLocal<string?> _activating = new();
 
     public KernelHost(KernelOptions options)
     {
         _options = options;
-        _services = new ServiceRegistry(() => _activating);
+        _services = new ServiceRegistry(() => _activating.Value ?? "");
         Events = new EventBus(message => LauncherLog.Write("kernel", message));
     }
 
@@ -114,7 +116,14 @@ public sealed class KernelHost : IKernel
 
     public async Task StopAsync(CancellationToken ct = default)
     {
-        foreach (var runtime in Plugins.Reverse().Where(p => p.State == PluginState.Active))
+        // 依赖拓扑倒序：依赖者先停，被依赖者后停。注册顺序不能保证这一点。
+        var active = Plugins.Where(p => p.State == PluginState.Active).ToList();
+        var depth = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var runtime in active)
+            _ = DependencyDepth(runtime, depth, []);
+        foreach (var runtime in active
+                     .OrderByDescending(p => depth.GetValueOrDefault(p.Descriptor.Id))
+                     .ThenByDescending(p => _plugins.IndexOf(p)))
             await DeactivateAsync(runtime.Descriptor.Id, ct);
     }
 
@@ -153,11 +162,9 @@ public sealed class KernelHost : IKernel
 
         var stopwatch = Stopwatch.StartNew();
         var context = new PluginContext(this, runtime.Descriptor, _options);
-        lock (_gate)
-        {
-            _contexts[pluginId] = context;
-            _activating = pluginId;
-        }
+        var previousProvider = _activating.Value;
+        lock (_gate) _contexts[pluginId] = context;
+        _activating.Value = pluginId;
         try
         {
             var plugin = _factories[pluginId](context);
@@ -172,12 +179,30 @@ public sealed class KernelHost : IKernel
         }
         catch (Exception ex)
         {
+            // 失败激活不能留 ghost service/contribution/subscription：
+            // 这些注册没有 Active 插件可停用，正常 Deactivate 路径也进不来。
+            try
+            {
+                if (_instances.TryGetValue(pluginId, out var created))
+                {
+                    context.BeginShutdown();
+                    await created.ShutdownAsync(CancellationToken.None);
+                }
+            }
+            catch { /* 清理失败不掩盖原始激活错误 */ }
+            _contributions.RemoveByPlugin(pluginId);
+            _services.RemoveByProvider(pluginId);
+            lock (_gate)
+            {
+                _instances.Remove(pluginId);
+                _contexts.Remove(pluginId);
+            }
             Fail(runtime, ex.Message);
             return false;
         }
         finally
         {
-            lock (_gate) _activating = "";
+            _activating.Value = previousProvider;
             PluginChanged?.Invoke(runtime);
         }
     }
@@ -234,7 +259,21 @@ public sealed class KernelHost : IKernel
     public PluginRuntime? ProviderOf(Type contract)
     {
         lock (_gate)
-            return _plugins.FirstOrDefault(p => p.Descriptor.Provides.Contains(contract));
+            // 后注册优先，和服务注册表“同级后注册赢”保持同一语义。
+            return _plugins.LastOrDefault(p => p.Descriptor.Provides.Contains(contract));
+    }
+
+    private int DependencyDepth(PluginRuntime runtime, Dictionary<string, int> memo, HashSet<string> visiting)
+    {
+        if (memo.TryGetValue(runtime.Descriptor.Id, out var known)) return known;
+        if (!visiting.Add(runtime.Descriptor.Id)) return 0;
+        var depth = 0;
+        foreach (var dependency in runtime.Descriptor.Depends.Keys)
+            if (Find(dependency) is { } dep)
+                depth = Math.Max(depth, 1 + DependencyDepth(dep, memo, visiting));
+        visiting.Remove(runtime.Descriptor.Id);
+        memo[runtime.Descriptor.Id] = depth;
+        return depth;
     }
 
     // ── 内部 ──

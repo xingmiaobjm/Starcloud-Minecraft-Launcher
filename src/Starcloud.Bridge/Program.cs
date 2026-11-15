@@ -59,10 +59,13 @@ public static class Program
     private static SelfUpdateService _selfUpdate = null!;
     private static SearchTranslationService _translation = null!;
     private static NovaService _nova = null!;
+    private static NovaActionLog _novaLog = null!;
     private static PluginHost _pluginHost = null!;
     private static Task? _novaTask;
     private static readonly object NovaGate = new();
-    private static readonly ConcurrentDictionary<string, NovaPlan> PendingNovaPlans = new();
+    private sealed record PendingNovaPlan(NovaPlan Plan, DateTime CreatedAt);
+    private static readonly ConcurrentDictionary<string, PendingNovaPlan> PendingNovaPlans = new();
+    private static readonly TimeSpan PendingPlanTtl = TimeSpan.FromMinutes(10);
     private static readonly ConcurrentDictionary<int, GameSession> Sessions = new();
     private static int _nextSessionId;
     private static Task? _installTask;
@@ -144,6 +147,7 @@ public static class Program
         var conflicts = new ModConflictService();
         var novaPermissions = new NovaPermissionStore();
         var novaLog = new NovaActionLog();
+        _novaLog = novaLog;
         var novaMoments = new NovaMomentsService();
         var novaInvites = new NovaInviteService(
             _installer, _manifest, _java, _launcher, _download, AgentJarPath);
@@ -1383,16 +1387,23 @@ public static class Program
             case "nova.plan.execute":
             {
                 var planId = p.GetProperty("id").GetString()!;
-                if (!PendingNovaPlans.TryRemove(planId, out var plan))
+                if (!PendingNovaPlans.TryRemove(planId, out var pending))
                     throw new Exception("确认清单已失效，请重新生成");
-                var message = await plan.ExecuteAsync(CancellationToken.None);
+                if (DateTime.UtcNow - pending.CreatedAt > PendingPlanTtl)
+                {
+                    _novaLog.LogCancelled(pending.Plan);
+                    throw new Exception("确认清单已过期，请重新生成");
+                }
+                // 与 App 共用 NovaActionLog：执行/取消/失败都落审计，不再裸调 ExecuteAsync。
+                var message = await _novaLog.ExecuteConfirmedAsync(pending.Plan);
                 return new { ok = true, message };
             }
 
             case "nova.plan.discard":
             {
                 var planId = p.GetProperty("id").GetString()!;
-                PendingNovaPlans.TryRemove(planId, out _);
+                if (PendingNovaPlans.TryRemove(planId, out var discarded))
+                    _novaLog.LogCancelled(discarded.Plan);
                 return new { ok = true };
             }
 
@@ -3866,9 +3877,14 @@ public static class Program
                                    full = reply;
                                    if (reply.Plan is { } plan)
                                    {
+                                       var now = DateTime.UtcNow;
+                                       foreach (var stale in PendingNovaPlans
+                                                    .Where(kv => now - kv.Value.CreatedAt > PendingPlanTtl)
+                                                    .Select(kv => kv.Key).ToList())
+                                           PendingNovaPlans.TryRemove(stale, out _);
                                        if (PendingNovaPlans.Count > 20)
                                            PendingNovaPlans.Clear();
-                                       PendingNovaPlans[plan.Id] = plan;
+                                       PendingNovaPlans[plan.Id] = new PendingNovaPlan(plan, now);
                                    }
                                },
                                onToolStarted: tool =>

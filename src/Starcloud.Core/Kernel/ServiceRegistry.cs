@@ -56,13 +56,19 @@ public sealed class ServiceRegistry : IServiceRegistry
         if (!contract.IsInterface)
             throw new KernelException($"契约必须是接口：{contract.Name}（契约按能力切，不按具体类切）");
         lock (_gate)
-            _entries.Add(new RegisteredService(contract, _currentProvider(), priority, instance));
+            _entries.Add(new RegisteredService(contract, Provider(), priority, instance));
     }
 
     public void AddBuiltin(Type serviceType, object instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
-        lock (_gate) _entries.Add(new RegisteredService(serviceType, "kernel", 0, instance));
+        lock (_gate) _entries.Add(new RegisteredService(serviceType, Provider(), 0, instance));
+    }
+
+    private string Provider()
+    {
+        var provider = _currentProvider();
+        return string.IsNullOrWhiteSpace(provider) ? "kernel" : provider;
     }
 
     public T Get<T>() where T : class

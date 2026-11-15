@@ -261,6 +261,102 @@ public class KernelTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Fact]
+    public async Task 插件激活失败_清理已注册的契约与贡献()
+    {
+        var kernel = NewKernel(out var dir);
+        try
+        {
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "p.fail",
+                Name = "失败插件",
+                Kind = PluginKind.Engine,
+                Provides = [typeof(IPing)],
+            }, ctx => new FixedPlugin(() =>
+            {
+                ctx.Services.Add<IPing>(new Ping("ghost"));
+                ctx.Contributions.Add(new Contribution(ContributionKind.Page, "p.fail", "ghost.page"));
+                throw new InvalidOperationException("初始化炸了");
+            }));
+
+            await kernel.StartAsync();
+
+            var runtime = Assert.Single(kernel.Plugins);
+            Assert.Equal(PluginState.Failed, runtime.State);
+            Assert.False(kernel.TryGet<IPing>(out _));
+            Assert.Empty(kernel.Services.Snapshot);
+            Assert.Empty(kernel.Contributions.Of(ContributionKind.Page));
+            Assert.Throws<KernelException>(() => kernel.Get<IPing>());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task 嵌套懒激活_服务归属恢复为外层插件()
+    {
+        var kernel = NewKernel(out var dir);
+        try
+        {
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "b.lazy",
+                Name = "懒插件",
+                Kind = PluginKind.Engine,
+                Activation = PluginActivation.Lazy,
+                Provides = [typeof(IPing)],
+            }, ctx => new FixedPlugin(() => ctx.Services.Add<IPing>(new Ping("b"), priority: 50)));
+
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "a.outer",
+                Name = "外层插件",
+                Kind = PluginKind.Engine,
+            }, ctx => new FixedPlugin(() =>
+            {
+                // 触发 B 懒激活；返回后 A 再注册，归属必须仍是 a.outer。
+                _ = ctx.Kernel.Get<IPing>();
+                ctx.Services.Add<IPing>(new Ping("a"), priority: 60);
+            }));
+
+            await kernel.StartAsync();
+            Assert.Equal("a", kernel.Get<IPing>().Say());
+
+            await kernel.DeactivateAsync("a.outer");
+            Assert.Equal("b", kernel.Get<IPing>().Say());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task 停止顺序_依赖者先于被依赖者()
+    {
+        var kernel = NewKernel(out var dir);
+        try
+        {
+            var order = new List<string>();
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "dependent",
+                Name = "依赖者",
+                Kind = PluginKind.Engine,
+                Depends = new Dictionary<string, string> { ["dependency"] = "^1.0.0" },
+            }, _ => new FixedPlugin(() => order.Add("dependent.start"), () => order.Add("dependent.stop")));
+            kernel.Register(new PluginDescriptor
+            {
+                Id = "dependency",
+                Name = "被依赖者",
+                Kind = PluginKind.Engine,
+            }, _ => new FixedPlugin(() => order.Add("dependency.start"), () => order.Add("dependency.stop")));
+
+            await kernel.StartAsync();
+            await kernel.StopAsync();
+
+            Assert.Equal(["dependency.start", "dependent.start", "dependent.stop", "dependency.stop"], order);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // ── 测试用插件 ──
 
     private static PluginDescriptor Plugin(string id, PluginKind kind, List<string> order) => new()
