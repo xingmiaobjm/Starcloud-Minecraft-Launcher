@@ -1,14 +1,12 @@
-// 第三方（Yggdrasil / 皮肤站）登录令牌持久化：DPAPI 加密落盘，重启后免重登。
+// 第三方（Yggdrasil / 皮肤站）登录令牌持久化：加密落盘，重启后免重登。
 //
-// 与 MicrosoftTokenStore 同一套保护级别（CurrentUser DPAPI），但保护对象是
+// 与 MicrosoftTokenStore 同一套保护级别（Windows DPAPI；其它平台 AES-GCM），但保护对象是
 // 皮肤站的 access_token：第三方登录本无 refresh_token，令牌由皮肤站签发、
 // 有效期各站不一（常见 14~30 天），过期后仍需重新登录一次。
 //
 // 生命周期由 AccountService 接线：外部账号线程的 SetSession 时写入、删除账号时清除、
 // 内存会话缺失时惰性恢复（GetSession）。
 
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace Starcloud.Core.Services;
@@ -91,38 +89,9 @@ public static class ExternalTokenStore
             new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    // ── 加密（Windows: DPAPI；其他平台: 仅编码） ──
+    // ── 加密：Windows DPAPI；其它平台 AES-GCM + 用户级密钥文件 ──
 
-    private static string Protect(string plain)
-    {
-        var bytes = Encoding.UTF8.GetBytes(plain);
-        if (OperatingSystem.IsWindows())
-        {
-            var encrypted = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
-            return "dpapi:" + Convert.ToBase64String(encrypted);
-        }
-        return "plain:" + Convert.ToBase64String(bytes);
-    }
+    private static string Protect(string plain) => TokenProtector.Protect(plain);
 
-    private static string? Unprotect(string stored)
-    {
-        try
-        {
-            if (stored.StartsWith("dpapi:", StringComparison.Ordinal))
-            {
-                // DPAPI 只在 Windows 上存在：跨平台构建时这里必须有显式守卫，
-                // 否则 CA1416 会报警（读取端原来漏了，写入端有）。
-                if (!OperatingSystem.IsWindows()) return null;
-                var bytes = Convert.FromBase64String(stored["dpapi:".Length..]);
-                return Encoding.UTF8.GetString(ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser));
-            }
-            if (stored.StartsWith("plain:", StringComparison.Ordinal))
-                return Encoding.UTF8.GetString(Convert.FromBase64String(stored["plain:".Length..]));
-            return null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static string? Unprotect(string stored) => TokenProtector.Unprotect(stored);
 }

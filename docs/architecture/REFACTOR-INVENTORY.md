@@ -18,6 +18,7 @@
 | 版本详情 | 文件校验/profile 读写走 `IVersionManagementService` |
 | Kernel | 失败激活清理、`AsyncLocal` 归属、依赖拓扑停止、`ProviderOf` 优先级、异步 `Get/TryGet/GetAll`、`Depends` 版本范围 |
 | HITL | Bridge 计划走 `ExecuteConfirmedAsync`；工具有 TTL 与审计；插件宿主只读；Auto/Full 显式确认；自动执行写审计 |
+| 令牌保护 | Windows 用 DPAPI；其它平台用 AES-GCM + 用户级密钥文件（Unix 0600），旧 `plain:` 可迁移 |
 | 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容与账户新增契约 fake |
 
 仍未完成（按优先级）：
@@ -28,7 +29,7 @@
 | 其它页面 | `SettingsPage`、`FriendsPage`、`NovaPage`、`ProjectionManagerPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
 | `AppServices` 初始化编排 | 仍在 `InitializeCoreAsync`，尚未拆成独立 `AppBootstrap` |
 | 账户/设置事件 | `SettingsChanged` 仍有页面直接订阅 |
-| 跨平台 | 非 Windows 令牌仍是 Base64；录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建 |
+| 跨平台 | 录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建；macOS/Linux 真机未验证 |
 | 页面注入 | `MainWindow` 仍用无参页面构造，未做完整构造函数注入 |
 | 测试反射 | `_diskGate`、`Settings` 仍有反射访问 |
 

@@ -2,12 +2,11 @@
 // 也不在 UI 展示。access_token 是否落盘由设置「加密保存正版登录令牌」控制（默认开）。
 //
 // 规则：
-//   · Windows 上用 DPAPI（CurrentUser）加密后落盘；其他平台退化为 Base64（桌面主战场是 Windows）
+//   · Windows 用 DPAPI（CurrentUser）；其它平台用 AES-GCM + 用户级密钥文件（Unix 0600）
 //   · 有效期 30 天（从最近一次完整登录算起）；过期条目在读取时惰性清理
 //   · 每次刷新只轮换 token，不改 saved_at —— 30 天是从“最后一次手动登录”起算
 //   · 删除账户 / 刷新失败时立即清掉，避免拿废 token 反复重试
 
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -230,37 +229,9 @@ public static class MicrosoftTokenStore
         }
     }
 
-    // ── 加密（Windows: DPAPI；其他平台: 仅编码，便于跨平台编译/运行） ──
+    // ── 加密：Windows DPAPI；其它平台 AES-GCM + 用户级密钥文件 ──
 
-    private static string Protect(string plain)
-    {
-        var bytes = Encoding.UTF8.GetBytes(plain);
-        if (OperatingSystem.IsWindows())
-        {
-            var encrypted = ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser);
-            return "dpapi:" + Convert.ToBase64String(encrypted);
-        }
-        return "plain:" + Convert.ToBase64String(bytes);
-    }
+    private static string Protect(string plain) => TokenProtector.Protect(plain);
 
-    private static string? Unprotect(string stored)
-    {
-        try
-        {
-            if (stored.StartsWith("dpapi:", StringComparison.Ordinal))
-            {
-                if (!OperatingSystem.IsWindows()) return null;
-                var bytes = ProtectedData.Unprotect(
-                    Convert.FromBase64String(stored[6..]), null, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(bytes);
-            }
-            if (stored.StartsWith("plain:", StringComparison.Ordinal))
-                return Encoding.UTF8.GetString(Convert.FromBase64String(stored[6..]));
-        }
-        catch (Exception ex)
-        {
-            LauncherLog.Write("auth", $"读取正版登录凭证失败：{ex.Message}");
-        }
-        return null;
-    }
+    private static string? Unprotect(string stored) => TokenProtector.Unprotect(stored);
 }
