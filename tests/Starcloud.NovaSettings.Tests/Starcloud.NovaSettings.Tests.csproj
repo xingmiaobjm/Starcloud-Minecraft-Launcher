@@ -16,6 +16,7 @@
     <Reference Include="Stellaria.Core"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Core.dll</HintPath></Reference>
     <Reference Include="Stellaria.Controls"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Controls.dll</HintPath></Reference>
     <Reference Include="Stellaria.Theming.Fluent"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Theming.Fluent.dll</HintPath></Reference>
+    <Compile Include="../../src/Starcloud.App/Services/Contracts/ISettingsStore.cs" Link="Services/Contracts/ISettingsStore.cs"/>
     <Compile Include="../../src/Starcloud.App/Views/NovaPage.xaml.cs" Link="NovaPage.xaml.cs"/>
     <Compile Include="../../src/Starcloud.App/ViewModels/NovaSettingsData.cs" Link="NovaSettingsData.cs"/>
     <Compile Include="../../src/Starcloud.App/Services/NovaSettingsCheckinClient.cs" Link="NovaSettingsCheckinClient.cs"/>

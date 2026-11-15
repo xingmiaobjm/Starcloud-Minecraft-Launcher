@@ -43,6 +43,12 @@
     <ProjectReference Include="..\Starcloud.Core\Starcloud.Core.csproj" />
   </ItemGroup>
 
+  <!-- 测试项目直接引用真实 App 程序集，不再复制源码/HintPath。 -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="AppServicesKernelScope.Tests" />
+    <InternalsVisibleTo Include="PluginsPageScope.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Stellaria 框架：NuGet 包（2.0.0），本地源见仓库根 nuget.config -->
     <PackageReference Include="Stellaria.Controls" />

@@ -1,27 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
-    <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="Avalonia.Themes.Fluent" />
-    <PackageReference Include="CommunityToolkit.Mvvm" />
-    <PackageReference Include="Jint" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
-    <!-- Existing binaries only: this independent project never builds the launcher. -->
-    <Reference Include="Starcloud.Core"><HintPath>../../src/Starcloud.Core/bin/Debug/net10.0/Starcloud.Core.dll</HintPath></Reference>
-    <Reference Include="Starcloud.App"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Starcloud.App.dll</HintPath></Reference>
-    <Reference Include="Stellaria.Core"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Core.dll</HintPath></Reference>
-    <Reference Include="Stellaria.Controls"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Controls.dll</HintPath></Reference>
-    <Reference Include="Stellaria.Theming.Fluent"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Theming.Fluent.dll</HintPath></Reference>
-    <Compile Include="../../src/Starcloud.App/Views/PluginsPage.xaml.cs" Link="Views/PluginsPage.xaml.cs" />
-    <Compile Include="../../src/Starcloud.App/Views/PluginsPageBackend.cs" Link="Views/PluginsPageBackend.cs" />
-    <Compile Include="../../src/Starcloud.App/Views/PluginsPageModel.cs" Link="Views/PluginsPageModel.cs" />
-    <AvaloniaResource Include="../../src/Starcloud.App/Views/PluginsPage.xaml" Link="Views/PluginsPage.xaml" />
+    <!-- 真实 App 程序集；内部 PluginsPageRuntimeBinding 通过 InternalsVisibleTo 暴露。 -->
+    <ProjectReference Include="../../src/Starcloud.App/Starcloud.App.csproj" />
   </ItemGroup>
 </Project>

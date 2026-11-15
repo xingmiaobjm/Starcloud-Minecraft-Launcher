@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Starcloud.App/Starcloud.App.csproj" />
     <Project Path="src/Starcloud.Core/Starcloud.Core.csproj" />
+    <Project Path="src/Starcloud.Bridge/Starcloud.Bridge.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Starcloud.Core.Tests/Starcloud.Core.Tests.csproj" />
