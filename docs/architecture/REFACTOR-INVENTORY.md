@@ -22,6 +22,11 @@
 | 打开目录/链接 | 统一走 `PlatformShell`（Windows 资源管理器 / macOS open / Linux xdg-open） |
 | 设置页 | 只依赖 `ISettingsStore` / `IJavaRuntimeService` / `ISettingsEffects` |
 | Shell 账户头像 | 只依赖 `IAccountWorkspaceService` |
+| 版本详情页 | 只依赖 `IVersionDetailServices`；Java 扫描经 `IJavaRuntimeService`（含 `officialRuntimeDir`） |
+| 版本行重命名/复制 | 收进 `IVersionManagementService`（`Capture/ApplyLocalVersionOperationAsync`），控件走 `LauncherUi.VersionManagement` |
+| 下载页 | 只依赖 `IDownloadBrowserServices`（`IVersionCatalog` 增 `LastLoadFromCache`；新增 `IContentSearchService`、`IModpackImportService`） |
+| 存档库 | 只依赖 `ISavesLibraryServices`（设置 + 操作工厂 + 刷新门） |
+| 迁移备份 | 删除 `XAML_BACKUP_WINUI3/` 与 `*.winui3.backup`（git 历史保留；`**\*.xaml` 通配不再把旧 XAML 打进资源） |
 | 测试 | App/Core/KernelScope/Plugins/NovaSettings 全部通过；内容与账户新增契约 fake |
 
 仍未完成（按优先级）：
@@ -30,7 +35,7 @@
 |---|---|
 | `DownloadBrowserViewModel` / `DownloadPage` | 仍直接持有 `AppServices`，下载页搜索/安装尚未契约化 |
 | 其它页面 | `FriendsPage`、`NovaPage`、`RunningStatusPage`、`LabPage`、`ToolboxWindow`、`MrPackFlow`、`SavesLibraryViewModel`、`ProjectionPageWorkspace` 仍通过 `LauncherUi.State` 或 `AppServices.Instance` 取依赖 |
-| `AppServices` 初始化编排 | 仍在 `InitializeCoreAsync`，尚未拆成独立 `AppBootstrap` |
+| `AppServices` 初始化编排 | 仍在 `InitializeCoreAsync`。**决定不拆 `AppBootstrap`**：编排状态（`_initialization`/`_kernelServices`/`_shutdownRequested`/`_shutdownTask`）散在两个 partial，迁移需动启动/关闭/内核释放三条路径，零行为收益、纯回归风险 |
 | 账户/设置事件 | `SettingsChanged` 仍有页面直接订阅 |
 | 跨平台 | 录屏/静默更新/系统工具仅在 Windows 可用；CI matrix 未建；macOS/Linux 真机未验证 |
 | 页面注入 | `MainWindow` 仍用无参页面构造，未做完整构造函数注入 |
@@ -117,15 +122,18 @@
 | `ILaunchCoordinator` | LauncherViewModel | `LaunchCoordinator`（App） | 已注入 |
 | `ISettingsStore` | SettingsPage、LauncherViewModel、多页面 | `AppSettingsStore` | 已有；账户写入已统一，页面仍有直接订阅事件 |
 | `IVersionSnapshotService` | LauncherViewModel | `AppVersionSnapshotService` | 已注入 |
-| `IVersionManagementService` | LauncherViewModel、VersionDetailPage | `AppVersionManagementService` | 已注入；rename/copy 仍在 AppServices |
+| `IVersionManagementService` | LauncherViewModel、VersionDetailPage、LocalVersionRow | `AppVersionManagementService` | 已注入（含重命名/复制） |
+| `IVersionDetailServices` | VersionDetailPage | `AppVersionDetailServices` | 已注入 |
 | `IContentDownloadSession` / 工厂 / 宿主 | ContentDownloadDialog | `ContentDownloadDialogSession` + App 适配器 | 已注入 |
-| `IAccountWorkspaceService` | AccountsPage、AccountAddPage、AccountDetailPage、账户 VM | `AppAccountWorkspaceService` | 已注入；账户页有默认构造入口 |
+| `IDownloadBrowserServices`（含 `IContentSearchService`、`IModpackImportService`） | DownloadPage、DownloadBrowserViewModel | `AppDownloadBrowserServices` | 已注入 |
+| `ISavesLibraryServices` | SavesLibraryViewModel | `AppSavesLibraryServices` | 已注入 |
+| `IAccountWorkspaceService` | AccountsPage、AccountAddPage、AccountDetailPage、账户 VM、Shell 头像 | `AppAccountWorkspaceService` | 已注入；账户页有默认构造入口 |
+| `IJavaRuntimeService` / `ISettingsEffects` | SettingsPage、VersionDetailPage | `AppJavaRuntimeService` / `AppSettingsEffects` | 已注入 |
 | `IAppRuntime` | 页面初始化 | `AppRuntimeAdapter` | 已有；部分页面仍直接调用 |
-| `IVersionCatalog` | 无生产消费者 | `VersionCatalog` 插件 | 已有，未使用 |
+| `IVersionCatalog` | DownloadBrowserViewModel（含 `LastLoadFromCache`） | `VersionCatalog` 插件 | 已注入 |
 | `IDownloadEngine` | 无生产消费者 | `DownloadEngineAdapter` 插件 | 已有，未使用 |
 | `IGameSession` | 无 | 无 | 待补 |
-| `IPreflightService` | VersionDetailPage | 无 | 待补 |
-| `IContentBrowserService` | DownloadBrowserViewModel/DownloadPage | 无 | 待补 |
+| `IPreflightService` | VersionDetailPage（经 IVersionManagementService） | 无独立契约 | 待补 |
 
 ---
 

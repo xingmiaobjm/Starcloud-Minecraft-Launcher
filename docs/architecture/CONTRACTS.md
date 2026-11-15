@@ -41,7 +41,10 @@ UI / ViewModel
 | `IAppRuntime` | Shell | 初始化、retry、shutdown；页面不再调用 `InitializeCoreAsync` |
 | `IContentDownloadSession` / `IContentDownloadSessionFactory` / `IContentDownloadHost` | `ContentDownloadDialog` | 搜索、版本、依赖、下载、安装、存档列表与原始文件下载 |
 | `IAccountWorkspaceService` | 账户页、账户 VM、Shell 头像 | 账户列表、Starcloud 会话、持久化变更；不暴露 `AccountStore` |
-| `IJavaRuntimeService` / `ISettingsEffects` | `SettingsPage` | Java 扫描、写入设置后的日志/代理副作用 |
+| `IJavaRuntimeService` / `ISettingsEffects` | `SettingsPage`、`VersionDetailPage` | Java 扫描（含 `officialRuntimeDir`）、写入设置后的日志/代理副作用 |
+| `IVersionDetailServices` | `VersionDetailPage` | 实例配置读写、文件校验补全、live 设置、初始化入口 |
+| `IDownloadBrowserServices`（含 `IContentSearchService`、`IModpackImportService`） | `DownloadPage`、`DownloadBrowserViewModel` | 清单/搜索/加载器选项/安装/整合包导入/目标选择 |
+| `ISavesLibraryServices` | `SavesLibraryViewModel` | 设置、存档操作工厂、刷新门 |
 
 ---
 
@@ -113,7 +116,11 @@ FakeGameSessionRegistry
 FakePreflightService
 FakeContentDownloadSession
 FakeAccountWorkspaceService
+FakeDownloadBrowserServices
+FakeSavesLibraryServices
 ```
+
+（`IVersionDetailServices` 的行为由既有 VersionDetail headless 测试经真实适配器覆盖；补独立 fake 时同步更新本清单。）
 
 页面/ViewModel 测试必须：
 
