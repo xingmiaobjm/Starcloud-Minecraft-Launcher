@@ -31,6 +31,10 @@ public sealed partial class NovaToolRegistry
 
     private IEnumerable<NovaTool> BuildSystemTools()
     {
+        // 这些工具底层是 user32/DWM；macOS/Linux 没有等价实现前不注册，
+        // 避免模型看到工具却一调用就 DllNotFoundException。
+        if (!OperatingSystem.IsWindows()) yield break;
+
         // ── 操控电脑 ──
 
         yield return new NovaTool(
