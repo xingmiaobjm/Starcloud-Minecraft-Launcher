@@ -69,8 +69,6 @@
             <ResourceDictionary x:Key="Light">
                 <SolidColorBrush x:Key="AppPaneBackgroundBrush" Color="#F6F6F6" />
                 <SolidColorBrush x:Key="AppSurfaceBrush" Color="#B8FFFFFF" />
-                <!-- 不透明表面色：给需要整块盖住底层控件的浮层用（如下载页详情） -->
-                <SolidColorBrush x:Key="AppSurfaceSolidBrush" Color="#FFFFFF" />
                 <sys:Double x:Key="AppAcrylicTintOpacity">0.35</sys:Double>
                 <SolidColorBrush x:Key="AppBorderBrush" Color="#14000000" />
                 <SolidColorBrush x:Key="AppTextBrush" Color="#1B1B1B" />
@@ -85,8 +83,6 @@
             <ResourceDictionary x:Key="Dark">
                 <SolidColorBrush x:Key="AppPaneBackgroundBrush" Color="#161616" />
                 <SolidColorBrush x:Key="AppSurfaceBrush" Color="#BF2B2B2B" />
-                <!-- 不透明表面色：给需要整块盖住底层控件的浮层用（如下载页详情） -->
-                <SolidColorBrush x:Key="AppSurfaceSolidBrush" Color="#2B2B2B" />
                 <sys:Double x:Key="AppAcrylicTintOpacity">1</sys:Double>
                 <SolidColorBrush x:Key="AppBorderBrush" Color="#18FFFFFF" />
                 <SolidColorBrush x:Key="AppTextBrush" Color="#F2FFFFFF" />

@@ -49,14 +49,6 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Padding" Value="14,10"/><Setter Property="Margin" Value="0,0,0,10"/>
     </Style>
-    <!-- 列表卡片默认是半透明表面色（透壁纸）；详情打开时切到不透明表面色，
-         整块盖住底下的筛选页签/最新版瓦片/列表，由代码切换 detail-open 类。 -->
-    <Style Selector="Border#ListSurface">
-      <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
-    </Style>
-    <Style Selector="Border#ListSurface.detail-open">
-      <Setter Property="Background" Value="{DynamicResource AppSurfaceSolidBrush}"/>
-    </Style>
   </UserControl.Styles>
   <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch" ColumnDefinitions="180,16,*">
     <Grid.Transitions>
@@ -76,32 +68,36 @@
       </StackPanel>
     </Border>
     <Grid Grid.Column="2" Margin="0,24,0,0" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-      <Grid ColumnDefinitions="272,12,*" IsVisible="{Binding IsVanilla}">
-        <Grid.ContextMenu><ContextMenu><MenuItem Header="刷新版本列表" Click="Refresh_Click"/></ContextMenu></Grid.ContextMenu>
-        <ListBox Classes="segmented" Height="38" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}">
-          <ListBoxItem Content="正式版" /><ListBoxItem Content="快照版" /><ListBoxItem Content="远古版本" />
-        </ListBox>
-        <Grid Grid.Column="2" Width="300" MaxWidth="320" HorizontalAlignment="Left" VerticalAlignment="Center">
-          <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索版本 ID…" Height="32" Padding="32,5,10,5" KeyDown="Search_KeyDown" AutomationProperties.Name="搜索版本 ID"/>
-          <TextBlock Text="&#xEA6F;" FontFamily="{DynamicResource ScIconFont}" FontSize="14" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Classes="secondary"/>
+      <Panel x:Name="VanillaFilterHost">
+        <Grid ColumnDefinitions="272,12,*" IsVisible="{Binding IsVanilla}">
+          <Grid.ContextMenu><ContextMenu><MenuItem Header="刷新版本列表" Click="Refresh_Click"/></ContextMenu></Grid.ContextMenu>
+          <ListBox Classes="segmented" Height="38" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}">
+            <ListBoxItem Content="正式版" /><ListBoxItem Content="快照版" /><ListBoxItem Content="远古版本" />
+          </ListBox>
+          <Grid Grid.Column="2" Width="300" MaxWidth="320" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索版本 ID…" Height="32" Padding="32,5,10,5" KeyDown="Search_KeyDown" AutomationProperties.Name="搜索版本 ID"/>
+            <TextBlock Text="&#xEA6F;" FontFamily="{DynamicResource ScIconFont}" FontSize="14" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Classes="secondary"/>
+          </Grid>
         </Grid>
-      </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsVanilla}">
-        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,12" CornerRadius="14" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Click="LatestRelease_Click" IsEnabled="{Binding HasLatestRelease}">
-          <Grid ColumnDefinitions="36,14,*,14,12">
-            <Image Source="{Binding ReleaseIcon}" Width="36" Height="36" />
-            <StackPanel Grid.Column="2" Spacing="2"><TextBlock Text="最新正式版" FontSize="11" Classes="secondary" /><TextBlock Text="{Binding LatestRelease}" FontSize="17" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding LatestReleaseDate}" FontSize="11" Classes="secondary" TextTrimming="CharacterEllipsis"/></StackPanel>
-            <TextBlock Grid.Column="4" Text="&#xE904;" FontFamily="{DynamicResource ScIconFont}" FontSize="12" VerticalAlignment="Center" Classes="secondary"/>
-          </Grid>
-        </Button>
-        <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,12" CornerRadius="14" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Click="LatestSnapshot_Click" IsEnabled="{Binding HasLatestSnapshot}">
-          <Grid ColumnDefinitions="36,14,*,14,12">
-            <Image Source="{Binding SnapshotIcon}" Width="36" Height="36" />
-            <StackPanel Grid.Column="2" Spacing="2"><TextBlock Text="最新预览版" FontSize="11" Classes="secondary" /><TextBlock Text="{Binding LatestSnapshot}" FontSize="17" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding LatestSnapshotDate}" FontSize="11" Classes="secondary" TextTrimming="CharacterEllipsis"/></StackPanel>
-            <TextBlock Grid.Column="4" Text="&#xE904;" FontFamily="{DynamicResource ScIconFont}" FontSize="12" VerticalAlignment="Center" Classes="secondary"/>
-          </Grid>
-        </Button>
-      </Grid>
+      </Panel>
+      <Panel Grid.Row="1" x:Name="LatestTilesHost">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsVanilla}">
+          <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,12" CornerRadius="14" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Click="LatestRelease_Click" IsEnabled="{Binding HasLatestRelease}">
+            <Grid ColumnDefinitions="36,14,*,14,12">
+              <Image Source="{Binding ReleaseIcon}" Width="36" Height="36" />
+              <StackPanel Grid.Column="2" Spacing="2"><TextBlock Text="最新正式版" FontSize="11" Classes="secondary" /><TextBlock Text="{Binding LatestRelease}" FontSize="17" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding LatestReleaseDate}" FontSize="11" Classes="secondary" TextTrimming="CharacterEllipsis"/></StackPanel>
+              <TextBlock Grid.Column="4" Text="&#xE904;" FontFamily="{DynamicResource ScIconFont}" FontSize="12" VerticalAlignment="Center" Classes="secondary"/>
+            </Grid>
+          </Button>
+          <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,12" CornerRadius="14" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Click="LatestSnapshot_Click" IsEnabled="{Binding HasLatestSnapshot}">
+            <Grid ColumnDefinitions="36,14,*,14,12">
+              <Image Source="{Binding SnapshotIcon}" Width="36" Height="36" />
+              <StackPanel Grid.Column="2" Spacing="2"><TextBlock Text="最新预览版" FontSize="11" Classes="secondary" /><TextBlock Text="{Binding LatestSnapshot}" FontSize="17" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding LatestSnapshotDate}" FontSize="11" Classes="secondary" TextTrimming="CharacterEllipsis"/></StackPanel>
+              <TextBlock Grid.Column="4" Text="&#xE904;" FontFamily="{DynamicResource ScIconFont}" FontSize="12" VerticalAlignment="Center" Classes="secondary"/>
+            </Grid>
+          </Button>
+        </Grid>
+      </Panel>
       <Border Grid.RowSpan="2" IsVisible="{Binding IsCommunity}" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="16" CornerRadius="16">
         <StackPanel Spacing="12">
           <TextBlock Text="社区资源" FontSize="16"/>
@@ -115,7 +111,7 @@
           </Grid>
         </StackPanel>
       </Border>
-      <Border x:Name="ListSurface" Grid.Row="2" Classes="surface" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
+      <Border x:Name="ListSurface" Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
         <Grid>
           <sc:StellariaList x:Name="VanillaList" Classes="downloadEntries" IsVisible="{Binding IsVanilla}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="可安装的 Minecraft 版本">
             <ListBox.ItemTemplate>

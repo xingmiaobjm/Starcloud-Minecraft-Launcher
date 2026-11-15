@@ -245,15 +245,17 @@ public partial class DownloadPage : UserControl
         Need<StellariaList>("VanillaList").IsVisible = showList && Browser.IsVanilla;
     }
 
-    /// <summary>详情打开时让列表卡片跨满右侧四行，整块盖住筛选/最新版/列表。</summary>
+    /// <summary>详情打开时让列表卡片跨满右侧四行，并直接藏掉底下的筛选页签/最新版瓦片。</summary>
     private void SetDetailSurface(bool open)
     {
         var surface = Need<Border>("ListSurface");
         Grid.SetRow(surface, open ? 0 : 2);
         Grid.SetRowSpan(surface, open ? 4 : 1);
-        // AppSurfaceBrush 是半透明卡片色（平时透壁纸）；详情浮层直接压在筛选/瓦片/列表控件上，
-        // 半透明会把它们透出来。用样式类切到不透明 AppSurfaceSolidBrush（DynamicResource 走主题字典）。
-        surface.Classes.Set("detail-open", open);
+        // 藏内容比垫不透明背景更干净：浮层后面没有控件，半透明卡片色不会透出东西，
+        // 详情卡片和页面其它卡片观感一致。IsVanilla 绑定在内层 Grid 上，
+        // 代码只动外层宿主 Panel，两者互不覆盖。
+        Need<Panel>("VanillaFilterHost").IsVisible = !open;
+        Need<Panel>("LatestTilesHost").IsVisible = !open;
     }
 
     private void CancelDetail()
