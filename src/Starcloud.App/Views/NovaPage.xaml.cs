@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Starcloud.App.Services;
+using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;
@@ -14,10 +15,8 @@ namespace Starcloud.App.Views;
 
 public partial class NovaPage : UserControl
 {
-    private readonly AppServices _services;
-    private readonly Func<string, string, CancellationToken, Task<LlmProbeResult>> _probeEndpoint;
+    private readonly INovaPageServices _services;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
-    private static readonly HttpClient ProbeHttp = new();
     private static readonly HttpClient CheckinHttp = new() { Timeout = TimeSpan.FromSeconds(10) };
     private LauncherSettings? _settings;
     private CancellationTokenSource? _lifetime, _probe;
@@ -29,11 +28,11 @@ public partial class NovaPage : UserControl
     private bool _signedToday;
     private T Control<T>(string name) where T : Control => this.FindControl<T>(name)!;
 
-    public NovaPage() : this(AppServices.Instance, (address, key, ct) => LlmEndpoint.ProbeAsync(ProbeHttp, address, key, ct)) { }
+    public NovaPage() : this(new AppNovaFriendsServices(AppServices.Instance)) { }
 
-    internal NovaPage(AppServices services, Func<string, string, CancellationToken, Task<LlmProbeResult>> probeEndpoint)
+    internal NovaPage(INovaPageServices services)
     {
-        _services = services; _probeEndpoint = probeEndpoint;
+        _services = services;
         InitializeComponent();
         Control<ComboBox>("LlmPresetBox").ItemsSource = NovaSettingsData.Presets.Select(p => p.Name).ToArray();
         Loaded += OnLoaded;
@@ -56,7 +55,9 @@ public partial class NovaPage : UserControl
         {
             await RefreshSettingsAsync();
             if (!_active || lifecycle != _lifecycle || _settings is null) return;
-            _services.StarcloudId.SessionChanged += OnSessionChanged;
+            // 会话事件经账户工作区契约转发；先接通其内部观察再订阅。
+            await _services.Accounts.EnsureInitializedAsync();
+            _services.Accounts.SessionChanged += OnSessionChanged;
             await RefreshMemoryAsync();
             await RefreshPermissionsAsync();
         }
@@ -67,7 +68,7 @@ public partial class NovaPage : UserControl
     {
         _active = false; _revision++; _lifecycle++;
         _services.SettingsStore.Changed -= OnSettingsChanged;
-        if (_services.StarcloudId is not null) _services.StarcloudId.SessionChanged -= OnSessionChanged;
+        _services.Accounts.SessionChanged -= OnSessionChanged;
         _lifetime?.Cancel(); _lifetime?.Dispose(); _lifetime = null;
         CloseEditor();
         _quota = null; _quotaSession = null; _quotaCheckedAt = null;
@@ -104,7 +105,7 @@ public partial class NovaPage : UserControl
 
     private void UpdateAccount()
     {
-        var session = _services.StarcloudId.Current;
+        var session = _services.Accounts.CurrentSession;
         Control<Grid>("LoginForm").IsVisible = session is null;
         Control<Grid>("AccountInfo").IsVisible = session is not null;
         var secrets = Secrets();
@@ -115,7 +116,7 @@ public partial class NovaPage : UserControl
     }
 
     private string?[] Secrets() => (_settings?.NovaLlmProfiles.Select(p => (string?)p.ApiKey) ?? [])
-        .Append(_settings?.NovaLlmApiKey).Append(_services.StarcloudId?.Current?.ApiKey)
+        .Append(_settings?.NovaLlmApiKey).Append(_services.Accounts.CurrentSession?.ApiKey)
         .Append(Control<TextBox>("LlmKeyBox").Text).ToArray();
 
     private void Status(string text)
@@ -171,7 +172,7 @@ public partial class NovaPage : UserControl
     private void ApplyQuota()
     {
         if (_settings is null) return;
-        var session = _services.StarcloudId.Current;
+        var session = _services.Accounts.CurrentSession;
         var quota = session == _quotaSession ? _quota : null;
         var hint = NovaSettingsData.QuotaHint(_settings, session, quota);
         Control<StackPanel>("QuotaBody").IsVisible = hint.Length == 0;
@@ -190,7 +191,7 @@ public partial class NovaPage : UserControl
     private async void QuotaRefresh_Click(object? sender, RoutedEventArgs e)
     {
         if (_quotaBusy || _settings is null || _lifetime is null) return;
-        var session = _services.StarcloudId.Current;
+        var session = _services.Accounts.CurrentSession;
         if (!NovaGatewayClient.IsQuotaRelevant(_settings, session)) return;
         var cancellation = _lifetime.Token;
         _quotaBusy = true; ApplyQuota();
@@ -199,12 +200,12 @@ public partial class NovaPage : UserControl
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             var quota = await NovaGatewayClient.FetchQuotaAsync(session!.ApiKey, timeout.Token);
-            if (cancellation.IsCancellationRequested || !_active || session != _services.StarcloudId.Current) return;
+            if (cancellation.IsCancellationRequested || !_active || session != _services.Accounts.CurrentSession) return;
             if (quota is not { Limit: > 0 } || quota.Used < 0 || quota.Remaining < 0)
             { Status("未能取得有效额度。已有数值保留为上次查询结果，请稍后刷新。"); return; }
             _quota = quota; _quotaSession = session; _quotaCheckedAt = DateTimeOffset.Now;
             // The Core cache has no account owner: never display it blindly after a login change.
-            await SaveAsync(s => { if (session == _services.StarcloudId.Current) s.CacheQuota(quota); });
+            await SaveAsync(s => { if (session == _services.Accounts.CurrentSession) s.CacheQuota(quota); });
         }
         catch { if (_active && !cancellation.IsCancellationRequested) Status("额度刷新失败，请稍后重试。"); }
         finally { _quotaBusy = false; if (_active) ApplyQuota(); }
@@ -214,7 +215,7 @@ public partial class NovaPage : UserControl
     {
         if (_settings is null) return;
         var list = Control<StackPanel>("ProfileList"); list.Children.Clear();
-        var rows = NovaSettingsData.ProfileRows(_settings, _services.StarcloudId.Current?.ApiKey);
+        var rows = NovaSettingsData.ProfileRows(_settings, _services.Accounts.CurrentSession?.ApiKey);
         Control<StackPanel>("ProfileEmptyText").IsVisible = rows.Count == 0;
         foreach (var row in rows)
         {
@@ -303,7 +304,7 @@ public partial class NovaPage : UserControl
         var hint = Control<TextBlock>("LlmTestHint"); hint.IsVisible = true; hint.Text = "正在读取服务商模型列表…";
         try
         {
-            var result = await _probeEndpoint(address, key, request.Token);
+            var result = await _services.ProbeEndpointAsync(address, key, request.Token);
             if (request.IsCancellationRequested || revision != _editorRevision || !_active
                 || key != (Control<TextBox>("LlmKeyBox").Text ?? "")
                 || address != NovaSettingsData.ValidateEndpoint(Control<TextBox>("LlmBaseUrlBox").Text ?? "")) return;
@@ -359,7 +360,7 @@ public partial class NovaPage : UserControl
             dialog.IsPrimaryButtonEnabled = false;
             try
             {
-                await _services.StarcloudId.LoginAsync(id.Text, password.Text, cancellation.Token);
+                await _services.Accounts.LoginStarcloudAsync(id.Text, password.Text, cancellation.Token);
                 if (!cancellation.IsCancellationRequested) dialog.CloseWithResult(DialogResult.Primary);
             }
             catch { if (!cancellation.IsCancellationRequested) hint.Text = "登录失败，请检查账户、密码和网络后重试。"; }
@@ -373,7 +374,7 @@ public partial class NovaPage : UserControl
     private async void Logout_Click(object? sender, RoutedEventArgs e)
     {
         if (!await ConfirmAsync("退出登录", "退出后会删除本机保存的 Starcloud ID 会话。确定退出吗？", "退出")) return;
-        try { _services.StarcloudId.Logout(); UpdateAccount(); ApplyQuota(); UpdateCheckin(); }
+        try { _services.Accounts.LogoutStarcloud(); UpdateAccount(); ApplyQuota(); UpdateCheckin(); }
         catch { Status("退出未完全完成，请检查本机会话文件权限后重试。"); }
     }
 
@@ -401,12 +402,7 @@ public partial class NovaPage : UserControl
         var lifecycle = _lifecycle;
         try
         {
-            var permissions = await Task.Run(() =>
-            {
-                if (!File.Exists(LauncherPaths.NovaPermissionsFile)) return new List<NovaPermission>();
-                return System.Text.Json.JsonSerializer.Deserialize<List<NovaPermission>>(File.ReadAllText(LauncherPaths.NovaPermissionsFile))
-                    ?? throw new InvalidDataException();
-            });
+            var permissions = await Task.Run(_services.ReadPermissionsAsync);
             if (!_active) return;
             if (lifecycle != _lifecycle) return;
             string Describe(string key) => "本机保存的许可：" + NovaPermissionStore.LevelText(permissions.FirstOrDefault(p => p.Key == key)?.Resolve() ?? NovaPermissionLevel.Off) + "（执行服务未接入）";
@@ -425,7 +421,7 @@ public partial class NovaPage : UserControl
 
     private void UpdateCheckin()
     {
-        var session = _services.StarcloudId.Current;
+        var session = _services.Accounts.CurrentSession;
         var signed = session is not null && session == _checkinSession && _signedToday;
         Control<Button>("CheckinPageBtn").IsEnabled = session is not null && !signed && !_checkinBusy;
         Control<Button>("CheckinPageBtn").Content = session is null ? "登录后签到" : signed ? "已签到" : "签到领 token";
@@ -438,7 +434,7 @@ public partial class NovaPage : UserControl
     private async void Checkin_Click(object? sender, RoutedEventArgs e) => await CheckinAsync(true);
     private async Task CheckinAsync(bool write)
     {
-        var session = _services.StarcloudId.Current;
+        var session = _services.Accounts.CurrentSession;
         if (_checkinBusy || session is null || _settings is null || _lifetime is null) return;
         var cancellation = _lifetime.Token;
         _checkinBusy = true; UpdateCheckin();
@@ -446,7 +442,7 @@ public partial class NovaPage : UserControl
         {
             var client = new NovaSettingsCheckinClient(CheckinHttp);
             var status = await client.RequestAsync(session, write, cancellation);
-            if (cancellation.IsCancellationRequested || !_active || session != _services.StarcloudId.Current) return;
+            if (cancellation.IsCancellationRequested || !_active || session != _services.Accounts.CurrentSession) return;
             _checkinSession = session; _signedToday = status.SignedToday;
             Control<TextBlock>("CheckinPageStatus").Text = status.Summary;
         }
