@@ -115,17 +115,9 @@ public partial class DownloadPage : UserControl
 
     private void RevealRows()
     {
-        foreach (var name in new[] { "VanillaList", "CommunityList" })
-        {
-            if (this.FindControl<StellariaList>(name) is not { IsVisible: true } list) continue;
-            var rows = list.GetRealizedContainers().OfType<Control>().ToList();
-            if (rows.Count == 0) continue;
-
-            _ = StellariaAnim.EnterStaggeredAsync(
-                rows,
-                MotionPresets.ListFeatherLeft.With(duration: UiMotion.Scale(TimeSpan.FromMilliseconds(300)), distance: 16),
-                UiMotion.Scale(TimeSpan.FromMilliseconds(20)));
-        }
+        // 逐行从左羽化入场；与好友/存档/版本列表共用同一套实现与参数。
+        ListReveal.FeatherIn(Need<StellariaList>("VanillaList"));
+        ListReveal.FeatherIn(Need<StellariaList>("CommunityList"));
     }
 
     private async void Category_Click(object? sender, RoutedEventArgs e)

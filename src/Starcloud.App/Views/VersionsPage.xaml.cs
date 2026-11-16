@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
+using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
 using Starcloud.App.Views.Shared;
@@ -22,9 +23,12 @@ public partial class VersionsPage : UserControl
         DataContext = State;
         Loaded += async (_, _) =>
         {
-            if (this.FindControl<StellariaList>("VersionList") is { } list)
+            var list = this.FindControl<StellariaList>("VersionList");
+            if (list is not null)
                 list.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
             await State.InitializeAsync();
+            // 版本列表逐行从左羽化入场（与下载页版本列表同一手感）。
+            ListReveal.FeatherIn(list);
         };
     }
     private async void Directory_SelectionChanged(object? sender, SelectionChangedEventArgs e)

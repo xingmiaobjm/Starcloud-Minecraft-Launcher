@@ -5,9 +5,11 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Media;
+using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;
+using Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 
@@ -20,7 +22,13 @@ public partial class SavesPage : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         DataContext = _model;
-        Loaded += async (_, _) => { _model.Attach(); await _model.RefreshAsync(); };
+        Loaded += async (_, _) =>
+        {
+            _model.Attach();
+            await _model.RefreshAsync();
+            // 存档列表逐行从左羽化入场（与下载页版本列表同一手感）。
+            ListReveal.FeatherIn(this.FindControl<StellariaList>("SaveList"));
+        };
         Unloaded += (_, _) => _model.Detach();
     }
 

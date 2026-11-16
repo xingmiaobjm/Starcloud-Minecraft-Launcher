@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
+using Starcloud.App.Shell;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
@@ -66,6 +67,8 @@ public partial class FriendsPage : UserControl
     {
         await _services.Accounts.EnsureInitializedAsync();
         await _model.RefreshAsync();
+        // 好友列表逐行从左羽化入场（与下载页版本列表同一手感）。
+        ListReveal.FeatherIn(Find<ListBox>("ConversationList"));
     }
     private async void Refresh_Click(object? sender, RoutedEventArgs e)
     {
