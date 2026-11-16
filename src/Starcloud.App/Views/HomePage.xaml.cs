@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
@@ -108,7 +109,18 @@ public partial class HomePage : UserControl
             Math.Max(1, (int)Math.Ceiling(badge.Bounds.Width)),
             Math.Max(1, (int)Math.Ceiling(badge.Bounds.Height)));
         var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(pixelSize, new Vector(96, 96));
-        bitmap.Render(badge);
+        // 透明底上做亚像素抗锯齿，混色后笔画会发彩、发碎（运动中表现为"拖影"）；
+        // 捕获期间降为灰度抗锯齿（与转场器 TryCapture 同一处理）。
+        var previousTextMode = TextOptions.GetTextRenderingMode(badge);
+        TextOptions.SetTextRenderingMode(badge, TextRenderingMode.Antialias);
+        try
+        {
+            bitmap.Render(badge);
+        }
+        finally
+        {
+            TextOptions.SetTextRenderingMode(badge, previousTextMode);
+        }
         _accountModeSnapshot?.Dispose();
         _accountModeSnapshot = bitmap;
         _accountModeSnapshotBounds = badge.Bounds;
@@ -156,8 +168,8 @@ public partial class HomePage : UserControl
             // forward（如 正版→离线）：旧徽章向左羽化退出；返回方向相反。
             await StellariaAnim.ExitAsync(image, MotionPresets.PageExit.With(
                 direction: forward ? MotionDirection.FromLeft : MotionDirection.FromRight,
-                distance: 24,
-                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(140)),
+                distance: 64,
+                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(180)),
                 fromOpacity: 0));
         }
         catch { }
@@ -173,10 +185,12 @@ public partial class HomePage : UserControl
         try
         {
             badge.Opacity = 0;
+            // 旧徽章先退一小段再进新的：两层文字错开出现，避免叠在一起读起来有重影。
+            await Task.Delay(UiMotion.Scale(TimeSpan.FromMilliseconds(70)));
             await StellariaAnim.EnterAsync(badge, MotionPresets.PageEnter.With(
                 direction: forward ? MotionDirection.FromRight : MotionDirection.FromLeft,
-                distance: 24,
-                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(240)),
+                distance: 64,
+                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(260)),
                 easing: new CubicEaseOut()));
         }
         catch { }
