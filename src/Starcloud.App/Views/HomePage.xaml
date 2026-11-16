@@ -77,7 +77,6 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="ListBox#AccountModeBar > ListBoxItem:pointerover"><Setter Property="Background" Value="#0A000000"/></Style>
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*">
         <Grid.Transitions>
@@ -157,7 +156,7 @@
                         </Border>
                         <ListBox x:Name="AccountModeBar" Classes="segmented" Background="Transparent" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
                                  IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                 Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Columns="3"/>

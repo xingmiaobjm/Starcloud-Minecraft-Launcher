@@ -198,11 +198,11 @@ public partial class HomePage : UserControl
         var position = item.TranslatePoint(new Point(0, 0), pillParent);
         if (position is null) return;
         var targetX = position.Value.X + 6;
-        // 滑块在格子内左右各缩 6px、上下各缩 2px；高度下限不能高于 (项高-4)，
+        // 滑块在格子内左右各缩 6px、上下各缩 1px；高度下限不能高于 (项高-2)，
         // 否则下限生效会把底部吞掉、只剩顶部大间隙（上下不对称）。
-        var targetY = position.Value.Y + 2;
+        var targetY = position.Value.Y + 1;
         var targetWidth = Math.Max(32, item.Bounds.Width - 12);
-        var targetHeight = Math.Max(24, item.Bounds.Height - 4);
+        var targetHeight = Math.Max(24, item.Bounds.Height - 2);
         pill.IsVisible = true;
         if (!animate || !_accountPillInitialized)
         {
