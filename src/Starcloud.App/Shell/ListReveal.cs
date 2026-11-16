@@ -19,6 +19,11 @@ namespace Starcloud.App.Shell;
 /// </summary>
 internal static class ListReveal
 {
+    // 每个列表"本来是否显示选择条"的原始意图：一经记录不再变化。
+    // 必须先于任何隐藏捕获，否则 HomePage 先 Hide 再 FeatherIn 时会把 false 当成默认，
+    // 选择条就再也回不来了。
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<StellariaList, object> BarIntent = new();
+
     public static void FeatherIn(Control owner, ItemsControl? list, params Control?[] companions)
     {
         if (list is not { IsVisible: true }) return;
@@ -28,7 +33,21 @@ internal static class ListReveal
     /// <summary>页面入场期间先藏掉选择条（错误的旧位置不能提前出现）。</summary>
     public static void HideSelectionBar(ItemsControl? list)
     {
-        if (list is StellariaList stellaria) stellaria.ShowSelectionBar = false;
+        if (list is not StellariaList stellaria) return;
+        RecordBarIntent(stellaria);
+        stellaria.ShowSelectionBar = false;
+    }
+
+    private static void RecordBarIntent(StellariaList list)
+    {
+        if (!BarIntent.TryGetValue(list, out _))
+            BarIntent.Add(list, list.ShowSelectionBar);
+    }
+
+    private static bool ShouldShowBar(StellariaList list)
+    {
+        RecordBarIntent(list);
+        return BarIntent.TryGetValue(list, out var value) && value is true;
     }
 
     private static async Task FeatherInAsync(Control owner, ItemsControl list, Control?[] companions)
@@ -36,7 +55,7 @@ internal static class ListReveal
         // 第一步就把列表和随行卡片一起藏掉：页面入场时列表区域是空白的，等转场结束再一起揭示。
         // 否则数据先绑好整片渲染，等揭示前再清零会"先看到完整列表 → 闪一下 → 重播"。
         var stellaria = list as StellariaList;
-        var showBar = stellaria?.ShowSelectionBar ?? false;
+        var showBar = stellaria is not null && ShouldShowBar(stellaria);
         if (stellaria is not null) stellaria.ShowSelectionBar = false; // 转场/揭示期间不出选择条
         list.Opacity = 0;
         foreach (var companion in companions) if (companion is not null) companion.Opacity = 0;
