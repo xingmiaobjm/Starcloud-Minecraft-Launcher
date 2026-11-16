@@ -148,8 +148,7 @@
                 </s:AcrylicBorder.Transitions>
                 <Grid RowDefinitions="Auto,*,Auto,Auto">
                     <Border x:Name="AccountModeBarHost" Height="52" Background="Transparent"
-                          BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16"
-                          Padding="8,6">
+                          BorderThickness="0" CornerRadius="16" Padding="8,6">
                         <Grid>
                         <!-- 选中滑动块：跟随账户类型切换在三个选项之间平滑滑动（自绘，替代瞬时高亮） -->
                         <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="7"

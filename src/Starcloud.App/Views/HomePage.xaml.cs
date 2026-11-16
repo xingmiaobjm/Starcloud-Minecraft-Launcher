@@ -197,10 +197,10 @@ public partial class HomePage : UserControl
         if (pill.Parent is not Visual pillParent) return;
         var position = item.TranslatePoint(new Point(0, 0), pillParent);
         if (position is null) return;
-        var targetX = position.Value.X + 4;
-        // 滑块在格子内四周各缩 4px，浮在容器底色上（对齐 0.3.13 原版观感）。
+        var targetX = position.Value.X + 6;
+        // 滑块在格子内左右各缩 6px、上下各缩 4px，浮在容器底色上（对齐 0.3.13 原版观感）。
         var targetY = position.Value.Y + 4;
-        var targetWidth = Math.Max(32, item.Bounds.Width - 8);
+        var targetWidth = Math.Max(32, item.Bounds.Width - 12);
         var targetHeight = Math.Max(28, item.Bounds.Height - 8);
         pill.IsVisible = true;
         if (!animate || !_accountPillInitialized)
