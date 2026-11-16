@@ -179,14 +179,30 @@ public partial class MainWindow : Window
     internal void PreviewCardSurfaceOpacity(double opacity) => ApplyCardSurfaceOpacity(opacity);
 
     /// <summary>卡片不透明度：改全局 AppSurfaceBrush 的 alpha（RGB 跟主题），1 = 实心卡片。</summary>
-    private static void ApplyCardSurfaceOpacity(double opacity)
+    internal static void ApplyCardSurfaceOpacity(double opacity)
     {
-        if (Avalonia.Application.Current is not { } app ||
-            !app.TryFindResource("AppSurfaceBrush", out var resource) ||
-            resource is not Avalonia.Media.SolidColorBrush brush) return;
-        var color = brush.Color;
-        brush.Color = Avalonia.Media.Color.FromArgb(
-            (byte)Math.Round(Math.Clamp(opacity, 0.4, 1.0) * 255), color.R, color.G, color.B);
+        if (Avalonia.Application.Current is not { } app) return;
+        var alpha = (byte)Math.Round(Math.Clamp(opacity, 0.4, 1.0) * 255);
+        // 直接遍历主题字典逐个改画刷：Application.TryFindResource 不带主题变体解析不到
+        // ThemeDictionaries 里的条目（会静默失败），这里两种主题的实例都改掉，切换主题后仍然生效。
+        var applied = false;
+        foreach (var provider in app.Resources.ThemeDictionaries.Values)
+        {
+            if (provider is not Avalonia.Controls.IResourceNode node ||
+                !node.TryGetResource("AppSurfaceBrush", null, out var resource) ||
+                resource is not Avalonia.Media.SolidColorBrush brush) continue;
+            var color = brush.Color;
+            brush.Color = Avalonia.Media.Color.FromArgb(alpha, color.R, color.G, color.B);
+            applied = true;
+        }
+        if (applied) return;
+        // 兜底：字典结构变化时退回普通资源查找（无主题变体）。
+        if (app.TryFindResource("AppSurfaceBrush", out var fallback) &&
+            fallback is Avalonia.Media.SolidColorBrush plain)
+        {
+            var color = plain.Color;
+            plain.Color = Avalonia.Media.Color.FromArgb(alpha, color.R, color.G, color.B);
+        }
     }
 
     private async void OnPageNavigationRequested(string destination, string? context)
