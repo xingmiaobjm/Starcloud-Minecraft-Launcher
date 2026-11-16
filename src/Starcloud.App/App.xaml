@@ -72,9 +72,9 @@
                     <Border Name="ItemBack" Background="{TemplateBinding Background}"
                             CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
                         <Grid ColumnDefinitions="Auto,*">
-                            <!-- 选中标识条：随 :selected 点亮 -->
+                            <!-- 选中标识条：随 :selected 点亮；负左边距把竖条拉近条目左缘（文字位置基本不变） -->
                             <Border Name="Bar" Width="3" CornerRadius="2" Background="Transparent"
-                                    Margin="0,2,9,2" />
+                                    Margin="-8,2,9,2" />
                             <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}"
                                               HorizontalAlignment="Left" VerticalAlignment="Center" />
@@ -133,7 +133,7 @@
                                Placement="Bottom" PlacementTarget="{TemplateBinding}"
                                IsLightDismissEnabled="True">
                             <Border Margin="8,4,8,12" Padding="4"
-                                    Background="{DynamicResource AppSurfaceBrush}"
+                                    Background="{DynamicResource AppDialogBackgroundBrush}"
                                     BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
                                     CornerRadius="10" BoxShadow="0 8 24 0 #40000000"
                                     MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}">
