@@ -94,7 +94,7 @@
         <s:AcrylicBorder Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" TintOpacity="{DynamicResource AppAcrylicTintOpacity}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="4">
             <Grid>
                 <s:StellariaList x:Name="VersionList" Classes="localVersions" ItemsSource="{Binding FilteredVersions}" SelectedItem="{Binding VersionsSelection, Mode=TwoWay}"
-                                ItemFeatherEnter="False" SelectionBarBrush="#FFD322" Background="Transparent" BorderThickness="0" Padding="0"
+                                ItemFeatherEnter="False" ShowSelectionBar="False" SelectionBarBrush="#FFD322" Background="Transparent" BorderThickness="0" Padding="0"
                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
                                 AutomationProperties.Name="已安装版本列表" Tapped="Version_Tapped">
                     <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>

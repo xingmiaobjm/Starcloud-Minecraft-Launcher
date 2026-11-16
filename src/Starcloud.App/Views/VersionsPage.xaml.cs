@@ -24,8 +24,6 @@ public partial class VersionsPage : UserControl
         Loaded += async (_, _) =>
         {
             var list = this.FindControl<StellariaList>("VersionList");
-            if (list is not null)
-                list.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
             await State.InitializeAsync();
             // 版本列表逐行从左羽化入场（与下载页版本列表同一手感）。
             ListReveal.FeatherIn(this, list);

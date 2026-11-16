@@ -22,12 +22,21 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                 <ControlTemplate>
+                    <!-- 行底色的选中/悬停切换用 BrushTransition 平滑过渡 -->
                     <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                        <Border.Transitions>
+                            <Transitions><BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions>
+                        </Border.Transitions>
                         <Grid>
                             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-                            <Border Width="3" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"
-                                    HorizontalAlignment="Left" Margin="0,10" IsHitTestVisible="False" IsVisible="{TemplateBinding IsSelected}"/>
+                            <!-- 选中竖条：常驻但默认透明，选中时淡入，切换存档有过渡 -->
+                            <Border x:Name="SaveSelectionBar" Width="3" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"
+                                    HorizontalAlignment="Left" Margin="0,10" IsHitTestVisible="False" Opacity="0">
+                                <Border.Transitions>
+                                    <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions>
+                                </Border.Transitions>
+                            </Border>
                         </Grid>
                     </Border>
                 </ControlTemplate>
@@ -35,6 +44,7 @@
         </Style>
         <Style Selector="ListBox.saveWorlds ListBoxItem:pointerover"><Setter Property="Background" Value="#07000000"/></Style>
         <Style Selector="ListBox.saveWorlds ListBoxItem:selected"><Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/></Style>
+        <Style Selector="ListBox.saveWorlds ListBoxItem:selected /template/ Border#SaveSelectionBar"><Setter Property="Opacity" Value="1"/></Style>
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch" RowDefinitions="Auto,Auto,Auto,*">
         <Border IsVisible="{Binding HasStatus}" Background="#162E8B57" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
