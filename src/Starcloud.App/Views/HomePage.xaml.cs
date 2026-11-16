@@ -36,6 +36,9 @@ public partial class HomePage : UserControl
     private Avalonia.Media.Imaging.RenderTargetBitmap? _accountModeSnapshot;
     private Rect _accountModeSnapshotBounds;
     private int _accountModeBeforeSwitch = -1;
+    // 每轮切换一个代际：只有最新代际能落最终状态，快速连点不会互相覆盖。
+    private int _accountSwitchGeneration;
+    private bool _accountSwitchAnimating;
     private LauncherViewModel State => LauncherUi.State;
     public HomePage()
     {
@@ -77,7 +80,9 @@ public partial class HomePage : UserControl
                 list.Opacity = 1;
                 foreach (var row in list.GetRealizedContainers()) row.Opacity = 1;
             }
-            // 离场时清掉账户切换快照，避免缓存页残留旧画面。
+            // 离场时清掉账户切换快照，避免缓存页残留旧画面；代际 +1 让在途动画不再落状态。
+            ++_accountSwitchGeneration;
+            _accountSwitchAnimating = false;
             _accountModeSnapshot?.Dispose();
             _accountModeSnapshot = null;
             if (this.FindControl<Panel>("AccountBadgeOverlay") is { } overlay) overlay.Children.Clear();
@@ -94,7 +99,10 @@ public partial class HomePage : UserControl
         if (e.Source is not Visual source ||
             source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } item) return;
         var index = bar.IndexFromContainer(item);
-        _accountModeBeforeSwitch = index >= 0 && index != State.AccountModeIndex ? State.AccountModeIndex : -1;
+        // 动画进行中再切换：跳过旧快照（此时徽章正处于半透明/位移中间态，拍下来是脏的），
+        // 只让新代际重启动画，最终状态由最新代际落定。
+        _accountModeBeforeSwitch = index >= 0 && index != State.AccountModeIndex && !_accountSwitchAnimating
+            ? State.AccountModeIndex : -1;
         if (_accountModeBeforeSwitch < 0) return;
         CaptureAccountBadgeSnapshot();
     }
@@ -142,6 +150,8 @@ public partial class HomePage : UserControl
         if (this.FindControl<StackPanel>("AccountBadge") is not { } badge ||
             this.FindControl<Panel>("AccountBadgeOverlay") is not { } overlay) return;
         var forward = newIndex > oldIndex;
+        var generation = ++_accountSwitchGeneration;
+        _accountSwitchAnimating = true;
         overlay.Children.Clear();
         if (snapshot is not null)
         {
@@ -157,7 +167,7 @@ public partial class HomePage : UserControl
             overlay.Children.Add(image);
             _ = ExitAccountSnapshotAsync(overlay, image, snapshot, forward);
         }
-        _ = EnterAccountBadgeAsync(badge, forward);
+        _ = EnterAccountBadgeAsync(badge, forward, generation);
     }
 
     private static async Task ExitAccountSnapshotAsync(Panel overlay, Image image,
@@ -180,13 +190,14 @@ public partial class HomePage : UserControl
         }
     }
 
-    private static async Task EnterAccountBadgeAsync(StackPanel badge, bool forward)
+    private async Task EnterAccountBadgeAsync(StackPanel badge, bool forward, int generation)
     {
         try
         {
             badge.Opacity = 0;
             // 旧徽章先退一小段再进新的：两层文字错开出现，避免叠在一起读起来有重影。
             await Task.Delay(UiMotion.Scale(TimeSpan.FromMilliseconds(70)));
+            if (generation != _accountSwitchGeneration) return; // 已被更新的切换取代
             await StellariaAnim.EnterAsync(badge, MotionPresets.PageEnter.With(
                 direction: forward ? MotionDirection.FromRight : MotionDirection.FromLeft,
                 distance: 64,
@@ -194,7 +205,15 @@ public partial class HomePage : UserControl
                 easing: new CubicEaseOut()));
         }
         catch { }
-        finally { badge.Opacity = 1; }
+        finally
+        {
+            // 只有最新代际负责落最终可见状态；被取代的动画不能把新动画中的徽章提前点亮。
+            if (generation == _accountSwitchGeneration)
+            {
+                badge.Opacity = 1;
+                _accountSwitchAnimating = false;
+            }
+        }
     }
 
     private Task ExitVersionListAsync()
