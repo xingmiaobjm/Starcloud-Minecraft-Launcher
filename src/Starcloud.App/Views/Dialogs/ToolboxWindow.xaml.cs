@@ -57,9 +57,10 @@ public partial class ToolboxWindow : Window
             {
                 // Reuse the decoded wallpaper and live appearance properties. The
                 // owner retains bitmap ownership; this window never decodes it again.
-                var wallpaper = main.FindControl<Image>("WallpaperImage")!;
-                var image = this.FindControl<Image>("BackgroundImage")!;
-                _appearanceBindings.Add(image.Bind(Image.SourceProperty, wallpaper.GetObservable(Image.SourceProperty)));
+                // 壁纸层是带 ImageBrush 的 Border（支持填满/适应/平铺），这里镜像同一个画刷。
+                var wallpaper = main.FindControl<Border>("WallpaperLayer")!;
+                var image = this.FindControl<Border>("BackgroundImage")!;
+                _appearanceBindings.Add(image.Bind(Border.BackgroundProperty, wallpaper.GetObservable(Border.BackgroundProperty)));
                 _appearanceBindings.Add(image.Bind(OpacityProperty, wallpaper.GetObservable(OpacityProperty)));
                 _appearanceBindings.Add(image.Bind(EffectProperty, wallpaper.GetObservable(EffectProperty)));
                 var mask = main.FindControl<Border>("WallpaperMask")!;
@@ -75,7 +76,8 @@ public partial class ToolboxWindow : Window
         {
             foreach (var binding in _appearanceBindings) binding.Dispose();
             _appearanceBindings.Clear();
-            this.FindControl<Image>("BackgroundImage")!.Source = null;
+            // 画刷由主窗口持有位图，解除绑定即可，不在这里释放。
+            this.FindControl<Border>("BackgroundImage")!.Background = null;
         };
     }
 

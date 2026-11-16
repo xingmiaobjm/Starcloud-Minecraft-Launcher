@@ -13,9 +13,8 @@ public partial class SettingsPage : UserControl
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly Avalonia.Threading.DispatcherTimer _sliderTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly Dictionary<string, Action<Starcloud.Core.Services.LauncherSettings>> _sliderChanges = [];
-    private bool _ready, _hooked, _wallpapersLoaded, _xamlLoaded;
+    private bool _ready, _hooked, _xamlLoaded;
     private int _loadRevision;
-    private readonly List<Avalonia.Media.Imaging.Bitmap> _wallpaperImages = [];
     private T Control<T>(string name) where T : Avalonia.Controls.Control => this.FindControl<T>(name)!;
 
     public SettingsPage() : this(AppServices.Instance.SettingsStore,
@@ -101,7 +100,7 @@ public partial class SettingsPage : UserControl
             var follow = Control<CheckBox>("MaskFollowCheck");
             follow.IsChecked = s.BackgroundFollowTheme;
             if (!_hooked) follow.IsCheckedChanged += async (_, _) => { if (_ready) { var value = follow.IsChecked == true; await SaveAsync(x => { x.BackgroundFollowTheme = value; if (value) x.BackgroundMaskOpacity = null; }); } };
-            FillWallpapers(s.BackgroundBuiltinId);
+            BindCombo("BackgroundFitCombo", s.BackgroundFit, (x, v) => x.BackgroundFit = v);
             Control<TextBlock>("ImagePathText").Text = s.BackgroundImagePath ?? "";
             _hooked = true;
             _ready = true;
@@ -202,8 +201,8 @@ public partial class SettingsPage : UserControl
     private void UpdateBackgroundVisibility()
     {
         var mode = (Control<ComboBox>("BackgroundCombo").SelectedItem as ComboBoxItem)?.Tag?.ToString();
-        Control<ListBox>("WallpaperList").IsVisible = mode == "builtin";
         Control<StackPanel>("LocalImagePanel").IsVisible = mode == "file";
+        Control<StackPanel>("FitPanel").IsVisible = mode == "file";
     }
     private void UpdateSliderLabels()
     {
@@ -211,31 +210,6 @@ public partial class SettingsPage : UserControl
         Control<TextBlock>("BlurText").Text = $"{Control<Slider>("BlurSlider").Value:F0} px";
         Control<TextBlock>("OpacityText").Text = $"{Control<Slider>("OpacitySlider").Value:P0}";
         Control<TextBlock>("CardOpacityText").Text = $"{Control<Slider>("CardOpacitySlider").Value:P0}";
-    }
-    private void FillWallpapers(string? selected)
-    {
-        var list = Control<ListBox>("WallpaperList");
-        if (!_wallpapersLoaded)
-        {
-            foreach (var wallpaper in Starcloud.App.Services.AppearanceService.Wallpapers)
-            {
-                using var stream = Avalonia.Platform.AssetLoader.Open(new Uri($"avares://Starcloud.App/Assets/Wallpapers/{wallpaper.FileName}"));
-                var image = new Avalonia.Media.Imaging.Bitmap(stream);
-                _wallpaperImages.Add(image);
-                var panel = new StackPanel { Width = 128, Spacing = 4 };
-                panel.Children.Add(new Image { Source = image, Height = 72, Stretch = Avalonia.Media.Stretch.UniformToFill });
-                panel.Children.Add(new TextBlock { Text = wallpaper.Name, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, FontSize = 12 });
-                list.Items.Add(new ListBoxItem { Tag = wallpaper.Id, Content = panel });
-            }
-            _wallpapersLoaded = true;
-        }
-        list.SelectedItem = list.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag?.ToString() == selected);
-    }
-    private async void Wallpaper_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (!_ready || Control<ListBox>("WallpaperList").SelectedItem is not ListBoxItem item) return;
-        var id = item.Tag?.ToString();
-        await SaveAsync(s => s.BackgroundBuiltinId = id);
     }
     private async void PickImage_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

@@ -1837,8 +1837,8 @@ public static class Program
                     _settings.UiMotionLevel = mvl.GetString() ?? "";
                 if (p.TryGetProperty("backgroundMode", out var bgm))
                     _settings.BackgroundMode = bgm.GetString() ?? "none";
-                if (p.TryGetProperty("backgroundBuiltinId", out var bgi))
-                    _settings.BackgroundBuiltinId = bgi.GetString() ?? "";
+                if (p.TryGetProperty("backgroundFit", out var fitv))
+                    _settings.BackgroundFit = fitv.GetString() ?? "fill";
                 if (p.TryGetProperty("backgroundImagePath", out var bgp))
                     _settings.BackgroundImagePath = bgp.GetString() ?? "";
                 if (p.TryGetProperty("backgroundImageOpacity", out var bgo) && bgo.TryGetDouble(out var bgov))
@@ -3224,7 +3224,7 @@ public static class Program
         resourceCacheEnabled = _settings.ResourceCacheEnabled,
         motionLevel = _settings.UiMotionLevel,
         backgroundMode = _settings.BackgroundMode,
-        backgroundBuiltinId = _settings.BackgroundBuiltinId ?? "",
+        backgroundFit = _settings.BackgroundFit,
         backgroundImagePath = _settings.BackgroundImagePath ?? "",
         backgroundImageOpacity = _settings.BackgroundImageOpacity,
         backgroundBlurRadius = _settings.BackgroundBlurRadius,

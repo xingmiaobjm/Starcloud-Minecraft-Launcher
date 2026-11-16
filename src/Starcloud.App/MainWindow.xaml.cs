@@ -154,13 +154,13 @@ public partial class MainWindow : Window
             if (_windowLifetime.IsCancellationRequested || revision != _appearanceVersion) { bitmap?.Dispose(); return; }
         }
         if (_windowLifetime.IsCancellationRequested || revision != _appearanceVersion) return;
-        var image = this.FindControl<Image>("WallpaperImage")!;
+        var layer = this.FindControl<Border>("WallpaperLayer")!;
         var previous = _wallpaper;
         _wallpaper = bitmap;
         _wallpaperKey = key;
-        image.Source = bitmap;
-        image.Opacity = Math.Clamp(settings.BackgroundImageOpacity, 0.2, 1);
-        image.Effect = settings.BackgroundBlurRadius > 0 ? new Avalonia.Media.BlurEffect { Radius = Math.Clamp(settings.BackgroundBlurRadius, 0, 64) } : null;
+        layer.Background = CreateWallpaperBrush(bitmap, settings.BackgroundFit);
+        layer.Opacity = Math.Clamp(settings.BackgroundImageOpacity, 0.2, 1);
+        layer.Effect = settings.BackgroundBlurRadius > 0 ? new Avalonia.Media.BlurEffect { Radius = Math.Clamp(settings.BackgroundBlurRadius, 0, 64) } : null;
         var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
         var mask = settings.BackgroundFollowTheme || settings.BackgroundMaskOpacity is null
             ? dark ? 0.45 : 0.25 : Math.Clamp(settings.BackgroundMaskOpacity.Value, 0, 1);
@@ -187,6 +187,30 @@ public partial class MainWindow : Window
 
     /// <summary>设置页拖动「卡片不透明度」时的即时预览。</summary>
     internal void PreviewCardSurfaceOpacity(double opacity) => ApplyCardSurfaceOpacity(opacity);
+
+    /// <summary>按填充方式生成壁纸画刷：fill=填满裁剪 / fit=完整显示 / tile=按原始分辨率平铺。</summary>
+    private static Avalonia.Media.ImageBrush? CreateWallpaperBrush(Avalonia.Media.Imaging.Bitmap? bitmap, string? fit)
+    {
+        if (bitmap is null) return null;
+        var brush = new Avalonia.Media.ImageBrush(bitmap);
+        switch (fit)
+        {
+            case "fit":
+                brush.Stretch = Avalonia.Media.Stretch.Uniform;
+                break;
+            case "tile":
+                brush.TileMode = Avalonia.Media.TileMode.Tile;
+                brush.Stretch = Avalonia.Media.Stretch.Fill;
+                // 贴片尺寸取图片原始像素：一个 tile 就是一整张原图，按原分辨率重复。
+                brush.DestinationRect = new RelativeRect(0, 0,
+                    bitmap.PixelSize.Width, bitmap.PixelSize.Height, RelativeUnit.Absolute);
+                break;
+            default:
+                brush.Stretch = Avalonia.Media.Stretch.UniformToFill;
+                break;
+        }
+        return brush;
+    }
 
     /// <summary>空闲热身：预创建侧栏页面 + 预热转场快照管线，消除首次切换卡顿。</summary>
     private async Task WarmUpShellAsync()

@@ -21,7 +21,7 @@
         <!-- 自定义背景三层 -->
         <Grid x:Name="BackgroundLayer" Grid.RowSpan="2"
               IsHitTestVisible="False" IsVisible="False">
-            <Image x:Name="BackgroundImage" Stretch="UniformToFill" Opacity="0.7" />
+            <Border x:Name="BackgroundImage" Opacity="0.7" />
             <Border x:Name="BackgroundBlurHost" />
             <Border x:Name="BackgroundMask" />
         </Grid>

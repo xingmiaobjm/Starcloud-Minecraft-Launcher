@@ -422,17 +422,17 @@ public sealed class LauncherSettings
     public bool ShowGameLogOnLaunch { get; set; } = false;
 
     // ── 自定义背景与外观（设计：custom-background-theme-design.md §4.1） ──
-    /// <summary>背景来源：none（仅毛玻璃）/ builtin（内置壁纸）/ file（本地图片）</summary>
+    /// <summary>背景来源：none（仅毛玻璃）/ file（本地图片）；旧配置的 builtin 在钳制时归为 none</summary>
     [JsonPropertyName("background_mode")]
     public string BackgroundMode { get; set; } = "none";
-
-    /// <summary>内置壁纸 id（background_mode = builtin 时生效）</summary>
-    [JsonPropertyName("background_builtin_id")]
-    public string? BackgroundBuiltinId { get; set; }
 
     /// <summary>本地背景图绝对路径（background_mode = file 时生效）</summary>
     [JsonPropertyName("background_image_path")]
     public string? BackgroundImagePath { get; set; }
+
+    /// <summary>背景图填充方式：fill（填满裁剪）/ fit（完整显示）/ tile（平铺重复）</summary>
+    [JsonPropertyName("background_fit")]
+    public string BackgroundFit { get; set; } = "fill";
 
     /// <summary>背景图不透明度（0.2–1.0）</summary>
     [JsonPropertyName("background_image_opacity")]
@@ -540,7 +540,8 @@ public sealed class LauncherSettings
     /// <summary>背景字段范围钳制（每次加载/保存前调用，避免脏数据导致 UI 越界）</summary>
     public void ClampBackgroundValues()
     {
-        if (BackgroundMode is not ("none" or "builtin" or "file")) BackgroundMode = "none";
+        if (BackgroundMode is not ("none" or "file")) BackgroundMode = "none";
+        if (BackgroundFit is not ("fill" or "fit" or "tile")) BackgroundFit = "fill";
         if (HomeVersionCardMode is not ("installed" or "favorites" or "pinned")) HomeVersionCardMode = "installed";
         BackgroundImageOpacity = Math.Clamp(BackgroundImageOpacity, 0.2, 1.0);
         BackgroundBlurRadius = Math.Clamp(BackgroundBlurRadius, 0, 64);
