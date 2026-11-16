@@ -186,14 +186,16 @@ public partial class HomePage : UserControl
     private void SyncAccountPill(bool animate)
     {
         if (this.FindControl<ListBox>("AccountModeBar") is not { } bar ||
-            this.FindControl<Border>("AccountModePill") is not { } pill ||
-            this.FindControl<Border>("AccountModeBarHost") is not { } host) return;
+            this.FindControl<Border>("AccountModePill") is not { } pill) return;
         if (bar.SelectedIndex < 0 || bar.ContainerFromIndex(bar.SelectedIndex) is not Control item)
         {
             pill.IsVisible = false;
             return;
         }
-        var position = item.TranslatePoint(new Point(0, 0), host);
+        // 滑块与列表同层（同一 Grid），坐标必须换算到滑块的父容器；
+        // 之前对 host 取坐标漏算了 Border+Padding 的 (9,7) 偏移，滑块整体右移下移、压出容器边框。
+        if (pill.Parent is not Visual pillParent) return;
+        var position = item.TranslatePoint(new Point(0, 0), pillParent);
         if (position is null) return;
         var targetX = position.Value.X + 4;
         // 滑块在格子内四周各缩 4px，浮在容器底色上（对齐 0.3.13 原版观感）。
