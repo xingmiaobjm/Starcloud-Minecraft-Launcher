@@ -102,11 +102,12 @@ public partial class HomePage : UserControl
     {
         if (this.FindControl<StackPanel>("AccountBadge") is not { } badge ||
             badge.Bounds.Width < 1 || badge.Bounds.Height < 1) return;
-        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        var size = new PixelSize(
-            Math.Max(1, (int)Math.Ceiling(badge.Bounds.Width * scaling)),
-            Math.Max(1, (int)Math.Ceiling(badge.Bounds.Height * scaling)));
-        var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96 * scaling, 96 * scaling));
+        // RenderTargetBitmap 按逻辑单位绘制：位图尺寸必须与逻辑尺寸 1:1、DPI 固定 96，
+        // 否则内容只占位图一角，再被 Image 拉伸后表现为"突然放大"（与转场器同一约定）。
+        var pixelSize = new PixelSize(
+            Math.Max(1, (int)Math.Ceiling(badge.Bounds.Width)),
+            Math.Max(1, (int)Math.Ceiling(badge.Bounds.Height)));
+        var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(pixelSize, new Vector(96, 96));
         bitmap.Render(badge);
         _accountModeSnapshot?.Dispose();
         _accountModeSnapshot = bitmap;
