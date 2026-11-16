@@ -56,6 +56,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="壁纸模糊" Classes="label"/><Slider x:Name="BlurSlider" Width="240" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True"/><TextBlock x:Name="BlurText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="壁纸不透明度" Classes="label"/><Slider x:Name="OpacitySlider" Width="240" Minimum="0.2" Maximum="1"/><TextBlock x:Name="OpacityText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="毛玻璃强度" Classes="label"/><Slider x:Name="MaskSlider" Width="240" Minimum="0" Maximum="1"/><CheckBox x:Name="MaskFollowCheck" Content="跟随主题"/></StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="卡片不透明度" Classes="label"/><Slider x:Name="CardOpacitySlider" Width="240" Minimum="0.4" Maximum="1"/><TextBlock x:Name="CardOpacityText" Classes="hint" VerticalAlignment="Center"/></StackPanel>
                     </StackPanel></Border>
                     <Border Classes="settingsCard"><StackPanel Spacing="12">
                         <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="账户与软件更新" Classes="sectionTitle"/></StackPanel>

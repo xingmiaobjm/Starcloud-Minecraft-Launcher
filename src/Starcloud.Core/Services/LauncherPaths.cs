@@ -450,6 +450,10 @@ public sealed class LauncherSettings
     [JsonPropertyName("background_follow_theme")]
     public bool BackgroundFollowTheme { get; set; } = true;
 
+    /// <summary>页面卡片不透明度（0.4–1，1 = 完全不透明）；null 时按 1（实心卡片）</summary>
+    [JsonPropertyName("card_surface_opacity")]
+    public double? CardSurfaceOpacity { get; set; }
+
     // ── 界面动效（设计：ui-polish-motion-design.md §4） ──
     /// <summary>
     /// 界面动效四档：minimal（极少，只有页面切换）/ lite（较少，+跟手光斑与毛玻璃）/
@@ -541,6 +545,7 @@ public sealed class LauncherSettings
         BackgroundImageOpacity = Math.Clamp(BackgroundImageOpacity, 0.2, 1.0);
         BackgroundBlurRadius = Math.Clamp(BackgroundBlurRadius, 0, 64);
         if (BackgroundMaskOpacity is { } m) BackgroundMaskOpacity = Math.Clamp(m, 0, 1);
+        if (CardSurfaceOpacity is { } co) CardSurfaceOpacity = Math.Clamp(co, 0.4, 1);
         // 动效四档：为空（老配置首次升级）或非法时按旧开关推导；随后把旧开关同步成同义值，
         // 插件读写的 ui_animations 与等级永远一致。
         if (UiMotionLevel is not ("minimal" or "lite" or "balanced" or "full"))

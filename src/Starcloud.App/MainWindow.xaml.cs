@@ -170,8 +170,23 @@ public partial class MainWindow : Window
                 ? fill : Avalonia.Media.Brushes.Transparent;
             veil.Opacity = 1;
         }
+        ApplyCardSurfaceOpacity(settings.CardSurfaceOpacity ?? 1.0);
         this.FindControl<AcrylicBackdrop>("CardBackdrop")!.InvalidateBackdrop();
         if (!ReferenceEquals(previous, bitmap)) previous?.Dispose();
+    }
+
+    /// <summary>设置页拖动「卡片不透明度」时的即时预览。</summary>
+    internal void PreviewCardSurfaceOpacity(double opacity) => ApplyCardSurfaceOpacity(opacity);
+
+    /// <summary>卡片不透明度：改全局 AppSurfaceBrush 的 alpha（RGB 跟主题），1 = 实心卡片。</summary>
+    private static void ApplyCardSurfaceOpacity(double opacity)
+    {
+        if (Avalonia.Application.Current is not { } app ||
+            !app.TryFindResource("AppSurfaceBrush", out var resource) ||
+            resource is not Avalonia.Media.SolidColorBrush brush) return;
+        var color = brush.Color;
+        brush.Color = Avalonia.Media.Color.FromArgb(
+            (byte)Math.Round(Math.Clamp(opacity, 0.4, 1.0) * 255), color.R, color.G, color.B);
     }
 
     private async void OnPageNavigationRequested(string destination, string? context)

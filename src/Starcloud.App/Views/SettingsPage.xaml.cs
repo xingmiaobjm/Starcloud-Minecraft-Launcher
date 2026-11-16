@@ -94,6 +94,10 @@ public partial class SettingsPage : UserControl
                     Control<CheckBox>("MaskFollowCheck").IsChecked = false;
                 }
             }, preview: v => (TopLevel.GetTopLevel(this) as Starcloud.App.MainWindow)?.PreviewAcrylicVeil(v));
+            // 卡片不透明度：默认 100%（实心卡片），往下调变毛玻璃卡片；拖动即时预览。
+            BindSlider("CardOpacitySlider", s.CardSurfaceOpacity ?? 1.0,
+                (x, v) => x.CardSurfaceOpacity = Math.Clamp(v, 0.4, 1),
+                preview: v => (TopLevel.GetTopLevel(this) as Starcloud.App.MainWindow)?.PreviewCardSurfaceOpacity(v));
             var follow = Control<CheckBox>("MaskFollowCheck");
             follow.IsChecked = s.BackgroundFollowTheme;
             if (!_hooked) follow.IsCheckedChanged += async (_, _) => { if (_ready) { var value = follow.IsChecked == true; await SaveAsync(x => { x.BackgroundFollowTheme = value; if (value) x.BackgroundMaskOpacity = null; }); } };
@@ -206,6 +210,7 @@ public partial class SettingsPage : UserControl
         Control<TextBlock>("MemoryText").Text = $"{Control<Slider>("MemorySlider").Value:F0} GB";
         Control<TextBlock>("BlurText").Text = $"{Control<Slider>("BlurSlider").Value:F0} px";
         Control<TextBlock>("OpacityText").Text = $"{Control<Slider>("OpacitySlider").Value:P0}";
+        Control<TextBlock>("CardOpacityText").Text = $"{Control<Slider>("CardOpacitySlider").Value:P0}";
     }
     private void FillWallpapers(string? selected)
     {
