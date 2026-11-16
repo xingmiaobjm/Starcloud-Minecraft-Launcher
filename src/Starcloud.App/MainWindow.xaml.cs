@@ -51,6 +51,10 @@ public partial class MainWindow : Window
         this.FindControl<Grid>("ShellAccount")!.DataContext = _profile;
         _navigation = this.FindControl<StellariaList>("NavigationList")!;
         _footer = this.FindControl<StellariaList>("FooterList")!;
+        // 导航选择条跟随切页动画一起滑动（与页面内列表的 180ms 同一手感、受速度倍率缩放）；
+        // 不设的话默认 0ms 会瞬移，看起来和页面转场脱节。
+        _navigation.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
+        _footer.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
         _pageHost = this.FindControl<ContentControl>("PageHost")!;
         _routes =
         [
