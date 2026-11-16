@@ -134,11 +134,26 @@
                                IsLightDismissEnabled="True">
                             <!-- 卡片宽度与输入框一致（Width 而非 MinWidth）：宽度确定后 ScrollViewer 会把条目
                                  拉伸到整宽，条目右侧不再是点击死区。 -->
-                            <Border Margin="8,4,8,12" Padding="4"
+                            <Border Name="PopupCard" Margin="8,4,8,12" Padding="4"
                                     Background="{DynamicResource AppDialogBackgroundBrush}"
                                     BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
                                     CornerRadius="10" BoxShadow="0 8 24 0 #40000000"
                                     Width="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}">
+                                <!-- 弹层入场：每次打开（内容重新挂载）时淡入 + 上浮 -->
+                                <Border.Styles>
+                                    <Style Selector="Border#PopupCard">
+                                        <Style.Animations>
+                                            <Animation Duration="0:0:0.16" FillMode="Forward">
+                                                <KeyFrame Cue="0%">
+                                                    <Setter Property="Opacity" Value="0" />
+                                                </KeyFrame>
+                                                <KeyFrame Cue="100%">
+                                                    <Setter Property="Opacity" Value="1" />
+                                                </KeyFrame>
+                                            </Animation>
+                                        </Style.Animations>
+                                    </Style>
+                                </Border.Styles>
                                 <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                               HorizontalScrollBarVisibility="Disabled"
                                               HorizontalAlignment="Stretch">
