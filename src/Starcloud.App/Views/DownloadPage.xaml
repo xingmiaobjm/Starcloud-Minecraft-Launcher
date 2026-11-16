@@ -81,6 +81,10 @@
         </Grid>
       </Panel>
       <Panel Grid.Row="1" x:Name="LatestTilesHost">
+        <!-- 揭示时 0→1 平滑淡入，与列表行羽化同步；避免卡片整块硬切出现 -->
+        <Panel.Transitions>
+          <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut"/></Transitions>
+        </Panel.Transitions>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsVanilla}">
           <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,12" CornerRadius="14" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Click="LatestRelease_Click" IsEnabled="{Binding HasLatestRelease}">
             <Grid ColumnDefinitions="36,14,*,14,12">
@@ -112,6 +116,10 @@
         </StackPanel>
       </Border>
       <Border x:Name="ListSurface" Grid.Row="2" Classes="surface" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="4" CornerRadius="16">
+        <!-- 揭示时 0→1 平滑淡入，与列表行羽化同步；避免卡片整块硬切出现 -->
+        <Border.Transitions>
+          <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut"/></Transitions>
+        </Border.Transitions>
         <Grid>
           <sc:StellariaList x:Name="VanillaList" Classes="downloadEntries" IsVisible="{Binding IsVanilla}" ItemsSource="{Binding Entries}" ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="可安装的 Minecraft 版本">
             <ListBox.ItemTemplate>
