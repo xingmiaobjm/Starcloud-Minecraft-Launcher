@@ -74,7 +74,7 @@
                         <Grid ColumnDefinitions="Auto,*">
                             <!-- 选中标识条：随 :selected 点亮；负左边距把竖条拉近条目左缘（文字位置基本不变） -->
                             <Border Name="Bar" Width="3" CornerRadius="2" Background="Transparent"
-                                    Margin="-8,2,9,2" />
+                                    Margin="-12,2,9,2" />
                             <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"
                                               ContentTemplate="{TemplateBinding ContentTemplate}"
                                               HorizontalAlignment="Left" VerticalAlignment="Center" />
@@ -132,14 +132,17 @@
                         <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                                Placement="Bottom" PlacementTarget="{TemplateBinding}"
                                IsLightDismissEnabled="True">
+                            <!-- 卡片宽度与输入框一致（Width 而非 MinWidth）：宽度确定后 ScrollViewer 会把条目
+                                 拉伸到整宽，条目右侧不再是点击死区。 -->
                             <Border Margin="8,4,8,12" Padding="4"
                                     Background="{DynamicResource AppDialogBackgroundBrush}"
                                     BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
                                     CornerRadius="10" BoxShadow="0 8 24 0 #40000000"
-                                    MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}">
+                                    Width="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsPresenter Margin="0,2" />
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              HorizontalAlignment="Stretch">
+                                    <ItemsPresenter Margin="0,2" HorizontalAlignment="Stretch" />
                                 </ScrollViewer>
                             </Border>
                         </Popup>
