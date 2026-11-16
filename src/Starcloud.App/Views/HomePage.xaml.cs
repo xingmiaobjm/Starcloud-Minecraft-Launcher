@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
@@ -30,11 +31,21 @@ public partial class HomePage : UserControl
     private bool _accountCollapsed;
     private HomeLayoutConfig _layout = HomeLayoutConfig.Default();
     private ToolboxWindow? _toolbox;
+    // 账户类型切换：点击前拍旧头像/ID 快照，切换后旧快照与新徽章按方向羽化交替。
+    private Avalonia.Media.Imaging.RenderTargetBitmap? _accountModeSnapshot;
+    private Rect _accountModeSnapshotBounds;
+    private int _accountModeBeforeSwitch = -1;
     private LauncherViewModel State => LauncherUi.State;
     public HomePage()
     {
         AvaloniaXamlLoader.Load(this);
         DataContext = State;
+        if (this.FindControl<ListBox>("AccountModeBar") is { } modeBar)
+        {
+            // 隧道阶段先于子项/绑定处理，能拿到"切换前"的画面。
+            modeBar.AddHandler(PointerPressedEvent, OnAccountModePressed, RoutingStrategies.Tunnel);
+            modeBar.SelectionChanged += OnAccountModeChanged;
+        }
         BuildOptionalCards();
         Loaded += async (_, _) =>
         {
@@ -65,8 +76,110 @@ public partial class HomePage : UserControl
                 list.Opacity = 1;
                 foreach (var row in list.GetRealizedContainers()) row.Opacity = 1;
             }
+            // 离场时清掉账户切换快照，避免缓存页残留旧画面。
+            _accountModeSnapshot?.Dispose();
+            _accountModeSnapshot = null;
+            if (this.FindControl<Panel>("AccountBadgeOverlay") is { } overlay) overlay.Children.Clear();
+            if (this.FindControl<StackPanel>("AccountBadge") is { } badge) badge.Opacity = 1;
             CloseToolbox();
         };
+    }
+
+    // ── 账户类型切换：旧头像/ID 快照按方向羽化退出，新徽章从反方向羽化进入 ──
+    private void OnAccountModePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (this.FindControl<ListBox>("AccountModeBar") is not { } bar) return;
+        if (e.Source is not Visual source ||
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } item) return;
+        var index = bar.IndexFromContainer(item);
+        _accountModeBeforeSwitch = index >= 0 && index != State.AccountModeIndex ? State.AccountModeIndex : -1;
+        if (_accountModeBeforeSwitch < 0) return;
+        CaptureAccountBadgeSnapshot();
+    }
+
+    private void CaptureAccountBadgeSnapshot()
+    {
+        if (this.FindControl<StackPanel>("AccountBadge") is not { } badge ||
+            badge.Bounds.Width < 1 || badge.Bounds.Height < 1) return;
+        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var size = new PixelSize(
+            Math.Max(1, (int)Math.Ceiling(badge.Bounds.Width * scaling)),
+            Math.Max(1, (int)Math.Ceiling(badge.Bounds.Height * scaling)));
+        var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96 * scaling, 96 * scaling));
+        bitmap.Render(badge);
+        _accountModeSnapshot?.Dispose();
+        _accountModeSnapshot = bitmap;
+        _accountModeSnapshotBounds = badge.Bounds;
+    }
+
+    private void OnAccountModeChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        var newIndex = (sender as ListBox)?.SelectedIndex ?? State.AccountModeIndex;
+        var oldIndex = _accountModeBeforeSwitch;
+        _accountModeBeforeSwitch = -1;
+        var snapshot = _accountModeSnapshot;
+        _accountModeSnapshot = null;
+        // 只对"用户点击触发"的切换播放；程序化设置（启动/重排）保持原样。
+        if (oldIndex < 0 || newIndex < 0 || !IsLoaded)
+        {
+            snapshot?.Dispose();
+            return;
+        }
+        if (this.FindControl<StackPanel>("AccountBadge") is not { } badge ||
+            this.FindControl<Panel>("AccountBadgeOverlay") is not { } overlay) return;
+        var forward = newIndex > oldIndex;
+        overlay.Children.Clear();
+        if (snapshot is not null)
+        {
+            var image = new Image
+            {
+                Source = snapshot,
+                Width = _accountModeSnapshotBounds.Width,
+                Height = _accountModeSnapshotBounds.Height,
+                Stretch = Avalonia.Media.Stretch.Fill,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            overlay.Children.Add(image);
+            _ = ExitAccountSnapshotAsync(overlay, image, snapshot, forward);
+        }
+        _ = EnterAccountBadgeAsync(badge, forward);
+    }
+
+    private static async Task ExitAccountSnapshotAsync(Panel overlay, Image image,
+        Avalonia.Media.Imaging.RenderTargetBitmap snapshot, bool forward)
+    {
+        try
+        {
+            // forward（如 正版→离线）：旧徽章向左羽化退出；返回方向相反。
+            await StellariaAnim.ExitAsync(image, MotionPresets.PageExit.With(
+                direction: forward ? MotionDirection.FromLeft : MotionDirection.FromRight,
+                distance: 24,
+                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(140)),
+                fromOpacity: 0));
+        }
+        catch { }
+        finally
+        {
+            overlay.Children.Remove(image);
+            snapshot.Dispose();
+        }
+    }
+
+    private static async Task EnterAccountBadgeAsync(StackPanel badge, bool forward)
+    {
+        try
+        {
+            badge.Opacity = 0;
+            await StellariaAnim.EnterAsync(badge, MotionPresets.PageEnter.With(
+                direction: forward ? MotionDirection.FromRight : MotionDirection.FromLeft,
+                distance: 24,
+                duration: UiMotion.Scale(TimeSpan.FromMilliseconds(240)),
+                easing: new CubicEaseOut()));
+        }
+        catch { }
+        finally { badge.Opacity = 1; }
     }
 
     private Task ExitVersionListAsync()

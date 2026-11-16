@@ -138,7 +138,7 @@
                                   IsVisible="{Binding HasMultipleAccounts}" IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" Margin="0,12,0,0">
                             <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Username}"/></DataTemplate></ComboBox.ItemTemplate>
                         </ComboBox>
-                        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="8,0">
+                        <StackPanel x:Name="AccountBadge" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="8,0">
                             <Border Width="72" Height="72" CornerRadius="12" Background="#09000000" ClipToBounds="True" HorizontalAlignment="Center">
                                 <Grid>
                                     <Image Source="{Binding AccountHead}" Stretch="UniformToFill" IsVisible="{Binding HasAccountHead}"/>
@@ -152,6 +152,8 @@
                                 <Button Classes="switchAccount" Content="切换账号" Height="32" Padding="16,0" HorizontalAlignment="Center" Click="SwitchAccount_Click"/>
                             </Grid>
                         </StackPanel>
+                        <!-- 切换账户类型时的旧头像/ID 快照层：按方向羽化退出 -->
+                        <Panel x:Name="AccountBadgeOverlay" Grid.Row="1" IsHitTestVisible="False"/>
                     </Grid>
                     <Grid Grid.Row="2" ColumnDefinitions="*,8,32" Height="60" Margin="0,1">
                         <Button Classes="launch" Command="{Binding LaunchCommand}" HorizontalAlignment="Stretch" Height="60" AutomationProperties.Name="启动游戏">
