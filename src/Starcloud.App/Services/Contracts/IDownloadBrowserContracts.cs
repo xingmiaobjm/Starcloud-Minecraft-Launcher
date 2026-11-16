@@ -25,8 +25,18 @@ public interface IDownloadBrowserServices
     /// <summary>版本安装用例：IsInstalled / CountInstalledCopies / InstallAsync 已在契约上。</summary>
     IVersionInstallCoordinator Installer { get; }
 
-    /// <summary>社区资源搜索（Modrinth）。</summary>
+    /// <summary>社区资源搜索（Modrinth / CurseForge 双来源）。</summary>
     IContentSearchService Search { get; }
+
+    /// <summary>搜索词翻译（中文 → 英文；两个来源的项目名都是英文）。</summary>
+    ITranslationEngine Translation { get; }
+
+    /// <summary>远程图标磁盘缓存：列表图标后台补齐，避免每次直连 CDN。</summary>
+    IIconCache Icons { get; }
+
+    /// <summary>搜索结果简介批量中文翻译；无译文或未启用时返回空表（界面保留英文）。</summary>
+    Task<IReadOnlyDictionary<string, string>> TranslateSummariesAsync(string source,
+        IReadOnlyList<(string Id, string? Original)> items, CancellationToken ct);
 
     /// <summary>启动器设置（Current.DotMinecraft 等），不暴露磁盘细节。</summary>
     ISettingsStore Settings { get; }
@@ -45,11 +55,18 @@ public interface IDownloadBrowserServices
     Func<Task> RefreshLauncher { get; }
 }
 
-/// <summary>社区资源搜索用例：页面/ViewModel 不直接 new ModrinthService。</summary>
+/// <summary>社区资源搜索用例：页面/ViewModel 不直接 new ModrinthService / CurseForgeService。</summary>
 public interface IContentSearchService
 {
-    Task<ModrinthSearchResult> SearchAsync(string query, string category, string? loader, string? gameVersion,
-        int offset, int limit, string index, string? categoryFilter, bool forceRefresh, CancellationToken ct);
+    /// <summary>按来源分派搜索；source 取 <see cref="ContentSourceIds.Modrinth"/> / <see cref="ContentSourceIds.CurseForge"/>。</summary>
+    Task<ModrinthSearchResult> SearchAsync(string source, string query, string category, string? loader,
+        string? gameVersion, int offset, int limit, string index, string? categoryFilter, bool forceRefresh, CancellationToken ct);
+
+    /// <summary>只读缓存（绝不联网）：按来源读取对应筛选条件的默认列表。</summary>
+    bool TryReadCachedSearch(string source, string kind, string? loader, string? gameVersion, out ModrinthSearchResult? result);
+
+    /// <summary>该来源上次搜索是否命中磁盘缓存。</summary>
+    bool LastSearchFromCache(string source);
 
     Task<IReadOnlyList<ModrinthCategory>> GetCategoriesAsync(CancellationToken ct);
 }

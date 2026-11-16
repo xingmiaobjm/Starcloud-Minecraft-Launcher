@@ -68,9 +68,14 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
         ? Curse.TryReadCachedSearch(Kind, Loader, MinecraftVersion, out result)
         : Mods.TryReadCachedSearch(Kind, Loader, MinecraftVersion, out result);
 
-    public Task<ModrinthSearchResult> SearchAsync(string query, bool forceRefresh, int offset, int limit, CancellationToken ct) => IsCurse
-        ? Curse.SearchAsync(query, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh)
-        : Mods.SearchAsync(query, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh);
+    public async Task<ModrinthSearchResult> SearchAsync(string query, bool forceRefresh, int offset, int limit, CancellationToken ct)
+    {
+        // 中文搜索词先翻成英文（与下载页共用同一翻译服务；内存缓存，翻页不重复联网）。
+        var effective = (await _services.SearchTranslation.TranslateAsync(query, ct)).Effective;
+        return IsCurse
+            ? await Curse.SearchAsync(effective, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh)
+            : await Mods.SearchAsync(effective, Kind, Loader, MinecraftVersion, offset, limit, ct: ct, forceRefresh: forceRefresh);
+    }
 
     public async Task<IReadOnlyList<ModrinthVersion>> ListProjectVersionsAsync(string projectId, CancellationToken ct) => IsCurse
         ? await Curse.ListVersionsAsync(projectId, Kind == "mod" ? Loader : null, null, ct)

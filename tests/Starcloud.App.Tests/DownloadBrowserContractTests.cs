@@ -32,11 +32,13 @@ public class DownloadBrowserContractTests
     }).ToList();
 
     private static FakeServices Services(FakeVersionCatalog? versions = null, FakeSearch? search = null,
-        FakeInstaller? installer = null, FakeRuntime? runtime = null, Func<LocalVersionItem?>? selected = null) => new(
+        FakeInstaller? installer = null, FakeRuntime? runtime = null, Func<LocalVersionItem?>? selected = null,
+        FakeTranslation? translation = null) => new(
         runtime ?? new FakeRuntime(), versions ?? new FakeVersionCatalog(Manifest()),
         search ?? new FakeSearch(), installer ?? new FakeInstaller(),
         new FakeSettingsStore(new LauncherSettings { DotMinecraft = "C:\\fake-mc" }),
-        new FakeLoaderOptions(), new FakeModpacks(), selected);
+        new FakeLoaderOptions(), new FakeModpacks(), selected,
+        translation ?? new FakeTranslation(), new FakeIcons());
 
     [AvaloniaFact]
     public async Task 原版清单加载后按筛选与关键词过滤且最新版来自清单()
@@ -113,6 +115,39 @@ public class DownloadBrowserContractTests
     }
 
     [Fact]
+    public async Task 来源切换到CurseForge时按来源搜索且分类筛选禁用()
+    {
+        var search = new FakeSearch(totalHits: 2, hits: Hits(2));
+        var vm = new DownloadBrowserViewModel(Services(search: search));
+
+        await vm.ChangeCategoryAsync("mod");
+        Assert.Equal(ContentSourceIds.Modrinth, search.Calls[^1].Source);
+        Assert.True(vm.CommunityCategoryEnabled);
+
+        vm.SourceIndex = 1;                // 切到 CurseForge：属性 setter 会异步重搜
+        await vm.LoadAsync(false);         // 再显式等一次，保证状态完整（前一次会被取消）
+        var call = search.Calls[^1];
+        Assert.Equal(ContentSourceIds.CurseForge, call.Source);
+        Assert.Null(call.CategoryFilter);  // CurseForge 没有 Modrinth 的 slug 分类
+        Assert.True(vm.IsCurseSource);
+        Assert.False(vm.CommunityCategoryEnabled);
+    }
+
+    [Fact]
+    public async Task 中文搜索词先翻译再搜索并显示提示()
+    {
+        var search = new FakeSearch();
+        var vm = new DownloadBrowserViewModel(Services(search: search));
+
+        vm.Query = "钠";
+        await vm.ChangeCategoryAsync("mod");
+
+        Assert.Equal("sodium", search.Calls[^1].Query);   // 实际搜索用译文
+        Assert.True(vm.HasTranslatedHint);
+        Assert.Contains("sodium", vm.TranslatedHint);
+    }
+
+    [Fact]
     public async Task 激活已安装的原版版本时短路不触发安装()
     {
         var installer = new FakeInstaller { InstalledResult = true };
@@ -138,7 +173,7 @@ public class DownloadBrowserContractTests
         Assert.False(vm.IsInstalling);
     }
 
-    private sealed record SearchCall(string Query, string Category, string? Loader, string? GameVersion,
+    private sealed record SearchCall(string Source, string Query, string Category, string? Loader, string? GameVersion,
         int Offset, int Limit, string Index, string? CategoryFilter, bool ForceRefresh);
 
     private sealed class FakeRuntime : IAppRuntime
@@ -160,16 +195,44 @@ public class DownloadBrowserContractTests
         private readonly List<ModrinthHit> _hits = hits ?? [];
         public List<SearchCall> Calls { get; } = [];
 
-        public Task<ModrinthSearchResult> SearchAsync(string query, string category, string? loader, string? gameVersion,
-            int offset, int limit, string index, string? categoryFilter, bool forceRefresh, CancellationToken ct)
+        public Task<ModrinthSearchResult> SearchAsync(string source, string query, string category, string? loader,
+            string? gameVersion, int offset, int limit, string index, string? categoryFilter, bool forceRefresh,
+            CancellationToken ct)
         {
-            Calls.Add(new SearchCall(query, category, loader, gameVersion, offset, limit, index, categoryFilter, forceRefresh));
+            Calls.Add(new SearchCall(source, query, category, loader, gameVersion, offset, limit, index, categoryFilter, forceRefresh));
             return Task.FromResult(new ModrinthSearchResult { TotalHits = totalHits, Hits = _hits });
         }
+
+        public bool TryReadCachedSearch(string source, string kind, string? loader, string? gameVersion,
+            out ModrinthSearchResult? result)
+        {
+            result = null;
+            return false;
+        }
+
+        public bool LastSearchFromCache(string source) => false;
 
         public Task<IReadOnlyList<ModrinthCategory>> GetCategoriesAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ModrinthCategory>>(
                 [new ModrinthCategory { Name = "adventure", ProjectType = "mod" }]);
+    }
+
+    private sealed class FakeTranslation : ITranslationEngine
+    {
+        public string DisplayName => "fake 翻译";
+        public Task<TranslatedQuery> TranslateAsync(string query, CancellationToken ct = default) =>
+            Task.FromResult(query == "钠"
+                ? new TranslatedQuery(query, "sodium", "dict")
+                : new TranslatedQuery(query, query, null));
+    }
+
+    private sealed class FakeIcons : IIconCache
+    {
+        public string DisplayName => "fake 图标缓存";
+        public string? TryGetCachedPath(string? url) => null;
+        public Task<string?> EnsureCachedAsync(string? url, CancellationToken ct = default) => Task.FromResult<string?>(null);
+        public void BeginCacheInBackground(string? url) { }
+        public void ClearAll() { }
     }
 
     private sealed class FakeInstaller : IVersionInstallCoordinator
@@ -239,13 +302,19 @@ public class DownloadBrowserContractTests
 
     private sealed class FakeServices(FakeRuntime runtime, FakeVersionCatalog versions, FakeSearch search,
         FakeInstaller installer, FakeSettingsStore settings, FakeLoaderOptions loaderOptions,
-        FakeModpacks modpacks, Func<LocalVersionItem?>? selected) : IDownloadBrowserServices
+        FakeModpacks modpacks, Func<LocalVersionItem?>? selected, FakeTranslation translation, FakeIcons icons)
+        : IDownloadBrowserServices
     {
         public IAppRuntime Runtime { get; } = runtime;
         public IVersionCatalog Versions { get; } = versions;
         public ILoaderOptionCatalog LoaderOptions { get; } = loaderOptions;
         public IVersionInstallCoordinator Installer { get; } = installer;
         public IContentSearchService Search { get; } = search;
+        public ITranslationEngine Translation { get; } = translation;
+        public IIconCache Icons { get; } = icons;
+        public Task<IReadOnlyDictionary<string, string>> TranslateSummariesAsync(string source,
+            IReadOnlyList<(string Id, string? Original)> items, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
         public ISettingsStore Settings { get; } = settings;
         public IContentDownloadSessionFactory ContentSessions { get; } = new FakeSessions();
         public IContentDownloadHost ContentHost { get; } = new FakeHost();
