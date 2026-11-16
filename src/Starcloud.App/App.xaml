@@ -67,6 +67,8 @@
             <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
             <Setter Property="Padding" Value="12,7" />
             <Setter Property="CornerRadius" Value="6" />
+            <!-- 透明背景是整行可点击的前提：无背景的 Border 不参与命中测试，只有文字能点。 -->
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="ItemBack" Background="{TemplateBinding Background}"
