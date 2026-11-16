@@ -59,7 +59,10 @@
         <Style Selector="Button.switchAccount:focus-visible"><Setter Property="Opacity" Value="1" /></Style>
         <Style Selector=":is(Border).layoutSelected"><Setter Property="BorderBrush" Value="#FFD322"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/></Style>
-        <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected /template/ ContentPresenter"><Setter Property="TextElement.Foreground" Value="#E61A1A1A"/></Style>
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="TextElement.Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
         <!-- 选中视觉全部交给 AccountModePill：项模板自绘（纯文本 + 悬停底色），
              不再依赖主题模板里的 SelectionIndicator（按名字隐藏在不同 class 模板下不可靠）。 -->
         <Style Selector="ListBox#AccountModeBar > ListBoxItem">
@@ -144,17 +147,23 @@
                     </Transitions>
                 </s:AcrylicBorder.Transitions>
                 <Grid RowDefinitions="Auto,*,Auto,Auto">
-                    <Border x:Name="AccountModeBarHost" Height="64" Background="{DynamicResource AppSurfaceBrush}"
-                          BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="14"
+                    <Border x:Name="AccountModeBarHost" Height="52" Background="{DynamicResource AppSurfaceBrush}"
+                          BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16"
                           Padding="8,6">
                         <Grid>
                         <!-- 选中滑动块：跟随账户类型切换在三个选项之间平滑滑动（自绘，替代瞬时高亮） -->
-                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="10"
+                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="12"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False">
                             <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
                         </Border>
                         <ListBox x:Name="AccountModeBar" Classes="segmented" Background="Transparent" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
-                                 IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型">
+                                 IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBoxItem Content="正版"/><ListBoxItem Content="外置"/><ListBoxItem Content="离线"/>
                         </ListBox>
                         </Grid>
