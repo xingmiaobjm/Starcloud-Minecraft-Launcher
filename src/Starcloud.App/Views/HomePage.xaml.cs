@@ -42,6 +42,7 @@ public partial class HomePage : UserControl
     private int _accountSwitchGeneration;
     private bool _accountSwitchAnimating;
     private bool _accountPillInitialized;
+    private Task _accountPillChain = Task.CompletedTask;
     private LauncherViewModel State => LauncherUi.State;
     public HomePage()
     {
@@ -193,23 +194,70 @@ public partial class HomePage : UserControl
         }
         var position = item.TranslatePoint(new Point(0, 0), host);
         if (position is null) return;
-        var saved = pill.Transitions;
-        var instant = !animate || !_accountPillInitialized;
-        if (instant) pill.Transitions = null;
+        if (pill.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform();
+            pill.RenderTransform = transform;
+        }
+        var targetX = position.Value.X;
+        var targetY = position.Value.Y;
+        var targetWidth = item.Bounds.Width;
+        var targetHeight = item.Bounds.Height;
+        pill.IsVisible = true;
+        if (!animate || !_accountPillInitialized)
+        {
+            transform.X = targetX;
+            transform.Y = targetY;
+            pill.Width = targetWidth;
+            pill.Height = targetHeight;
+            _accountPillInitialized = true;
+            return;
+        }
+        // 串行化滑动：快速连点时前一段先落位，再滑向新目标，不会互相抢属性。
+        var previous = _accountPillChain;
+        _accountPillChain = AnimateAccountPillAsync(previous, pill, transform,
+            targetX, targetY, targetWidth, targetHeight);
+    }
+
+    private static async Task AnimateAccountPillAsync(Task previous, Border pill, TranslateTransform transform,
+        double x, double y, double width, double height)
+    {
+        try { await previous; } catch { }
         try
         {
-            pill.Width = item.Bounds.Width;
-            pill.Height = item.Bounds.Height;
-            pill.IsVisible = true;
-            pill.RenderTransform = TransformOperations.Parse(
-                "translate(" + position.Value.X.ToString("0.#", CultureInfo.InvariantCulture) + "px," +
-                position.Value.Y.ToString("0.#", CultureInfo.InvariantCulture) + "px)");
-            _accountPillInitialized = true;
+            var duration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
+            var animations = new List<Task>
+            {
+                AnimateValueAsync(transform, TranslateTransform.XProperty, transform.X, x, duration),
+                AnimateValueAsync(transform, TranslateTransform.YProperty, transform.Y, y, duration),
+            };
+            if (Math.Abs(pill.Width - width) > 0.1)
+                animations.Add(AnimateValueAsync(pill, Avalonia.Layout.Layoutable.WidthProperty, pill.Width, width, duration));
+            if (Math.Abs(pill.Height - height) > 0.1)
+                animations.Add(AnimateValueAsync(pill, Avalonia.Layout.Layoutable.HeightProperty, pill.Height, height, duration));
+            await Task.WhenAll(animations);
         }
-        finally
+        catch { }
+    }
+
+    /// <summary>显式关键帧动画（FillMode.Forward 保证落位后不回弹；RunAsync 本身不保证）。</summary>
+    private static Task AnimateValueAsync(Animatable target, AvaloniaProperty property,
+        double from, double to, TimeSpan duration)
+    {
+        if (Math.Abs(from - to) < 0.1)
         {
-            if (instant) pill.Transitions = saved;
+            target.SetValue(property, to);
+            return Task.CompletedTask;
         }
+        var animation = new Animation
+        {
+            Duration = duration,
+            Easing = new CubicEaseOut(),
+            FillMode = FillMode.Forward,
+        };
+        animation.Children.Add(new KeyFrame { Cue = new Cue(0), Setters = { new Setter(property, from) } });
+        animation.Children.Add(new KeyFrame { Cue = new Cue(1), Setters = { new Setter(property, to) } });
+        return animation.RunAsync(target);
     }
 
     private static async Task ExitAccountSnapshotAsync(Panel overlay, Image image,

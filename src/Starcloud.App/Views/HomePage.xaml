@@ -133,14 +133,8 @@
                 <Grid RowDefinitions="Auto,*,Auto,Auto">
                     <Grid x:Name="AccountModeBarHost" Height="40">
                         <!-- 选中滑动块：跟随账户类型切换在三个选项之间平滑滑动（自绘，替代瞬时高亮） -->
-                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="8"
+                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="12"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False">
-                            <Border.Transitions>
-                                <Transitions>
-                                    <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut"/>
-                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut"/>
-                                </Transitions>
-                            </Border.Transitions>
                             <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
                         </Border>
                         <ListBox x:Name="AccountModeBar" Classes="segmented" Background="Transparent" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
