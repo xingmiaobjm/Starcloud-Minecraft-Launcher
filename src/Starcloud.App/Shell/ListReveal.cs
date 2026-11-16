@@ -12,17 +12,18 @@ namespace Starcloud.App.Shell;
 /// </summary>
 internal static class ListReveal
 {
-    public static void FeatherIn(Control owner, ItemsControl? list)
+    public static void FeatherIn(Control owner, ItemsControl? list, params Control?[] companions)
     {
         if (list is not { IsVisible: true }) return;
-        _ = FeatherInAsync(owner, list);
+        _ = FeatherInAsync(owner, list, companions);
     }
 
-    private static async Task FeatherInAsync(Control owner, ItemsControl list)
+    private static async Task FeatherInAsync(Control owner, ItemsControl list, Control?[] companions)
     {
-        // 第一步就把整个列表藏掉：页面入场时列表区域是空白的，等转场结束再揭示。
+        // 第一步就把列表和随行卡片一起藏掉：页面入场时列表区域是空白的，等转场结束再一起揭示。
         // 否则数据先绑好整片渲染，等揭示前再清零会"先看到完整列表 → 闪一下 → 重播"。
         list.Opacity = 0;
+        foreach (var companion in companions) if (companion is not null) companion.Opacity = 0;
         try
         {
             // 关键：等本次页面转场入场结束再揭示内容。不等的话数据加载从缓存秒回，
@@ -35,10 +36,11 @@ internal static class ListReveal
             await Task.Delay(UiMotion.Scale(TimeSpan.FromMilliseconds(40)));
             var rows = list.GetVisualDescendants().OfType<ListBoxItem>().Cast<Control>()
                 .Where(c => c.IsVisible).ToList();
-            if (rows.Count == 0) { list.Opacity = 1; return; } // 空列表直接显示空态
+            if (rows.Count == 0) { Reveal(list, companions); return; } // 空列表直接显示空态
             // 先压成透明再显示容器，避免重排后的列表闪一帧（与首页版本列表同写法）。
             foreach (var row in rows) row.Opacity = 0;
-            list.Opacity = 1;
+            // 卡片与列表容器在动画起始这一刻一起出现，内容逐行羽化。
+            Reveal(list, companions);
             await StellariaAnim.EnterStaggeredAsync(
                 rows,
                 MotionPresets.ListFeatherLeft.With(duration: UiMotion.Scale(TimeSpan.FromMilliseconds(300)), distance: 16),
@@ -48,7 +50,13 @@ internal static class ListReveal
         {
             // 入场动画失败不影响列表可用；把可能残留的透明行恢复。
             foreach (var row in list.GetVisualDescendants().OfType<ListBoxItem>()) row.Opacity = 1;
-            list.Opacity = 1;
+            Reveal(list, companions);
         }
+    }
+
+    private static void Reveal(ItemsControl list, Control?[] companions)
+    {
+        list.Opacity = 1;
+        foreach (var companion in companions) if (companion is not null) companion.Opacity = 1;
     }
 }

@@ -85,9 +85,9 @@ public partial class DownloadPage : UserControl
     /// </summary>
     private async void OnAttached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
     {
-        var gate = PageTransitionAnimator.EntranceTaskFor(this);
-        var surface = this.FindControl<Border>("ListSurface");
-        if (surface is not null) surface.Opacity = 0;
+        // 入场时列表卡片和最新版瓦片一起保持空白，等转场结束由 RevealRows 一起揭示。
+        if (this.FindControl<Border>("ListSurface") is { } surface) surface.Opacity = 0;
+        if (this.FindControl<Panel>("LatestTilesHost") is { } tiles) tiles.Opacity = 0;
 
         // 让过渡首帧先绘制，再开始取数（网络/解析都在 Task.Run 里）。
         await Task.Yield();
@@ -99,8 +99,6 @@ public partial class DownloadPage : UserControl
                 _loadedOnce = true;
                 await Browser.LoadAsync(false);
             }
-
-            await gate;
         }
         catch (Exception ex)
         {
@@ -108,16 +106,26 @@ public partial class DownloadPage : UserControl
         }
         finally
         {
-            if (surface is not null) surface.Opacity = 1;
             RevealRows();
         }
     }
 
     private void RevealRows()
     {
-        // 逐行从左羽化入场；与好友/存档/版本列表共用同一套实现与参数。
-        ListReveal.FeatherIn(this, Need<StellariaList>("VanillaList"));
-        ListReveal.FeatherIn(this, Need<StellariaList>("CommunityList"));
+        // 卡片（列表 surface + 最新版瓦片）与列表行在转场结束后的同一刻一起出现，
+        // 内容逐行从左羽化；与好友/存档/版本列表共用同一套实现与参数。
+        var surface = Need<Border>("ListSurface");
+        var tiles = Need<Panel>("LatestTilesHost");
+        var list = Need<StellariaList>("VanillaList") is { IsVisible: true } vanilla ? vanilla
+            : Need<StellariaList>("CommunityList") is { IsVisible: true } community ? community
+            : null;
+        if (list is null)
+        {
+            surface.Opacity = 1;
+            tiles.Opacity = 1;
+            return;
+        }
+        ListReveal.FeatherIn(this, list, surface, tiles);
     }
 
     private async void Category_Click(object? sender, RoutedEventArgs e)
