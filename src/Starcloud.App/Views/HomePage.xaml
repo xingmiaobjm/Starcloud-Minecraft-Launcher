@@ -60,6 +60,8 @@
         <Style Selector=":is(Border).layoutSelected"><Setter Property="BorderBrush" Value="#FFD322"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected /template/ ContentPresenter"><Setter Property="TextElement.Foreground" Value="#E61A1A1A"/></Style>
+        <!-- 默认选中高亮瞬时跳变，改由 AccountModePill 滑动块承担 -->
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected"><Setter Property="Background" Value="Transparent"/></Style>
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*">
         <Grid.Transitions>
@@ -129,10 +131,23 @@
                     </Transitions>
                 </s:AcrylicBorder.Transitions>
                 <Grid RowDefinitions="Auto,*,Auto,Auto">
-                    <ListBox x:Name="AccountModeBar" Classes="segmented" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
-                             IsEnabled="{Binding CanEdit}" Height="40" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型">
-                        <ListBoxItem Content="正版"/><ListBoxItem Content="外置"/><ListBoxItem Content="离线"/>
-                    </ListBox>
+                    <Grid x:Name="AccountModeBarHost" Height="40">
+                        <!-- 选中滑动块：跟随账户类型切换在三个选项之间平滑滑动（自绘，替代瞬时高亮） -->
+                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="8"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                                </Transitions>
+                            </Border.Transitions>
+                            <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+                        </Border>
+                        <ListBox x:Name="AccountModeBar" Classes="segmented" Background="Transparent" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
+                                 IsEnabled="{Binding CanEdit}" Height="40" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型">
+                            <ListBoxItem Content="正版"/><ListBoxItem Content="外置"/><ListBoxItem Content="离线"/>
+                        </ListBox>
+                    </Grid>
                     <Grid Grid.Row="1" x:Name="AccountArea" RowDefinitions="Auto,*">
                         <ComboBox ItemsSource="{Binding ModeAccounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
                                   IsVisible="{Binding HasMultipleAccounts}" IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" Margin="0,12,0,0">

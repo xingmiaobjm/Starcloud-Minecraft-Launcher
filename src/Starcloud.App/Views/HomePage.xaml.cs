@@ -8,7 +8,9 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Styling;
+using System.Globalization;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
@@ -39,6 +41,7 @@ public partial class HomePage : UserControl
     // 每轮切换一个代际：只有最新代际能落最终状态，快速连点不会互相覆盖。
     private int _accountSwitchGeneration;
     private bool _accountSwitchAnimating;
+    private bool _accountPillInitialized;
     private LauncherViewModel State => LauncherUi.State;
     public HomePage()
     {
@@ -49,6 +52,7 @@ public partial class HomePage : UserControl
             // 隧道阶段先于子项/绑定处理，能拿到"切换前"的画面。
             modeBar.AddHandler(PointerPressedEvent, OnAccountModePressed, RoutingStrategies.Tunnel);
             modeBar.SelectionChanged += OnAccountModeChanged;
+            modeBar.SizeChanged += (_, _) => SyncAccountPill(animate: false);
         }
         BuildOptionalCards();
         Loaded += async (_, _) =>
@@ -68,6 +72,9 @@ public partial class HomePage : UserControl
             await State.InitializeAsync();
             ApplySavedLayout();
             PlayCardEntrance();
+            // 首次布局完成后把选中滑动块摆到当前项（不做动画）。
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => SyncAccountPill(animate: false),
+                Avalonia.Threading.DispatcherPriority.Loaded);
             if (versionList is not null) ListReveal.FeatherIn(this, versionList);
         };
         Unloaded += (_, _) =>
@@ -99,12 +106,12 @@ public partial class HomePage : UserControl
         if (e.Source is not Visual source ||
             source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } item) return;
         var index = bar.IndexFromContainer(item);
-        // 动画进行中再切换：跳过旧快照（此时徽章正处于半透明/位移中间态，拍下来是脏的），
-        // 只让新代际重启动画，最终状态由最新代际落定。
-        _accountModeBeforeSwitch = index >= 0 && index != State.AccountModeIndex && !_accountSwitchAnimating
-            ? State.AccountModeIndex : -1;
-        if (_accountModeBeforeSwitch < 0) return;
-        CaptureAccountBadgeSnapshot();
+        // 每一次用户发起的切换都要记录（动画中也要能继续切换）；
+        // 但动画进行中不拍快照——徽章正处于半透明/位移中间态，拍下来会变成脏影。
+        var requested = index >= 0 && index != State.AccountModeIndex;
+        _accountModeBeforeSwitch = requested ? State.AccountModeIndex : -1;
+        if (!requested) return;
+        if (!_accountSwitchAnimating) CaptureAccountBadgeSnapshot();
     }
 
     private void CaptureAccountBadgeSnapshot()
@@ -141,8 +148,11 @@ public partial class HomePage : UserControl
         _accountModeBeforeSwitch = -1;
         var snapshot = _accountModeSnapshot;
         _accountModeSnapshot = null;
-        // 只对"用户点击触发"的切换播放；程序化设置（启动/重排）保持原样。
-        if (oldIndex < 0 || newIndex < 0 || !IsLoaded)
+        var requested = oldIndex >= 0 && newIndex >= 0 && IsLoaded;
+        // 选中滑动块跟随（用户切换带滑动动画，程序化切换直接落位）。
+        SyncAccountPill(animate: requested);
+        // 只对"用户点击触发"的切换播放内容动画；程序化设置（启动/重排）保持原样。
+        if (!requested)
         {
             snapshot?.Dispose();
             return;
@@ -168,6 +178,38 @@ public partial class HomePage : UserControl
             _ = ExitAccountSnapshotAsync(overlay, image, snapshot, forward);
         }
         _ = EnterAccountBadgeAsync(badge, forward, generation);
+    }
+
+    /// <summary>把选中滑动块摆到当前选中项；animate=false 时直接落位（首帧/尺寸变化）。</summary>
+    private void SyncAccountPill(bool animate)
+    {
+        if (this.FindControl<ListBox>("AccountModeBar") is not { } bar ||
+            this.FindControl<Border>("AccountModePill") is not { } pill ||
+            this.FindControl<Grid>("AccountModeBarHost") is not { } host) return;
+        if (bar.SelectedIndex < 0 || bar.ContainerFromIndex(bar.SelectedIndex) is not Control item)
+        {
+            pill.IsVisible = false;
+            return;
+        }
+        var position = item.TranslatePoint(new Point(0, 0), host);
+        if (position is null) return;
+        var saved = pill.Transitions;
+        var instant = !animate || !_accountPillInitialized;
+        if (instant) pill.Transitions = null;
+        try
+        {
+            pill.Width = item.Bounds.Width;
+            pill.Height = item.Bounds.Height;
+            pill.IsVisible = true;
+            pill.RenderTransform = TransformOperations.Parse(
+                "translate(" + position.Value.X.ToString("0.#", CultureInfo.InvariantCulture) + "px," +
+                position.Value.Y.ToString("0.#", CultureInfo.InvariantCulture) + "px)");
+            _accountPillInitialized = true;
+        }
+        finally
+        {
+            if (instant) pill.Transitions = saved;
+        }
     }
 
     private static async Task ExitAccountSnapshotAsync(Panel overlay, Image image,
