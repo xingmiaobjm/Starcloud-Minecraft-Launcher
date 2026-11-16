@@ -60,10 +60,21 @@
         <Style Selector=":is(Border).layoutSelected"><Setter Property="BorderBrush" Value="#FFD322"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected /template/ ContentPresenter"><Setter Property="TextElement.Foreground" Value="#E61A1A1A"/></Style>
-        <!-- 默认选中高亮瞬时跳变，改由 AccountModePill 滑动块承担：
-             主题的瞬时橙块是 ListBoxItem 模板里的 SelectionIndicator，透明背景压不住，直接隐藏。 -->
-        <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected"><Setter Property="Background" Value="Transparent"/></Style>
-        <Style Selector="ListBox#AccountModeBar ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
+        <!-- 选中视觉全部交给 AccountModePill：项模板自绘（纯文本 + 悬停底色），
+             不再依赖主题模板里的 SelectionIndicator（按名字隐藏在不同 class 模板下不可靠）。 -->
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0,9"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#AccountModeBar > ListBoxItem:pointerover"><Setter Property="Background" Value="#0A000000"/></Style>
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*">
         <Grid.Transitions>
@@ -133,17 +144,21 @@
                     </Transitions>
                 </s:AcrylicBorder.Transitions>
                 <Grid RowDefinitions="Auto,*,Auto,Auto">
-                    <Grid x:Name="AccountModeBarHost" Height="40">
+                    <Border x:Name="AccountModeBarHost" Height="64" Background="{DynamicResource AppSurfaceBrush}"
+                          BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="14"
+                          Padding="8,6">
+                        <Grid>
                         <!-- 选中滑动块：跟随账户类型切换在三个选项之间平滑滑动（自绘，替代瞬时高亮） -->
-                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="12"
+                        <Border x:Name="AccountModePill" Background="{DynamicResource AppAccentBrush}" CornerRadius="10"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False" IsHitTestVisible="False">
                             <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
                         </Border>
                         <ListBox x:Name="AccountModeBar" Classes="segmented" Background="Transparent" SelectedIndex="{Binding AccountModeIndex, Mode=TwoWay}"
-                                 IsEnabled="{Binding CanEdit}" Height="40" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型">
+                                 IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" AutomationProperties.Name="游戏账户类型">
                             <ListBoxItem Content="正版"/><ListBoxItem Content="外置"/><ListBoxItem Content="离线"/>
                         </ListBox>
-                    </Grid>
+                        </Grid>
+                    </Border>
                     <Grid Grid.Row="1" x:Name="AccountArea" RowDefinitions="Auto,*">
                         <ComboBox ItemsSource="{Binding ModeAccounts}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}"
                                   IsVisible="{Binding HasMultipleAccounts}" IsEnabled="{Binding CanEdit}" HorizontalAlignment="Stretch" Margin="0,12,0,0">

@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -187,7 +187,7 @@ public partial class HomePage : UserControl
     {
         if (this.FindControl<ListBox>("AccountModeBar") is not { } bar ||
             this.FindControl<Border>("AccountModePill") is not { } pill ||
-            this.FindControl<Grid>("AccountModeBarHost") is not { } host) return;
+            this.FindControl<Border>("AccountModeBarHost") is not { } host) return;
         if (bar.SelectedIndex < 0 || bar.ContainerFromIndex(bar.SelectedIndex) is not Control item)
         {
             pill.IsVisible = false;
@@ -195,11 +195,11 @@ public partial class HomePage : UserControl
         }
         var position = item.TranslatePoint(new Point(0, 0), host);
         if (position is null) return;
-        var targetX = position.Value.X + 5;
-        // 四周各留 5px 内缩：滑块浮在格子中间，不贴边（与最初设计一致）。
-        var targetY = position.Value.Y + 5;
-        var targetWidth = Math.Max(32, item.Bounds.Width - 10);
-        var targetHeight = Math.Max(24, item.Bounds.Height - 10);
+        var targetX = position.Value.X + 4;
+        // 滑块在格子内四周各缩 4px，浮在容器底色上（对齐 0.3.13 原版观感）。
+        var targetY = position.Value.Y + 4;
+        var targetWidth = Math.Max(32, item.Bounds.Width - 8);
+        var targetHeight = Math.Max(28, item.Bounds.Height - 8);
         pill.IsVisible = true;
         if (!animate || !_accountPillInitialized)
         {
