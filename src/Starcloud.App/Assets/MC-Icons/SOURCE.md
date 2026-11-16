@@ -100,4 +100,4 @@ mojang, microsoft, github, discord, youtube, reddit, patreon, kofi, steam, twitc
 
 ## 实际打包补充说明
 
-仓库只保留启动器实际引用的图标。`anvil.png` 为本项目原创绘制的等距铁砧图标（64×64，顶板 + 牛角 + 细颈 + 底座三面明暗），用于 Forge 版本标识（与 PCL 的默认铁砧图标语义一致），不使用第三方素材。
+仓库只保留启动器实际引用的图标。`anvil.png` 取自同一素材包的 Wiki 方块渲染（Anvil.png，300×300 透明底 3D 渲染），用于 Forge 版本标识（与 PCL 的默认铁砧图标语义一致）；其余图标同样来自该素材包，均为官方资产渲染。
