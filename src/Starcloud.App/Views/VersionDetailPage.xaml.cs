@@ -378,11 +378,24 @@ public partial class VersionDetailPage : UserControl
             await _services.VersionManagement.UpdateProfileAsync(item, profile => profile.IconPath = name);
             saved = true;
             if (generation != _generation) return;
+            // PCL 互认：同时写一份 <版本目录>/PCL/Logo.png（PCL 检测到该文件即视为自定义图标），
+            // 双方任一侧设置图标，另一边都能直接读到。互认副本失败不阻断本次设置。
+            string? interopNote = null;
+            try
+            {
+                var pclDirectory = Path.Combine(item.VersionDirectory, "PCL");
+                Directory.CreateDirectory(pclDirectory);
+                data.Position = 0;
+                using var logo = Bitmap.DecodeToWidth(data, 96);
+                logo.Save(Path.Combine(pclDirectory, "Logo.png"));
+            }
+            catch (Exception interopError) { interopNote = $"（PCL 图标副本写入失败：{interopError.Message}）"; }
+            if (generation != _generation) return;
             using var iconStream = File.OpenRead(createdPath);
             Named<Image>("IconImage").Source = Bitmap.DecodeToWidth(iconStream, 96);
             Named<Image>("IconImage").IsVisible = true;
             Named<TextBlock>("IconFallback").IsVisible = false;
-            Named<TextBlock>("StatusText").Text = "版本图标已更新。";
+            Named<TextBlock>("StatusText").Text = "版本图标已更新。" + interopNote;
             try { await LauncherUi.State.RefreshAsync(); }
             catch (Exception error) { if (generation == _generation) Named<TextBlock>("StatusText").Text = $"图标已保存；列表刷新失败：{error.Message}"; }
         }

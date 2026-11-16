@@ -116,7 +116,7 @@ public sealed partial class AppServices
                 versions.Add(new LocalVersionItem(installed.Id, root, info.Kind, type, info.McVersion,
                     profile.Category, InstanceLayout.IsIsolated(profile, Settings), installed.SizeBytes,
                     profile.LastPlayedAt, profile.Pinned, profile.Favorite,
-                    LocalVersionAssets.LoadVersionIcon(root, info.Kind, type, profile.IconPath), readError)
+                    LocalVersionAssets.LoadVersionIcon(root, info.Kind, type, profile.IconPath, installed.Id), readError)
                 { PlaySeconds = profile.PlaySeconds });
             }
             var dirs = new[] { root }.Concat(Settings.KnownDotMinecraftDirs ?? [])

@@ -97,3 +97,7 @@ mojang, microsoft, github, discord, youtube, reddit, patreon, kofi, steam, twitc
 - MC 方块/物品贴图：来自 Minecraft 1.20.4 官方资产，版权归 Mojang/Microsoft 所有
 - 加载器/平台/品牌图标：来自 Voxicons 项目 (https://github.com/VoxelForge-oss/voxicons)，免费可用于任何项目
 - Minecraft 是 Mojang AB 的商标
+
+## 实际打包补充说明
+
+仓库只保留启动器实际引用的图标。`anvil.png` 为 Minecraft 官方铁砧方块贴图（1.20.4 官方 assets，`textures/block/anvil.png`）按最近邻放大到 64×64，用于 Forge 版本标识（与 PCL 的默认图标选择一致）。
