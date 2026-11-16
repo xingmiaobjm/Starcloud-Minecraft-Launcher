@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
+using Starcloud.App.Shell;
 using Starcloud.App.Views;
 using Stellaria.Controls.Controls;
 
@@ -86,7 +87,16 @@ public partial class MainWindow : Window
         Opened += async (_, _) =>
         {
             ApplyInitialWindowBounds();
-            try { await AppServices.InitializeAsync(); await ApplyAppearanceAsync(); await _profile.InitializeAsync(); }
+            try
+            {
+                await AppServices.InitializeAsync();
+                await ApplyAppearanceAsync();
+                await _profile.InitializeAsync();
+                // 启动完成后热身：首次从导航栏切页的卡顿来自①第一次同步解析 XAML 构页
+                // ②第一次 RenderTargetBitmap 快照的管线初始化。空闲优先级预创建其余页面 +
+                // 预热一次快照，把这两笔一次性开销挪到用户操作之前。
+                _ = WarmUpShellAsync();
+            }
             catch (OperationCanceledException) when (_windowLifetime.IsCancellationRequested) { }
             catch (Exception error)
             {
@@ -177,6 +187,31 @@ public partial class MainWindow : Window
 
     /// <summary>设置页拖动「卡片不透明度」时的即时预览。</summary>
     internal void PreviewCardSurfaceOpacity(double opacity) => ApplyCardSurfaceOpacity(opacity);
+
+    /// <summary>空闲热身：预创建侧栏页面 + 预热转场快照管线，消除首次切换卡顿。</summary>
+    private async Task WarmUpShellAsync()
+    {
+        try
+        {
+            foreach (var route in _routes)
+            {
+                if (_windowLifetime.IsCancellationRequested) return;
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (!_pages.ContainsKey(route.Id)) _pages[route.Id] = route.CreatePage();
+                }, Avalonia.Threading.DispatcherPriority.Background);
+            }
+            if (_windowLifetime.IsCancellationRequested) return;
+            // 独立拍一张再立即释放，只预热管线；不触碰 _pendingTransitionSnapshot，避免与进行中的导航抢快照。
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                PageTransitionAnimator.CaptureSnapshot(this, _pageHost, _pageHost.Content as Control)?.Dispose(),
+                Avalonia.Threading.DispatcherPriority.Background);
+        }
+        catch
+        {
+            // 热身失败不影响任何功能：对应成本会退回首次导航时支付。
+        }
+    }
 
     /// <summary>卡片不透明度：改全局 AppSurfaceBrush 的 alpha（RGB 跟主题），1 = 实心卡片。</summary>
     internal static void ApplyCardSurfaceOpacity(double opacity)
