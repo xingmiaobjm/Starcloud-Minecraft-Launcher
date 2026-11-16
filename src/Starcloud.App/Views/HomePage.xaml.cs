@@ -9,6 +9,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Styling;
 using Starcloud.App.Services;
+using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Controls;
@@ -40,12 +41,19 @@ public partial class HomePage : UserControl
             // 置顶/收藏：先羽化旧列表，数据重排后再逐条羽化入场。
             State.FlagTransitionOut = ExitVersionListAsync;
             State.FlagTransitionIn += OnFlagTransitionIn;
-            if (this.FindControl<StellariaList>("HomeVersionList") is { } versionList)
+            var versionList = this.FindControl<StellariaList>("HomeVersionList");
+            if (versionList is not null)
+            {
                 versionList.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
+                // 入场期间列表与选择条都先藏起来，揭示时再一起出现。
+                versionList.Opacity = 0;
+                ListReveal.HideSelectionBar(versionList);
+            }
             _layout = new HomeLayoutStore().Load();
             await State.InitializeAsync();
             ApplySavedLayout();
             PlayCardEntrance();
+            if (versionList is not null) ListReveal.FeatherIn(this, versionList);
         };
         Unloaded += (_, _) =>
         {
