@@ -60,8 +60,10 @@
         <Style Selector=":is(Border).layoutSelected"><Setter Property="BorderBrush" Value="#FFD322"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/></Style>
         <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected /template/ ContentPresenter"><Setter Property="TextElement.Foreground" Value="#E61A1A1A"/></Style>
-        <!-- 默认选中高亮瞬时跳变，改由 AccountModePill 滑动块承担 -->
+        <!-- 默认选中高亮瞬时跳变，改由 AccountModePill 滑动块承担：
+             主题的瞬时橙块是 ListBoxItem 模板里的 SelectionIndicator，透明背景压不住，直接隐藏。 -->
         <Style Selector="ListBox#AccountModeBar > ListBoxItem:selected"><Setter Property="Background" Value="Transparent"/></Style>
+        <Style Selector="ListBox#AccountModeBar ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*">
         <Grid.Transitions>
