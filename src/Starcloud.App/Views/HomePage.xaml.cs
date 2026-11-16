@@ -2,15 +2,13 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia;
+using Avalonia.Layout;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
-using Avalonia.Media.Transformation;
 using Avalonia.Styling;
-using System.Globalization;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
@@ -197,11 +195,11 @@ public partial class HomePage : UserControl
         if (pill.Parent is not Visual pillParent) return;
         var position = item.TranslatePoint(new Point(0, 0), pillParent);
         if (position is null) return;
-        var targetX = position.Value.X + 6;
-        // 滑块在格子内左右各缩 6px、上下各缩 1px；高度下限不能高于 (项高-2)，
+        var targetX = position.Value.X + 3;
+        // 滑块在格子内左右各缩 3px、上下各缩 1px；高度下限不能高于 (项高-2)，
         // 否则下限生效会把底部吞掉、只剩顶部大间隙（上下不对称）。
         var targetY = position.Value.Y + 1;
-        var targetWidth = Math.Max(32, item.Bounds.Width - 12);
+        var targetWidth = Math.Max(32, item.Bounds.Width - 6);
         var targetHeight = Math.Max(24, item.Bounds.Height - 2);
         pill.IsVisible = true;
         if (!animate || !_accountPillInitialized)
@@ -231,72 +229,56 @@ public partial class HomePage : UserControl
         double fromWidth, double fromHeight, double toWidth, double toHeight)
     {
         try { await previous.WaitAsync(TimeSpan.FromSeconds(1)); } catch { }
-        try
+        await TweenAccountPillAsync(pill, fromX, fromY, toX, toY,
+            fromWidth, fromHeight, toWidth, toHeight,
+            UiMotion.Scale(TimeSpan.FromMilliseconds(180)));
+    }
+
+    /// <summary>
+    /// DispatcherTimer 驱动的补间（CubicEaseOut，约 60fps）。Avalonia 12 里
+    /// Animation.RunAsync 对 RenderTransformProperty 不产出中间帧（点击瞬间落终点），
+    /// RequestAnimationFrame 在无渲染循环时又会同步跑完整段；这里用定时器显式插值，
+    /// 真实窗口与 headless 都能稳定看到滑动。
+    /// </summary>
+    private static async Task TweenAccountPillAsync(Border pill,
+        double fromX, double fromY, double toX, double toY,
+        double fromWidth, double fromHeight, double toWidth, double toHeight, TimeSpan duration)
+    {
+        var totalMs = Math.Max(1.0, duration.TotalMilliseconds);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Apply(double t)
         {
-            var duration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
-            var animations = new List<Task>
-            {
-                // 关键：动画目标必须是 Pill 本身（Visual 有时钟）；直接动画 TranslateTransform 对象
-                // 没有时钟，RunAsync 永不完成，整条滑动链会卡死——之前块停在旧位置就是这个原因。
-                AnimateTransformAsync(pill, fromX, fromY, toX, toY, duration),
-            };
+            var eased = 1 - Math.Pow(1 - t, 3);
+            pill.RenderTransform = new TranslateTransform(
+                fromX + (toX - fromX) * eased, fromY + (toY - fromY) * eased);
             if (Math.Abs(fromWidth - toWidth) > 0.1)
-                animations.Add(AnimateValueAsync(pill, Avalonia.Layout.Layoutable.WidthProperty, fromWidth, toWidth, duration));
+                pill.Width = fromWidth + (toWidth - fromWidth) * eased;
             if (Math.Abs(fromHeight - toHeight) > 0.1)
-                animations.Add(AnimateValueAsync(pill, Avalonia.Layout.Layoutable.HeightProperty, fromHeight, toHeight, duration));
-            await Task.WhenAll(animations);
+                pill.Height = fromHeight + (toHeight - fromHeight) * eased;
         }
-        catch { }
-    }
-
-    private static Task AnimateTransformAsync(Visual target, double fromX, double fromY,
-        double toX, double toY, TimeSpan duration)
-    {
-        var final = Translate(toX, toY);
-        // 先把本地终态写好：动画（不设 FillMode）结束释放属性时直接落位，不会回弹；
-        // 也不用 Forward 常驻动画——多轮动画叠加持有终值会互相打架。
-        target.RenderTransform = final;
-        var animation = new Animation
+        // 先把滑块钉在起点，避免第一个 tick 之前仍停在旧终值上。
+        Apply(0);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        timer.Tick += (_, _) =>
         {
-            Duration = duration,
-            Easing = new CubicEaseOut(),
+            var t = 1.0;
+            try
+            {
+                var elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 /
+                              System.Diagnostics.Stopwatch.Frequency;
+                t = Math.Clamp(elapsed / totalMs, 0.0, 1.0);
+                Apply(t);
+            }
+            catch { }
+            if (t >= 1)
+            {
+                timer.Stop();
+                completion.TrySetResult();
+            }
         };
-        animation.Children.Add(new KeyFrame
-        {
-            Cue = new Cue(0),
-            Setters = { new Setter(Visual.RenderTransformProperty, Translate(fromX, fromY)) },
-        });
-        animation.Children.Add(new KeyFrame
-        {
-            Cue = new Cue(1),
-            Setters = { new Setter(Visual.RenderTransformProperty, final) },
-        });
-        return animation.RunAsync(target);
-    }
-
-    private static TransformOperations Translate(double x, double y) => TransformOperations.Parse(
-        "translate(" + x.ToString("0.#", CultureInfo.InvariantCulture) + "px," +
-        y.ToString("0.#", CultureInfo.InvariantCulture) + "px)");
-
-    /// <summary>显式关键帧动画（FillMode.Forward 保证落位后不回弹；RunAsync 本身不保证）。</summary>
-    private static Task AnimateValueAsync(Animatable target, AvaloniaProperty property,
-        double from, double to, TimeSpan duration)
-    {
-        if (Math.Abs(from - to) < 0.1)
-        {
-            target.SetValue(property, to);
-            return Task.CompletedTask;
-        }
-        // 本地终态先写好，动画只负责过渡；结束后释放属性即落位。
-        target.SetValue(property, to);
-        var animation = new Animation
-        {
-            Duration = duration,
-            Easing = new CubicEaseOut(),
-        };
-        animation.Children.Add(new KeyFrame { Cue = new Cue(0), Setters = { new Setter(property, from) } });
-        animation.Children.Add(new KeyFrame { Cue = new Cue(1), Setters = { new Setter(property, to) } });
-        return animation.RunAsync(target);
+        timer.Start();
+        await completion.Task;
     }
 
     private static async Task ExitAccountSnapshotAsync(Panel overlay, Image image,
