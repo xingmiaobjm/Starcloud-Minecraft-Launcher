@@ -27,7 +27,7 @@ public partial class SavesPage : UserControl
             _model.Attach();
             await _model.RefreshAsync();
             // 存档列表逐行从左羽化入场（与下载页版本列表同一手感）。
-            ListReveal.FeatherIn(this.FindControl<StellariaList>("SaveList"));
+            ListReveal.FeatherIn(this, this.FindControl<StellariaList>("SaveList"));
         };
         Unloaded += (_, _) => _model.Detach();
     }

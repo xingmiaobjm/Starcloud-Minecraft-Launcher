@@ -116,8 +116,8 @@ public partial class DownloadPage : UserControl
     private void RevealRows()
     {
         // 逐行从左羽化入场；与好友/存档/版本列表共用同一套实现与参数。
-        ListReveal.FeatherIn(Need<StellariaList>("VanillaList"));
-        ListReveal.FeatherIn(Need<StellariaList>("CommunityList"));
+        ListReveal.FeatherIn(this, Need<StellariaList>("VanillaList"));
+        ListReveal.FeatherIn(this, Need<StellariaList>("CommunityList"));
     }
 
     private async void Category_Click(object? sender, RoutedEventArgs e)

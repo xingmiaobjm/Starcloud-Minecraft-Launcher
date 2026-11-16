@@ -28,7 +28,7 @@ public partial class VersionsPage : UserControl
                 list.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
             await State.InitializeAsync();
             // 版本列表逐行从左羽化入场（与下载页版本列表同一手感）。
-            ListReveal.FeatherIn(list);
+            ListReveal.FeatherIn(this, list);
         };
     }
     private async void Directory_SelectionChanged(object? sender, SelectionChangedEventArgs e)

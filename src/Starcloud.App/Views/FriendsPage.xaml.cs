@@ -68,7 +68,7 @@ public partial class FriendsPage : UserControl
         await _services.Accounts.EnsureInitializedAsync();
         await _model.RefreshAsync();
         // 好友列表逐行从左羽化入场（与下载页版本列表同一手感）。
-        ListReveal.FeatherIn(Find<ListBox>("ConversationList"));
+        ListReveal.FeatherIn(this, Find<ListBox>("ConversationList"));
     }
     private async void Refresh_Click(object? sender, RoutedEventArgs e)
     {

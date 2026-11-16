@@ -12,18 +12,23 @@ namespace Starcloud.App.Shell;
 /// </summary>
 internal static class ListReveal
 {
-    public static void FeatherIn(ItemsControl? list)
+    public static void FeatherIn(Control owner, ItemsControl? list)
     {
         if (list is not { IsVisible: true }) return;
-        _ = FeatherInAsync(list);
+        _ = FeatherInAsync(owner, list);
     }
 
-    private static async Task FeatherInAsync(ItemsControl list)
+    private static async Task FeatherInAsync(Control owner, ItemsControl list)
     {
         try
         {
+            // 关键：等本次页面转场入场结束再揭示内容。不等的话数据加载从缓存秒回，
+            // 羽化会与转场并行、在用户看到页面之前就播完了（"进入时动画都快结束了"）。
+            await PageTransitionAnimator.EntranceTaskFor(owner);
             // 等 ItemsSource 重绑并完成一次布局，拿到新顺序/新可见的行容器。
             await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Loaded);
+            // 再留一拍呼吸感（受动画速度倍率缩放），随后逐行羽化。
+            await Task.Delay(UiMotion.Scale(TimeSpan.FromMilliseconds(40)));
             var rows = list.GetVisualDescendants().OfType<ListBoxItem>().Cast<Control>()
                 .Where(c => c.IsVisible).ToList();
             if (rows.Count == 0) return;
