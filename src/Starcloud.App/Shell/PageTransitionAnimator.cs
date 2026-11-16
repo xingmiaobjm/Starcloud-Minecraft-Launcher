@@ -180,32 +180,55 @@ internal static class PageTransitionAnimator
 
         try
         {
-            // 1) 旧页离场：一级页面整页滑出（保持不透明）；内容页淡出并横向漂移。
-            await StellariaAnim.ExitAsync(snapshot.Image, exitSpec).ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine($"[PageTransition] 旧页离场动画失败: {ex.Message}");
-        }
-        finally
-        {
-            snapshot.Dispose();
-        }
-
-        try
-        {
-            // 2) 新页入场（实时渲染，不受快照限制）。
-            await StellariaAnim.EnterAsync(newContent, enterSpec).ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine($"[PageTransition] 新页入场动画失败: {ex.Message}");
+            if (kind is PageTransitionKind.ContentIn or PageTransitionKind.ContentOut)
+            {
+                // 内容页（如版本详情）：旧页淡出与新页滑入并行重叠。
+                // 串行等待旧页退完再进新页会在中间露出空档（整页空白）；同时跑时
+                // 快照盖在上面淡出、新详情从右滑入，视觉上是连续的一体转场。
+                await Task.WhenAll(RunExitAsync(), RunEnterAsync()).ConfigureAwait(true);
+            }
+            else
+            {
+                // 一级页面：维持先退后进（整页滑出，不淡出）。
+                await RunExitAsync().ConfigureAwait(true);
+                await RunEnterAsync().ConfigureAwait(true);
+            }
         }
         finally
         {
             // 动画不可用/被中断时兜底可见。
             newContent.Opacity = 1;
             gate.TrySetResult();
+        }
+
+        async Task RunExitAsync()
+        {
+            try
+            {
+                // 1) 旧页离场：一级页面整页滑出（保持不透明）；内容页淡出并横向漂移。
+                await StellariaAnim.ExitAsync(snapshot.Image, exitSpec).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"[PageTransition] 旧页离场动画失败: {ex.Message}");
+            }
+            finally
+            {
+                snapshot.Dispose();
+            }
+        }
+
+        async Task RunEnterAsync()
+        {
+            try
+            {
+                // 2) 新页入场（实时渲染，不受快照限制）。
+                await StellariaAnim.EnterAsync(newContent, enterSpec).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"[PageTransition] 新页入场动画失败: {ex.Message}");
+            }
         }
     }
 
