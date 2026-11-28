@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Starcloud.App.Ui</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <PackageId>Starcloud.App.Ui</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Starcloud 桌面壳共享 UI：MainShell 导航/标题栏/页面宿主，供桌面 head 与手机桌面模式复用。</Description>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Stellaria.Controls" />
+  </ItemGroup>
+
+</Project>
