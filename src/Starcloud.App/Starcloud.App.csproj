@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Starcloud.Core\Starcloud.Core.csproj" />
+    <ProjectReference Include="..\Starcloud.SeedMap\Starcloud.SeedMap.csproj" />
   </ItemGroup>
 
   <!-- 测试项目直接引用真实 App 程序集，不再复制源码/HintPath。 -->

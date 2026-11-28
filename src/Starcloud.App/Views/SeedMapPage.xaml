@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:web="using:Avalonia.Controls"
+             x:Class="Starcloud.App.Views.SeedMapPage">
+  <Grid>
+    <web:NativeWebView x:Name="Web" Background="#0B1220" IsVisible="False" />
+    <Border x:Name="ErrorPanel" Background="#0F1628">
+      <Border Background="#C23B4776" BorderBrush="#26FFFFFF" BorderThickness="1"
+              CornerRadius="18" Padding="24" MaxWidth="560"
+              VerticalAlignment="Center" HorizontalAlignment="Center">
+        <StackPanel Spacing="10">
+          <TextBlock Text="种子地图" FontSize="18" FontWeight="SemiBold" Foreground="White" />
+          <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap"
+                     LineHeight="19" Foreground="#B9C5DF" />
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

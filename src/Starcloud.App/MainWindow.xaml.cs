@@ -62,6 +62,7 @@ public partial class MainWindow : Window
             new("Versions", "版本", "\uEA94", () => new VersionsPage()),
             new("Download", "下载", "\uE90C", () => new DownloadPage()),
             new("Saves", "存档", "\uEA90", () => new SavesPage()),
+            new("SeedMap", "种子地图", "\uE81D", () => new SeedMapPage()),
             new("Friends", "好友", "\uEB91", () => new FriendsPage()),
             new("Lab", "实验室", "", () => new LabPage(), "lab"),
             new("Projections", "投影管理", "", () => new ProjectionManagerPage(), "projection"),

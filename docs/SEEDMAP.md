@@ -72,6 +72,19 @@ cmake --build build/seedmap-android-x86_64
 - 已实测：本地清单下载 → `files/capabilities/seedmap/0.1.0/lib/x86_64/libseedmap.so`
   → 地图正常渲染。
 
+
+## 桌面端接入
+
+- 引擎/服务抽到共享库 `src/Starcloud.SeedMap`（net10.0，引用 Starcloud.Core）：
+  `SeedMapNative`（P/Invoke）、`SeedMapRenderer`（群系→PNG）、
+  `SeedMapServer`（127.0.0.1 极简 HTTP）。
+- 桌面 `Starcloud.App` 新增「种子地图」路由（导航在「存档」之后），
+  `Views/SeedMapPage.xaml` 用 `NativeWebView` 加载本地回环页面。
+- Windows 引擎 `Assets/SeedMap/win-x64/seedmap.dll`（MSVC 构建，`/utf-8`；
+  非 MSVC 用 `-fwrapv`）随 Content 复制；缺失时页面显示错误而不是空白。
+- 手机端引用同一 `Starcloud.SeedMap` 工程，避免两份引擎/服务实现。
+- 实测：桌面 App 选中「种子地图」正常渲染 seed 0 的群系、结构、出生点。
+
 ## 精度与边界
 
 - 群系：由 Cubiomes 复现 Java 版世界生成，1.18+ 基本精确。

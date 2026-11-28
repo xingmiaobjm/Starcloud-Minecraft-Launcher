@@ -16,8 +16,12 @@ add_library(seedmap SHARED
 )
 
 target_include_directories(seedmap PRIVATE ${CUBIOMES_DIR})
-# Cubiomes 依赖 Java 风格的补码有符号溢出语义
-target_compile_options(seedmap PRIVATE -O2 -fwrapv -fvisibility=hidden)
+# Cubiomes 依赖 Java 风格的补码有符号溢出语义；MSVC 不支持 -fwrapv。
+if (MSVC)
+    target_compile_options(seedmap PRIVATE /O2 /utf-8)
+else()
+    target_compile_options(seedmap PRIVATE -O2 -fwrapv -fvisibility=hidden)
+endif()
 set_target_properties(seedmap PROPERTIES C_STANDARD 99)
 
 if (NOT WIN32)
