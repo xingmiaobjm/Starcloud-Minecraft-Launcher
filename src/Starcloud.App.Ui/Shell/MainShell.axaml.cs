@@ -80,6 +80,7 @@ public partial class MainShell : UserControl
     /// <summary>系统返回：非首页回首页；首页交给宿主（手机退出桌面模式）。</summary>
     public bool HandleBack()
     {
+        if (PageHost.Content is IBackHandler page && page.HandleBack()) return true;
         if (Routes.Count == 0) return false;
         if (!string.Equals(CurrentPage, Routes[0].Id, StringComparison.OrdinalIgnoreCase))
         {
