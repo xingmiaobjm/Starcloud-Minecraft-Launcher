@@ -11,7 +11,13 @@ Java 版 Minecraft 群系地图，基于 MIT 许可的 [Cubiomes](https://github
 - 手机桌面模式：共享 MainShell →「种子地图」→ 本地回环 HTTP + NativeWebView。
 - 已实现：种子输入（数字/文本 Java hashCode）、版本/维度、4/16/64 方块每像素、
   拖拽平移、缩放按钮、坐标 HUD、群系配色（Cubiomes 官方色表）。
-- 验证：seed 0 → (0,0) biome 7（river）；seed 12345；4/16 bpp 均正常。
+- 结构：`sc_seedmap_structures` 用 `getStructurePos` + `isViableStructurePos`
+  查视口内尝试点（村庄/神殿/海底神殿/府邸/前哨/古城/试炼密室/要塞/堡垒/末地城等），
+  地图上以彩色菱形标记；客户端在 64 bpp 时提示放大。结构位置为近似。
+- 出生点：`sc_seedmap_spawn` 估算并在地图上显示白色圆点。
+- 史莱姆区块：前端按 Java 32 位公式叠加半透明绿色网格（仅主世界、4 bpp）。
+- 验证：seed 0 → (0,0) biome 7（river）；seed 12345；4/16 bpp；
+  结构标记点击显示名称/坐标；史莱姆/出生点叠加正常。
 
 ## 架构
 

@@ -123,3 +123,61 @@ SC_EXPORT int sc_seedmap_spawn(int mc, int64_t seed, int *x, int *z)
     *z = p.z;
     return 0;
 }
+
+typedef struct ScStructure
+{
+    int32_t kind;
+    int32_t x;
+    int32_t z;
+} ScStructure;
+
+/// 查询视口内的结构尝试点（只做群系可行性，不做方块级地表判定）。
+/// kindMask 按 StructureType 位掩码；返回写入数量（达到 max 时截断）。
+SC_EXPORT int sc_seedmap_structures(int mc, int64_t seed, int dim,
+                                    int x0, int z0, int x1, int z1,
+                                    int kindMask, ScStructure *out, int max)
+{
+    if (!out || max <= 0) return -1;
+    if (mc < 0 || mc > (int)MC_NEWEST) return -1;
+    if (x1 < x0) { int t = x0; x0 = x1; x1 = t; }
+    if (z1 < z0) { int t = z0; z0 = z1; z1 = t; }
+
+    Generator g;
+    setupGenerator(&g, mc, 0);
+    applySeed(&g, dim, (uint64_t)seed);
+
+    int count = 0;
+    for (int type = 0; type < FEATURE_NUM; type++)
+    {
+        if (type == Feature) continue;
+        if (!(kindMask & (1 << type))) continue;
+
+        StructureConfig sc;
+        if (!getStructureConfig(type, mc, &sc)) continue;
+        if (sc.dim != dim) continue;
+
+        int regionBlocks = sc.regionSize * 16;
+        if (regionBlocks <= 0) continue;
+        int rx0 = floor_div(x0, regionBlocks);
+        int rx1 = floor_div(x1, regionBlocks);
+        int rz0 = floor_div(z0, regionBlocks);
+        int rz1 = floor_div(z1, regionBlocks);
+
+        for (int rx = rx0; rx <= rx1; rx++)
+        {
+            for (int rz = rz0; rz <= rz1; rz++)
+            {
+                Pos p;
+                if (!getStructurePos(type, mc, (uint64_t)seed, rx, rz, &p)) continue;
+                if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) continue;
+                if (!isViableStructurePos(type, &g, p.x, p.z, 0)) continue;
+                if (count >= max) return count;
+                out[count].kind = type;
+                out[count].x = p.x;
+                out[count].z = p.z;
+                count++;
+            }
+        }
+    }
+    return count;
+}
