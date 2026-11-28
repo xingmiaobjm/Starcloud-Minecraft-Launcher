@@ -50,6 +50,22 @@ cmake --build build/seedmap-android-x86_64
 产物 `libseedmap.so` 目前随 APK 打包（`Starcloud.Mobile.Host/lib/<abi>/`）；
 后续 P4 改为 S3 能力模块下载。
 
+## 能力模块分发（P4）
+
+- `tools/build-seedmap-capability.ps1`：把 Android 双 ABI 的 `libseedmap.so` 打成
+  `seedmap-android-{x86_64,arm64}.zip`，算 SHA-256/size，生成 `manifest.json`
+  （schema 1，platforms: url/sha256/size/archive/entry）。
+- 正式地址：`https://starcloud.cn-nb1.rains3.com/capabilities/`
+  （RainS3 公共桶 `starcloud`，新增 `capabilities/` 前缀；上传需凭证，脚本只生成）。
+- 本地测试：`-Out releases/capabilities-local -BaseUrl http://10.0.2.2:8766`，
+  在 `releases/capabilities-local` 起 `python -m http.server 8766`；
+  手机设置里把能力清单地址改成 `http://10.0.2.2:8766/manifest.json`。
+- 手机安装：`CapabilityInstaller` 流式下载 + SHA-256 + zip-slip 防护 + staging
+  原子落位；`SeedMapPage` 未安装时显示安装面板，安装后配置
+  `NativeLibrary.SetDllImportResolver` 指向模块里的 `.so`。
+- 已实测：本地清单下载 → `files/capabilities/seedmap/0.1.0/lib/x86_64/libseedmap.so`
+  → 地图正常渲染。
+
 ## 精度与边界
 
 - 群系：由 Cubiomes 复现 Java 版世界生成，1.18+ 基本精确。
