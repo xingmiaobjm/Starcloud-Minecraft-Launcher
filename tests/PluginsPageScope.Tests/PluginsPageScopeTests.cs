@@ -8,6 +8,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Starcloud.App.Views;
+using Starcloud.App.Views.Plugins;
 using Starcloud.Core.Kernel;
 using Starcloud.Core.Plugins;
 using Xunit;
@@ -199,6 +200,42 @@ public sealed class PluginsPageScopeTests
         var snapshot = new PluginsPageBackend(f.Root, "0.4.0", new(kernel, f.Host)).Scan();
         Assert.Contains("激活顺序", snapshot.PlanText);
         Assert.Contains("test.good", snapshot.PlanText);
+    }
+
+    [AvaloniaFact]
+    public void Declarative_view_renders_and_invokes_actions()
+    {
+        const string json = """
+        {
+          "type": "stack", "direction": "column", "spacing": 8,
+          "children": [
+            { "type": "text", "value": "你好", "style": "title" },
+            { "type": "button", "value": "点我", "action": { "api": "test.ping", "args": {} } },
+            { "type": "list", "itemView": "row.json", "items": { "bind": "storage.items" } }
+          ]
+        }
+        """;
+        Assert.True(PluginViewParser.TryParse(json, out var root, out var errors), string.Join(";", errors));
+
+        PluginViewAction? invoked = null;
+        var renderer = new PluginViewRenderer(new PluginViewContext
+        {
+            Resolve = binding => binding is { Scope: "storage", Key: "items" } ? "[\"a\",\"b\"]" : "",
+            Invoke = action => invoked = action,
+        });
+        var control = renderer.Render(root!);
+
+        var texts = control.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("你好", texts);
+        Assert.Contains("a", texts);
+        Assert.Contains("b", texts);
+
+        var buttons = control.GetVisualDescendants().OfType<Button>().ToList();
+        Assert.True(buttons.Count == 1,
+            "buttons=" + buttons.Count + " contents=" + string.Join("|", buttons.Select(b => b.Content?.ToString())));
+        buttons[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.NotNull(invoked);
+        Assert.Equal("test.ping", invoked!.Api);
     }
 
     private sealed class Fixture : IDisposable
