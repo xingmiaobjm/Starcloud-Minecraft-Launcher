@@ -15,6 +15,13 @@ public sealed class KernelOptions
 {
     /// <summary>启动器数据根目录（%APPDATA%/starcloud-launcher）</summary>
     public required string DataRoot { get; init; }
+
+    /// <summary>
+    /// 宿主平台标识（windows-x64 / linux-arm64 / macos-arm64 / android-arm64 / harmonyos-arm64）。
+    /// 插件用 <see cref="PluginDescriptor.Platforms"/> 声明适用范围，内核在登记时过滤；
+    /// "*" 表示不做平台过滤（测试/未知宿主）。
+    /// </summary>
+    public string Platform { get; init; } = PluginPlatforms.Any;
 }
 
 public interface IKernel
@@ -23,6 +30,9 @@ public interface IKernel
     IServiceRegistry Services { get; }
     IContributionRegistry Contributions { get; }
     IReadOnlyList<PluginRuntime> Plugins { get; }
+
+    /// <summary>当前宿主平台标识（见 <see cref="KernelOptions.Platform"/>）。</summary>
+    string Platform { get; }
 
     /// <summary>登记一个内置插件（外部插件由沙箱宿主另行登记）</summary>
     void Register(PluginDescriptor descriptor, Func<IPluginContext, IPlugin> factory);
@@ -76,6 +86,7 @@ public sealed class KernelHost : IKernel
     }
 
     public IEventBus Events { get; }
+    public string Platform => _options.Platform;
     public IServiceRegistry Services => _services;
     public IContributionRegistry Contributions => _contributions;
 
@@ -97,6 +108,10 @@ public sealed class KernelHost : IKernel
         {
             if (_plugins.Any(p => p.Descriptor.Id == descriptor.Id))
                 throw new KernelException($"插件 id 重复：{descriptor.Id}");
+            if (!PluginPlatforms.Matches(descriptor.Platforms, Platform))
+                throw new KernelException(
+                    $"插件 {descriptor.Id} 不支持当前平台 {Platform}" +
+                    $"（声明：{PluginPlatforms.Describe(descriptor.Platforms)}）");
             _plugins.Add(new PluginRuntime(descriptor));
             _factories[descriptor.Id] = factory;
         }

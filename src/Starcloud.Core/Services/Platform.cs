@@ -16,6 +16,13 @@ public static class PlatformInfo
     public static bool IsArm64Process { get; } =
         RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
 
+    /// <summary>
+    /// 插件平台标识（OS-arch）：windows-x64 / windows-arm64 / macos-arm64 / linux-x64…
+    /// 插件的 <c>Platforms</c> 精确匹配这个值，或只写族名（windows/linux/macos/android）。
+    /// </summary>
+    public static string Tag =>
+        (IsWindows ? "windows" : IsMacOS ? "macos" : "linux") + (IsArm64Process ? "-arm64" : "-x64");
+
     /// <summary>Minecraft 规则系统的 os.name：windows / osx / linux（Mojang 对 macOS 用 "osx"）</summary>
     public static string MojangOsName => IsWindows ? "windows" : IsMacOS ? "osx" : "linux";
 

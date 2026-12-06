@@ -76,6 +76,12 @@ public sealed record PluginDescriptor
 
     /// <summary>声明需要的权限（外部插件由沙箱裁决；内置插件按全量信任但仍登记，便于审计）</summary>
     public string[] Permissions { get; init; } = [];
+
+    /// <summary>
+    /// 支持的平台（宿主标识，如 <c>windows-x64</c> / <c>linux-arm64</c> / <c>android-arm64</c>）。
+    /// 只写族名（<c>windows</c>）表示该 OS 的任意架构；空数组或 <c>*</c> 表示不限。
+    /// </summary>
+    public string[] Platforms { get; init; } = [PluginPlatforms.Any];
 }
 
 /// <summary>插件运行态（插件页展示 / 诊断用）</summary>

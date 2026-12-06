@@ -40,7 +40,11 @@ public sealed class LauncherKernelServices : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
         ct.ThrowIfCancellationRequested();
-        var kernel = new KernelHost(new KernelOptions { DataRoot = dataRoot });
+        var kernel = new KernelHost(new KernelOptions
+        {
+            DataRoot = dataRoot,
+            Platform = PlatformInfo.Tag,
+        });
         var skins = new SkinLibraryService();
         var deferred = new Dictionary<string, string>(StringComparer.Ordinal);
         kernel.Register(BuiltinDownloadPlugin.Descriptor, _ => new BuiltinDownloadPlugin(settings));
