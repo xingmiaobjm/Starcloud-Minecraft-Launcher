@@ -1,7 +1,8 @@
-<Solution>
+﻿<Solution>
   <Folder Name="/src/">
     <Project Path="src/Starcloud.App/Starcloud.App.csproj" />
     <Project Path="src/Starcloud.Core/Starcloud.Core.csproj" />
+    <Project Path="src/Starcloud.Kernel/Starcloud.Kernel.csproj" />
     <Project Path="src/Starcloud.Bridge/Starcloud.Bridge.csproj" />
   </Folder>
   <Folder Name="/tests/">

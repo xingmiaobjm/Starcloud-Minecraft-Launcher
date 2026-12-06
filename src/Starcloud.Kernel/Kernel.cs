@@ -7,7 +7,6 @@
 
 using System.Diagnostics;
 using System.Text.Json;
-using Starcloud.Core.Services;
 
 namespace Starcloud.Core.Kernel;
 
@@ -22,6 +21,27 @@ public sealed class KernelOptions
     /// "*" 表示不做平台过滤（测试/未知宿主）。
     /// </summary>
     public string Platform { get; init; } = PluginPlatforms.Any;
+
+    /// <summary>
+    /// 日志出口（category, message）。内核本身不依赖任何宿主日志设施；
+    /// 桌面传 LauncherLog.Write，安卓传自己的日志，测试留空即可。
+    /// </summary>
+    public Action<string, string>? Log { get; init; }
+}
+
+/// <summary>
+/// 内核日志出口。默认丢弃；宿主通过 <see cref="KernelOptions.Log"/> 注入。
+/// 用静态是为了让 <see cref="PluginContext"/> 的 logger 不必层层传参；
+/// 它只影响日志，不影响行为，多内核实例并行时最后一个构造的生效。
+/// </summary>
+public static class KernelLog
+{
+    private static Action<string, string> _sink = static (_, _) => { };
+
+    public static void SetSink(Action<string, string>? sink) =>
+        _sink = sink ?? (static (_, _) => { });
+
+    public static void Write(string category, string message) => _sink(category, message);
 }
 
 public interface IKernel
@@ -81,8 +101,9 @@ public sealed class KernelHost : IKernel
     public KernelHost(KernelOptions options)
     {
         _options = options;
+        KernelLog.SetSink(options.Log);
         _services = new ServiceRegistry(() => _activating.Value ?? "");
-        Events = new EventBus(message => LauncherLog.Write("kernel", message));
+        Events = new EventBus(message => KernelLog.Write("kernel", message));
     }
 
     public IEventBus Events { get; }
@@ -203,7 +224,7 @@ public sealed class KernelHost : IKernel
             runtime.State = PluginState.Active;
             runtime.Error = null;
             runtime.ActivationMs = stopwatch.Elapsed.TotalMilliseconds;
-            LauncherLog.Write("kernel", $"插件已激活：{runtime.Descriptor.Name}（{runtime.Descriptor.Id}，{runtime.ActivationMs:F0}ms）");
+            KernelLog.Write("kernel", $"插件已激活：{runtime.Descriptor.Name}（{runtime.Descriptor.Id}，{runtime.ActivationMs:F0}ms）");
             Events.Publish(new PluginActivated(runtime.Descriptor.Id));
             return true;
         }
@@ -252,7 +273,7 @@ public sealed class KernelHost : IKernel
         }
         catch (Exception ex)
         {
-            LauncherLog.Write("kernel", $"插件停用出错：{runtime.Descriptor.Name}：{ex.Message}");
+            KernelLog.Write("kernel", $"插件停用出错：{runtime.Descriptor.Name}：{ex.Message}");
         }
         finally
         {
@@ -262,7 +283,7 @@ public sealed class KernelHost : IKernel
             _instances.Remove(pluginId);
             _contexts.Remove(pluginId);
             runtime.State = PluginState.Stopped;
-            LauncherLog.Write("kernel", $"插件已停用：{runtime.Descriptor.Name}");
+            KernelLog.Write("kernel", $"插件已停用：{runtime.Descriptor.Name}");
             Events.Publish(new PluginDeactivated(pluginId));
             PluginChanged?.Invoke(runtime);
         }
@@ -382,7 +403,7 @@ public sealed class KernelHost : IKernel
     {
         runtime.State = PluginState.Failed;
         runtime.Error = message;
-        LauncherLog.Write("kernel", $"插件激活失败：{runtime.Descriptor.Name}（{runtime.Descriptor.Id}）：{message}");
+        KernelLog.Write("kernel", $"插件激活失败：{runtime.Descriptor.Name}（{runtime.Descriptor.Id}）：{message}");
         PluginChanged?.Invoke(runtime);
     }
 }
@@ -429,7 +450,7 @@ internal sealed class PluginSettingsFile : ISettingsScope
         }
         catch (Exception ex)
         {
-            LauncherLog.Write("kernel", $"插件配置写入失败：{ex.Message}");
+            KernelLog.Write("kernel", $"插件配置写入失败：{ex.Message}");
         }
     }
 
@@ -520,8 +541,8 @@ internal sealed class PluginContext : IPluginContext, IPluginLogger, IPluginPath
         else _subscriptions.Add(subscription);
     }
 
-    public void Info(string message) => LauncherLog.Write("plugin", $"[{Descriptor.Id}] {message}");
-    public void Warn(string message) => LauncherLog.Write("plugin", $"[{Descriptor.Id}] 警告：{message}");
+    public void Info(string message) => KernelLog.Write("plugin", $"[{Descriptor.Id}] {message}");
+    public void Warn(string message) => KernelLog.Write("plugin", $"[{Descriptor.Id}] 警告：{message}");
     public void Error(string message, Exception? ex = null) =>
-        LauncherLog.Write("plugin", $"[{Descriptor.Id}] 错误：{message}{(ex is null ? "" : $"（{ex.Message}）")}");
+        KernelLog.Write("plugin", $"[{Descriptor.Id}] 错误：{message}{(ex is null ? "" : $"（{ex.Message}）")}");
 }

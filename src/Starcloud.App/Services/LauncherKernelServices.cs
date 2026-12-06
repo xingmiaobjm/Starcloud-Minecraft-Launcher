@@ -44,6 +44,7 @@ public sealed class LauncherKernelServices : IAsyncDisposable
         {
             DataRoot = dataRoot,
             Platform = PlatformInfo.Tag,
+            Log = LauncherLog.Write,
         });
         var skins = new SkinLibraryService();
         var deferred = new Dictionary<string, string>(StringComparer.Ordinal);

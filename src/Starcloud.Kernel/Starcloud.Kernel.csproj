@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- 命名空间保持 Starcloud.Core.Kernel：抽取工程时不改动任何调用点 -->
+    <RootNamespace>Starcloud.Core.Kernel</RootNamespace>
+    <AssemblyName>Starcloud.Kernel</AssemblyName>
+    <!-- 一个内核，桌面 / Bridge / 安卓共用；只依赖 BCL -->
+    <IsPackable>true</IsPackable>
+    <PackageId>Starcloud.Kernel</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Starcloud 最小插件内核：插件描述、依赖解析、服务注册、贡献点、事件总线。无平台依赖。</Description>
+  </PropertyGroup>
+
+</Project>
