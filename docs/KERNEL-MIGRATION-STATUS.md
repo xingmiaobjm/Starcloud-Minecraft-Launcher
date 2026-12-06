@@ -100,5 +100,12 @@
 - 另测：`useInputStackQueue(true)` 不改变现象（键盘仍通、鼠标仍无效，hover 也丢）；
   代理里把 window 换成 0 再调一次同样无效。
 
-下一步（待做）：让鼠标按键也走"游戏线程派发"路径，或在游戏 JVM 内注册 Java 侧
-转发回调（CallbackBridge 类在游戏侧 classpath 里，可加静态转发）。
+**对照实验（决定性）**：同一台设备上 **Zalith 2.9.2 的 1.20.1 点击有效**
+（点“单人游戏”进入创建世界界面），且我们与 Zalith 使用**同一份** libpojavexec
+（md5 相同）、**同一份** lwjgl-3.3.3-merged-modules.jar（md5 相同），
+点击都走 `nativeSendMouseButton(button, pressed?1:0, mods)`。差异只剩调用线程/宿主：
+Zalith 的输入来自纯 Java Activity，我们的来自 Mono UI 线程。
+
+已实现（默认关闭）：`ScBridgeInit.setAsyncInput(true)` 把输入 native 调用投递到
+独立 Java HandlerThread；GameActivity 由 `<data>/input-java-pump` 开启。
+设备 USB 断开（adb offline），该路径待真机验证。
