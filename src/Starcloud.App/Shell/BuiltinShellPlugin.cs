@@ -1,4 +1,4 @@
-﻿// 内置外壳插件：把 14 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
+﻿// 内置外壳插件：把 15 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
 //
 // 以前外壳里写死两处：MainWindow.xaml 的 NavigationViewItem 列表、
 // MainWindow.xaml.cs 里 tag → Page 类型的 switch。两处都不认识插件，
@@ -15,7 +15,7 @@ using Starcloud.Core.Kernel;
 
 namespace Starcloud.App.Shell;
 
-/// <summary>内置外壳插件：14 个页面的导航与页面登记</summary>
+/// <summary>内置外壳插件：15 个页面的导航与页面登记</summary>
 public sealed class BuiltinShellPlugin : PluginBase
 {
     public const string PluginId = "starcloud.shell";
@@ -55,6 +55,7 @@ public sealed class BuiltinShellPlugin : PluginBase
         new("",            "",         typeof(ProjectionManagerPage),  90, Separator: true),
         new("Accounts",    "账户",     typeof(AccountsPage),          100, "\uEB8F"),
         new("Plugins",     "插件",     typeof(PluginsPage),           110, "\uEABC"),
+        new("services",    "服务与后端", typeof(ServicesPage),         115, ""),
         new("Nova",          "Nova",     typeof(NovaPage),              120,
             IconUri: "ms-appx:///Assets/Brand/starcloud-mark-small.svg"),
         new("Logs",        "启动器日志", typeof(LogsPage),             200, "\uEC64", Footer: true),
