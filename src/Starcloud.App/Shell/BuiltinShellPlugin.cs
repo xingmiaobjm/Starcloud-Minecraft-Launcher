@@ -1,4 +1,4 @@
-﻿// 内置外壳插件：把 11 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
+﻿// 内置外壳插件：把 14 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
 //
 // 以前外壳里写死两处：MainWindow.xaml 的 NavigationViewItem 列表、
 // MainWindow.xaml.cs 里 tag → Page 类型的 switch。两处都不认识插件，
@@ -9,12 +9,13 @@
 //   Kind.NavItem —— 导航项（PageId 指向页面，Order 排序，Target="footer" 进底部区）
 // 外壳只认贡献点，不再认识具体页面类型。停用本插件 = 导航清空（外核对这一点有单测）。
 
+using Avalonia.Controls;
 using Starcloud.App.Views;
 using Starcloud.Core.Kernel;
 
 namespace Starcloud.App.Shell;
 
-/// <summary>内置外壳插件：11 个页面的导航与页面登记</summary>
+/// <summary>内置外壳插件：14 个页面的导航与页面登记</summary>
 public sealed class BuiltinShellPlugin : PluginBase
 {
     public const string PluginId = "starcloud.shell";
@@ -40,24 +41,39 @@ public sealed class BuiltinShellPlugin : PluginBase
     // 顺序与图标沿用改造前 MainWindow.xaml 里的排布，一个不少
     private static readonly Entry[] Entries =
     [
-        new("home",        "首页",     typeof(HomePage),               10, "\uEC77"),
-        new("versions",    "版本",     typeof(VersionsPage),           20, "\uEA94"),
-        new("download",    "下载",     typeof(DownloadPage),           30, "\uE90C"),
-        new("saves",       "存档",     typeof(SavesPage),              40, "\uEA90"),
-        new("friends",     "好友",     typeof(FriendsPage),            45, "\uEB91"),
-        new("lab",         "实验室",   typeof(LabPage),                60,
+        new("Home",        "首页",     typeof(HomePage),               10, "\uEC77"),
+        new("Versions",    "版本",     typeof(VersionsPage),           20, "\uEA94"),
+        new("Download",    "下载",     typeof(DownloadPage),           30, "\uE90C"),
+        new("Saves",       "存档",     typeof(SavesPage),              40, "\uEA90"),
+        new("SeedMap",     "种子地图", typeof(SeedMapPage),            44, ""),
+        new("Friends",     "好友",     typeof(FriendsPage),            45, "\uEB91"),
+        new("Lab",         "实验室",   typeof(LabPage),                60,
             IconUri: "ms-appx:///Assets/Brand/lab-nav.svg"),
-        new("projections", "投影管理", typeof(ProjectionManagerPage),  70,
+        new("Projections", "投影管理", typeof(ProjectionManagerPage),  70,
             IconUri: "ms-appx:///Assets/Brand/projection-nav.svg"),
-        new("running",     "运行状态", typeof(RunningStatusPage),      80, "\uEC3B"),
+        new("Running",     "运行状态", typeof(RunningStatusPage),      80, "\uEC3B"),
         new("",            "",         typeof(ProjectionManagerPage),  90, Separator: true),
-        new("accounts",    "账户",     typeof(AccountsPage),          100, "\uEB8F"),
-        new("plugins",     "插件",     typeof(PluginsPage),           110, "\uEABC"),
-        new("ai",          "Nova",     typeof(NovaPage),              120,
+        new("Accounts",    "账户",     typeof(AccountsPage),          100, "\uEB8F"),
+        new("Plugins",     "插件",     typeof(PluginsPage),           110, "\uEABC"),
+        new("Nova",          "Nova",     typeof(NovaPage),              120,
             IconUri: "ms-appx:///Assets/Brand/starcloud-mark-small.svg"),
-        new("logs",        "启动器日志", typeof(LogsPage),             200, "\uEC64", Footer: true),
-        new("settings",    "设置",     typeof(SettingsPage),          210, "\uEC04", Footer: true),
+        new("Logs",        "启动器日志", typeof(LogsPage),             200, "\uEC64", Footer: true),
+        new("Settings",    "设置",     typeof(SettingsPage),          210, "\uEC04", Footer: true),
     ];
+
+    /// <summary>
+    /// 外壳可直接消费的页面定义（外壳不再自己写路由表）。
+    /// 与贡献点同源：同一份 Entries 既生成 Definitions 也生成 Page/NavItem 贡献。
+    /// </summary>
+    internal sealed record PageDefinition(
+        string Tag, string Title, Func<Control> CreatePage,
+        string? Glyph, string? IconUri, bool Footer, bool Separator);
+
+    internal static IReadOnlyList<PageDefinition> PageDefinitions { get; } =
+        [.. Entries.Select(e => new PageDefinition(
+            e.Tag, e.Title,
+            () => (Control)Activator.CreateInstance(e.Page)!,
+            e.Glyph, e.IconUri, e.Footer, e.Separator))];
 
     public override Task InitializeAsync(IPluginContext context, CancellationToken ct = default)
     {

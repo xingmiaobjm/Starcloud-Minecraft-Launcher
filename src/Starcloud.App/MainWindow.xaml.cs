@@ -16,7 +16,7 @@ public sealed record ShellRoute(string Id, string Name, string Glyph, Func<Contr
     public bool IsLab => IconKind == "lab";
     public bool IsProjection => IconKind == "projection";
     public bool IsNova => IconKind == "nova";
-    public bool IsSectionStart => Id == "Accounts";
+    public bool IsSectionStart => string.Equals(Id, "accounts", StringComparison.OrdinalIgnoreCase);
     public Thickness NavigationMargin => IsSectionStart ? new Thickness(0, 11, 0, 2) : new Thickness(0, 2);
 }
 
@@ -56,23 +56,18 @@ public partial class MainWindow : Window
         _navigation.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
         _footer.SelectionBarAnimationDuration = UiMotion.Scale(TimeSpan.FromMilliseconds(180));
         _pageHost = this.FindControl<ContentControl>("PageHost")!;
-        _routes =
-        [
-            new("Home", "首页", "\uEC77", () => new HomePage()),
-            new("Versions", "版本", "\uEA94", () => new VersionsPage()),
-            new("Download", "下载", "\uE90C", () => new DownloadPage()),
-            new("Saves", "存档", "\uEA90", () => new SavesPage()),
-            new("SeedMap", "种子地图", "\uE81D", () => new SeedMapPage()),
-            new("Friends", "好友", "\uEB91", () => new FriendsPage()),
-            new("Lab", "实验室", "", () => new LabPage(), "lab"),
-            new("Projections", "投影管理", "", () => new ProjectionManagerPage(), "projection"),
-            new("Running", "运行状态", "\uEC3B", () => new RunningStatusPage()),
-            new("Accounts", "账户", "\uEB8F", () => new AccountsPage()),
-            new("Plugins", "插件", "\uEABC", () => new PluginsPage()),
-            new("Nova", "Nova", "", () => new NovaPage(), "nova"),
-            new("Logs", "启动器日志", "\uEC64", () => new LogsPage()),
-            new("Settings", "设置", "\uEC04", () => new SettingsPage()),
-        ];
+        // 路由表来自外壳插件（BuiltinShellPlugin.PageDefinitions）：
+        // 外壳只认贡献/定义，不再认识具体页面类型；加页 = 改插件，不改 MainWindow。
+        _routes = [.. BuiltinShellPlugin.PageDefinitions
+            .Where(d => !d.Separator)
+            .Select(d => new ShellRoute(
+                Id: d.Tag,
+                Name: d.Title,
+                Glyph: d.Glyph ?? "",
+                CreatePage: d.CreatePage,
+                IconKind: IconKindOf(d.Tag)))];
+        _navigation.ItemsSource = _routes.Where(r => !IsFooterRoute(r.Id)).ToArray();
+        _footer.ItemsSource = _routes.Where(r => IsFooterRoute(r.Id)).ToArray();
         _navigation.ItemsSource = _routes[..^2];
         _footer.ItemsSource = _routes[^2..];
         _navigation.SelectionChanged += OnNavigationChanged;
@@ -118,6 +113,20 @@ public partial class MainWindow : Window
     }
 
     public string CurrentPage { get; private set; } = "Home";
+
+    /// <summary>导航图标的特殊形态（lab/projection/nova 用品牌 SVG，其余用字体字形）。</summary>
+    private static string? IconKindOf(string tag) => tag switch
+    {
+        "Lab" => "lab",
+        "Projections" => "projection",
+        "Nova" => "nova",
+        _ => null,
+    };
+
+    /// <summary>底部区路由（日志/设置），由外壳插件定义里的 Footer 决定。</summary>
+    private static bool IsFooterRoute(string id) =>
+        BuiltinShellPlugin.PageDefinitions.Any(d => d.Footer &&
+            string.Equals(d.Tag, id, StringComparison.OrdinalIgnoreCase));
     public bool IsNavigationPaneOpen { get; private set; }
 
     /// <summary>设置页拖动「毛玻璃强度」时的即时预览：不等落盘，直接改轻纱（仅无壁纸态）。</summary>
