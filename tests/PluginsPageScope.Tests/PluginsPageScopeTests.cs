@@ -49,7 +49,7 @@ public sealed class PluginsPageScopeTests
         kernel.Register(new PluginDescriptor { Id = "test.bad", Name = "Bad" }, _ => new BadPlugin());
         kernel.Register(new PluginDescriptor { Id = "test.lazy", Name = "Lazy", Activation = PluginActivation.Lazy }, _ => new GoodPlugin());
         kernel.Register(new PluginDescriptor { Id = "test.disabled", Name = "Disabled" }, _ => new GoodPlugin());
-        kernel.Disable("test.disabled");
+        await kernel.DisableAsync("test.disabled");
         var backend = new PluginsPageBackend(f.Root, "0.4.0", new(kernel, f.Host));
         Assert.All(backend.Scan().KernelRows.Where(x => x.Id != "test.disabled"), row => Assert.Equal("待激活", row.StateText));
         await kernel.StartAsync();

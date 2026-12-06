@@ -133,17 +133,38 @@ public sealed class KernelHost : IKernel
                 throw new KernelException(
                     $"插件 {descriptor.Id} 不支持当前平台 {Platform}" +
                     $"（声明：{PluginPlatforms.Describe(descriptor.Platforms)}）");
+            if (!ApiCompatible(descriptor.ApiVersion))
+                throw new KernelException(
+                    $"插件 {descriptor.Id} 的 apiVersion {descriptor.ApiVersion} " +
+                    $"与内核 {KernelVersion.ApiVersion} 不兼容");
             _plugins.Add(new PluginRuntime(descriptor));
             _factories[descriptor.Id] = factory;
         }
     }
 
-    public void Disable(string pluginId)
+    /// <summary>停用并标记禁用（不可用）；重新启用走 <see cref="Enable"/> + 激活。</summary>
+    public async Task DisableAsync(string pluginId, CancellationToken ct = default)
     {
+        await DeactivateAsync(pluginId, ct).ConfigureAwait(false);
         if (Find(pluginId) is not { } runtime) return;
         runtime.State = PluginState.Disabled;
+        runtime.Error = null;
+        KernelLog.Write("kernel", $"插件已禁用：{runtime.Descriptor.Name}（{runtime.Descriptor.Id}）");
         PluginChanged?.Invoke(runtime);
     }
+
+    /// <summary>把已禁用/失败的插件改回"待激活"（不走激活）。</summary>
+    public void Enable(string pluginId)
+    {
+        if (Find(pluginId) is not { } runtime) return;
+        if (runtime.State is not (PluginState.Disabled or PluginState.Failed or PluginState.Stopped)) return;
+        runtime.State = PluginState.Registered;
+        runtime.Error = null;
+        PluginChanged?.Invoke(runtime);
+    }
+
+    [Obsolete("用 DisableAsync；同步版本仅为兼容旧调用")]
+    public void Disable(string pluginId) => DisableAsync(pluginId).GetAwaiter().GetResult();
 
     // ── 激活 / 停用 ──
 
@@ -335,18 +356,40 @@ public sealed class KernelHost : IKernel
     public async Task<IReadOnlyList<T>> GetAllAsync<T>(bool activateIfNeeded = true,
         CancellationToken ct = default) where T : class
     {
-        var services = _services.GetAll<T>();
-        if (services.Count > 0 || !activateIfNeeded) return services;
-        if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
-            await ActivateAsync(provider.Descriptor.Id, ct).ConfigureAwait(false);
+        if (activateIfNeeded)
+        {
+            List<PluginRuntime> providers;
+            lock (_gate)
+                providers = [.. _plugins.Where(p =>
+                    p.State == PluginState.Registered && p.Descriptor.Provides.Contains(typeof(T)))];
+            foreach (var provider in providers)
+                await ActivateAsync(provider.Descriptor.Id, ct).ConfigureAwait(false);
+        }
         return _services.GetAll<T>();
     }
 
     public PluginRuntime? ProviderOf(Type contract)
     {
+        // 已注册服务时，和服务注册表"当前会赢"的实现保持一致；
+        // 还没注册（懒激活前）则退回"最后登记的那个提供者"。
+        if (_services.Resolve(contract) is { } winner)
+        {
+            lock (_gate)
+                return _plugins.FirstOrDefault(p => p.Descriptor.Id == winner.ProviderId);
+        }
         lock (_gate)
-            // 后注册优先，和服务注册表“同级后注册赢”保持同一语义。
-            return _plugins.LastOrDefault(p => p.Descriptor.Provides.Contains(contract));
+            return _plugins.LastOrDefault(p =>
+                p.State == PluginState.Registered && p.Descriptor.Provides.Contains(contract));
+    }
+
+    /// <summary>插件 apiVersion 与内核兼容：同 major，minor 不高于内核。</summary>
+    private static bool ApiCompatible(string? apiVersion)
+    {
+        if (string.IsNullOrWhiteSpace(apiVersion)) return true;
+        if (!Version.TryParse(apiVersion, out var wanted)
+            || !Version.TryParse(KernelVersion.ApiVersion, out var host))
+            return false;
+        return wanted.Major == host.Major && wanted.Minor <= host.Minor;
     }
 
     private int DependencyDepth(PluginRuntime runtime, Dictionary<string, int> memo, HashSet<string> visiting)

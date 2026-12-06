@@ -79,24 +79,32 @@ public sealed class ServiceRegistry : IServiceRegistry
 
     public bool TryGet<TContract>([NotNullWhen(true)] out TContract? service) where TContract : class
     {
+        service = Resolve(typeof(TContract))?.Instance as TContract;
+        return service is not null;
+    }
+
+    /// <summary>
+    /// 按契约取"当前会赢"的那一条（后注册优先，同组内 priority 高者胜）。
+    /// ProviderOf / 诊断页用它和 Get&lt;T&gt; 保持同一语义。
+    /// </summary>
+    public RegisteredService? Resolve(Type contract)
+    {
         lock (_gate)
         {
             for (var i = _entries.Count - 1; i >= 0; i--)      // 后注册优先
             {
                 var entry = _entries[i];
-                if (entry.Contract != typeof(TContract)) continue;
+                if (entry.Contract != contract) continue;
                 var best = entry;
                 for (var j = i - 1; j >= 0; j--)
                 {
                     var other = _entries[j];
-                    if (other.Contract == typeof(TContract) && other.Priority > best.Priority) best = other;
+                    if (other.Contract == contract && other.Priority > best.Priority) best = other;
                 }
-                service = (TContract)best.Instance;
-                return true;
+                return best;
             }
         }
-        service = null;
-        return false;
+        return null;
     }
 
     public IReadOnlyList<TContract> GetAll<TContract>() where TContract : class
