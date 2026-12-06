@@ -1,0 +1,57 @@
+// 内核组合根：桌面 App 与 Bridge 共用同一份插件登记表。
+//
+// 只登记、不启动：Plan()/Providers() 只依赖描述符，诊断命令不会因此构造重复服务。
+// 需要真正运行的宿主（桌面 App）自己再 StartAsync。
+
+namespace Starcloud.Core.Kernel;
+
+public sealed class KernelCompositionOptions
+{
+    public required string DataRoot { get; init; }
+    public required string Platform { get; init; }
+    public Action<string, string>? Log { get; init; }
+    public required Func<Services.LauncherSettings> Settings { get; init; }
+    /// <summary>桌面宿主能力插件（Bridge/安卓宿主传 false）。</summary>
+    public bool IncludeDesktopHost { get; init; } = true;
+}
+
+public static class KernelComposition
+{
+    public static KernelHost Create(KernelCompositionOptions options)
+    {
+        var kernel = new KernelHost(new KernelOptions
+        {
+            DataRoot = options.DataRoot,
+            Platform = options.Platform,
+            Log = options.Log,
+            ContractAliases = new Dictionary<string, Type>(StringComparer.Ordinal)
+            {
+                ["host.fs"] = typeof(Contracts.IHostFileSystem),
+                ["host.process"] = typeof(Contracts.IHostProcess),
+                ["host.shell"] = typeof(Contracts.IHostShell),
+            },
+        });
+
+        var settings = options.Settings;
+        var isDesktop = options.Platform.StartsWith("windows", StringComparison.OrdinalIgnoreCase)
+                        || options.Platform.StartsWith("linux", StringComparison.OrdinalIgnoreCase)
+                        || options.Platform.StartsWith("macos", StringComparison.OrdinalIgnoreCase)
+                        || options.Platform.StartsWith("osx", StringComparison.OrdinalIgnoreCase);
+
+        if (options.IncludeDesktopHost && isDesktop)
+            kernel.Register(Plugins.BuiltinHostPlugin.Descriptor, _ => new Plugins.BuiltinHostPlugin());
+
+        kernel.Register(Plugins.BuiltinDownloadPlugin.Descriptor, _ => new Plugins.BuiltinDownloadPlugin(settings));
+        kernel.Register(Plugins.BuiltinLoaderDetectionPlugin.Descriptor, _ => new Plugins.BuiltinLoaderDetectionPlugin());
+        kernel.Register(Plugins.BuiltinVersionInstallPlugin.Descriptor, _ => new Plugins.BuiltinVersionInstallPlugin(settings));
+        kernel.Register(Plugins.BuiltinLaunchProcessPlugin.Descriptor, _ => new Plugins.BuiltinLaunchProcessPlugin());
+        kernel.Register(Plugins.BuiltinVersionPlugin.Descriptor, _ => new Plugins.BuiltinVersionPlugin());
+        kernel.Register(Plugins.BuiltinTranslatePlugin.Descriptor, _ => new Plugins.BuiltinTranslatePlugin());
+        kernel.Register(Plugins.BuiltinIconCachePlugin.Descriptor, _ => new Plugins.BuiltinIconCachePlugin(settings));
+        kernel.Register(Plugins.BuiltinProjectionPlugin.Descriptor, _ => new Plugins.BuiltinProjectionPlugin(settings));
+        kernel.Register(Plugins.BuiltinProjectionEnginePlugin.Descriptor, _ => new Plugins.BuiltinProjectionEnginePlugin(settings));
+        kernel.Register(Plugins.BuiltinLlmGatewayPlugin.Descriptor, _ => new Plugins.BuiltinLlmGatewayPlugin(settings));
+        kernel.Register(Plugins.BuiltinSkinPlugin.Descriptor, _ => new Plugins.BuiltinSkinPlugin(new Services.SkinLibraryService()));
+        return kernel;
+    }
+}

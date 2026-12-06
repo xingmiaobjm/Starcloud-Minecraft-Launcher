@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using Starcloud.Core;
 using Starcloud.Core.Models;
 using Starcloud.Core.Plugins;
+using Starcloud.Core.Kernel;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Lab;
 using Starcloud.Core.Services.Multiplayer;
@@ -61,6 +62,7 @@ public static class Program
     private static NovaService _nova = null!;
     private static NovaActionLog _novaLog = null!;
     private static PluginHost _pluginHost = null!;
+    private static KernelHost? _kernel;
     private static Task? _novaTask;
     private static readonly object NovaGate = new();
     private sealed record PendingNovaPlan(NovaPlan Plan, DateTime CreatedAt);
@@ -199,6 +201,15 @@ public static class Program
                 Tools = pluginReadTools,
                 Bridge = new BridgePluginHostBridge(),
             });
+
+        // 与桌面 App 共用同一份内核登记表（只登记不启动）：用于 kernel.plan / kernel.providers。
+        _kernel = KernelComposition.Create(new KernelCompositionOptions
+        {
+            DataRoot = LauncherPaths.DataDir,
+            Platform = PlatformInfo.Tag,
+            Log = LauncherLog.Write,
+            Settings = () => _settings,
+        });
 
         Emit(stdout, "bridge.ready", new
         {
@@ -377,6 +388,27 @@ public static class Program
         {
             case "ping":
                 return new { pong = true, apiVersion = "bridge.1" };
+
+            case "kernel.plan":
+                return new
+                {
+                    text = _kernel is null
+                        ? "内核未初始化"
+                        : KernelPlanReport.ToText(_kernel.Plan()),
+                };
+
+            case "kernel.providers":
+            {
+                var contract = p.TryGetProperty("contract", out var contractElement) &&
+                               contractElement.ValueKind == JsonValueKind.String
+                    ? contractElement.GetString() ?? ""
+                    : "";
+                return new
+                {
+                    contract,
+                    providers = _kernel?.Providers(contract) ?? Array.Empty<string>(),
+                };
+            }
 
             case "catalog.versions":
             {
@@ -1431,6 +1463,16 @@ public static class Program
             case "multiplayer.setNodeRegion":
             {
                 _multiplayer.NodeRegion = p.GetProperty("region").GetString() ?? "auto";
+                return MultiplayerPayload(await _multiplayer.RefreshAsync());
+            }
+
+            case "multiplayer.setHostPort":
+            {
+                var port = p.GetProperty("port").GetInt32();
+                if (port is <= 0 or > 65535)
+                    throw new InvalidOperationException("本地游戏端口无效（1-65535）。");
+                _settings.MultiplayerHostPort = port;
+                _settings.Save();
                 return MultiplayerPayload(await _multiplayer.RefreshAsync());
             }
 
@@ -3929,10 +3971,14 @@ public static class Program
                 p.VendorUrl,
                 p.Description,
                 p.BuiltIn,
+                p.SupportsJoin,
+                p.SupportsNodes,
+                p.SupportsLogs,
             }),
             activeId = snap.ProviderId,
             nickname = _multiplayer.Nickname,
             nodeRegion = _multiplayer.NodeRegion,
+            hostPort = _settings.MultiplayerHostPort,
             core = new
             {
                 installed = snap.Core.Installed,
