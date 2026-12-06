@@ -86,6 +86,15 @@ public interface IKernel
     /// <summary>按契约类型找"谁的 Provides 里有它"（诊断/插件页用）</summary>
     PluginRuntime? ProviderOf(Type contract);
 
+    /// <summary>算出下一次启动的激活计划（含阻断原因/提示/被顶替者）。</summary>
+    KernelPlan Plan();
+
+    /// <summary>选择能力契约的提供者；null = 恢复"唯一提供者"自动模式。</summary>
+    void SetProvider(string contract, string? pluginId);
+
+    /// <summary>某个能力契约当前可选的提供者（诊断/设置页用）。</summary>
+    IReadOnlyList<string> Providers(string contract);
+
     Task StartAsync(CancellationToken ct = default);
     Task StopAsync(CancellationToken ct = default);
     Task<bool> ActivateAsync(string pluginId, CancellationToken ct = default);
