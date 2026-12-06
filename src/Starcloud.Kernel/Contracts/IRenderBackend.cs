@@ -9,7 +9,9 @@ namespace Starcloud.Core.Kernel.Contracts;
 public sealed record RenderContext(
     string ComponentsRoot,
     string? NativeLibDir = null,
-    string? MesaEglPath = null);
+    string? MesaEglPath = null,
+    Func<string, bool>? Exists = null,
+    string? RenderNativesDir = null);
 
 public interface IRenderBackend
 {
