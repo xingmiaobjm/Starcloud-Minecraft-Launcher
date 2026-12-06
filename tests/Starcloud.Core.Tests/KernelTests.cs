@@ -128,7 +128,8 @@ public class KernelTests
 
             await kernel.StartAsync();   // 不抛
             var runtime = kernel.Plugins.Single();
-            Assert.Equal(PluginState.Failed, runtime.State);
+            // 依赖缺失在计划阶段就判定：标记 Unavailable（不是激活时才 Failed）
+            Assert.Equal(PluginState.Unavailable, runtime.State);
             Assert.Contains("缺少依赖", runtime.Error);
         }
         finally { Directory.Delete(dir, true); }
@@ -214,8 +215,8 @@ public class KernelTests
 
             Assert.Equal(PluginState.Active, Assert.Single(kernel.Plugins, p => p.Descriptor.Id == "dep.new").State);
             var dependent = Assert.Single(kernel.Plugins, p => p.Descriptor.Id == "needs.one");
-            Assert.Equal(PluginState.Failed, dependent.State);
-            Assert.Contains("版本不满足", dependent.Error);
+            Assert.Equal(PluginState.Unavailable, dependent.State);
+            Assert.Contains("版本", dependent.Error);
         }
         finally { Directory.Delete(dir, true); }
     }

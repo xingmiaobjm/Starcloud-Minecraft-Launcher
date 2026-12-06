@@ -27,6 +27,17 @@ public sealed class KernelOptions
     /// 桌面传 LauncherLog.Write，安卓传自己的日志，测试留空即可。
     /// </summary>
     public Action<string, string>? Log { get; init; }
+
+    /// <summary>
+    /// 能力契约的提供者选择：契约名（别名或类型全名）→ 插件 id。
+    /// 不选时，唯一提供者自动生效；多个提供者且没选择 → 硬依赖判定为多义并拒绝。
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ProviderSelection { get; init; }
+        = new Dictionary<string, string>();
+
+    /// <summary>能力契约别名：PluginDescriptor.Requires/Optional 里写的短名 → 契约类型。</summary>
+    public IReadOnlyDictionary<string, Type> ContractAliases { get; init; }
+        = new Dictionary<string, Type>();
 }
 
 /// <summary>
@@ -94,6 +105,8 @@ public sealed class KernelHost : IKernel
     private readonly ServiceRegistry _services;
     private readonly ContributionRegistry _contributions = new();
     private readonly KernelOptions _options;
+    private readonly Dictionary<string, string> _providers;
+    private readonly IReadOnlyDictionary<string, Type> _aliases;
     // AsyncLocal 而不是单个字符串：插件 A 在 Initialize 里懒激活 B 时，
     // B 的 provider 归属必须只在 B 的异步流里生效，返回 A 后恢复成 A。
     private readonly AsyncLocal<string?> _activating = new();
@@ -101,6 +114,8 @@ public sealed class KernelHost : IKernel
     public KernelHost(KernelOptions options)
     {
         _options = options;
+        _providers = new Dictionary<string, string>(options.ProviderSelection, StringComparer.Ordinal);
+        _aliases = options.ContractAliases;
         KernelLog.SetSink(options.Log);
         _services = new ServiceRegistry(() => _activating.Value ?? "");
         Events = new EventBus(message => KernelLog.Write("kernel", message));
@@ -157,7 +172,7 @@ public sealed class KernelHost : IKernel
     public void Enable(string pluginId)
     {
         if (Find(pluginId) is not { } runtime) return;
-        if (runtime.State is not (PluginState.Disabled or PluginState.Failed or PluginState.Stopped)) return;
+        if (runtime.State is not (PluginState.Disabled or PluginState.Failed or PluginState.Stopped or PluginState.Unavailable)) return;
         runtime.State = PluginState.Registered;
         runtime.Error = null;
         PluginChanged?.Invoke(runtime);
@@ -168,16 +183,54 @@ public sealed class KernelHost : IKernel
 
     // ── 激活 / 停用 ──
 
+    /// <summary>算出"下一次启动会激活谁、谁被阻断、为什么"（确定性计划）。</summary>
+    public KernelPlan Plan()
+    {
+        lock (_gate) return DependencyResolver.Resolve([.. _plugins], _providers, _aliases);
+    }
+
+    /// <summary>选择能力契约的提供者；pluginId = null 表示恢复"唯一提供者"自动模式。</summary>
+    public void SetProvider(string contract, string? pluginId)
+    {
+        lock (_gate)
+        {
+            if (string.IsNullOrWhiteSpace(pluginId)) _providers.Remove(contract);
+            else _providers[contract] = pluginId;
+        }
+    }
+
+    /// <summary>某个能力契约当前可选的提供者（诊断/设置页用）。</summary>
+    public IReadOnlyList<string> Providers(string contract)
+    {
+        lock (_gate)
+        {
+            var type = ResolveContractType(contract);
+            if (type is null) return [];
+            return [.. _plugins.Where(p => p.Descriptor.Provides.Contains(type)).Select(p => p.Descriptor.Id)];
+        }
+    }
+
     public async Task StartAsync(CancellationToken ct = default)
     {
-        // 引擎 → 功能 → 助手 → UI；同种按登记顺序。依赖由 ActivateAsync 递归先激活。
-        foreach (var kind in new[] { PluginKind.Engine, PluginKind.Feature, PluginKind.Assistant, PluginKind.Ui })
+        var plan = Plan();
+        foreach (var issue in plan.Blocked)
+            KernelLog.Write("kernel", $"插件不可用：{issue.PluginId}：{issue.Reason}");
+        foreach (var issue in plan.Warnings)
+            KernelLog.Write("kernel", $"插件提示：{issue.PluginId}：{issue.Reason}");
+
+        foreach (var runtime in plan.Order)
         {
-            foreach (var runtime in Snapshot(kind, PluginActivation.Eager))
-            {
-                ct.ThrowIfCancellationRequested();
-                await ActivateAsync(runtime.Descriptor.Id, ct);
-            }
+            if (runtime.Descriptor.Activation != PluginActivation.Eager) continue;
+            ct.ThrowIfCancellationRequested();
+            await ActivateAsync(runtime.Descriptor.Id, ct);
+        }
+
+        foreach (var issue in plan.Blocked)
+        {
+            if (Find(issue.PluginId) is not { State: PluginState.Registered } runtime) continue;
+            runtime.State = PluginState.Unavailable;
+            runtime.Error = issue.Reason;
+            PluginChanged?.Invoke(runtime);
         }
     }
 
@@ -199,7 +252,7 @@ public sealed class KernelHost : IKernel
         var runtime = Find(pluginId);
         if (runtime is null) throw new KernelException($"没有登记插件 {pluginId}");
         if (runtime.State is PluginState.Active) return true;
-        if (runtime.State is PluginState.Disabled or PluginState.Failed) return false;
+        if (runtime.State is PluginState.Disabled or PluginState.Failed or PluginState.Unavailable) return false;
         // 循环依赖保护：状态必须在**递归激活依赖之前**置为 Activating，
         // 否则 A→B→A 的依赖会让 ActivateAsync 无限递归到栈溢出（单测抓到过）
         if (runtime.State is PluginState.Activating) return false;
@@ -215,7 +268,7 @@ public sealed class KernelHost : IKernel
                 Fail(runtime, $"缺少依赖插件 {dependency}");
                 return false;
             }
-            if (dep.State is PluginState.Failed or PluginState.Disabled)
+            if (dep.State is PluginState.Failed or PluginState.Disabled or PluginState.Unavailable)
             {
                 Fail(runtime, $"依赖插件 {dependency} 不可用");
                 return false;
@@ -230,6 +283,32 @@ public sealed class KernelHost : IKernel
                 Fail(runtime, $"依赖插件 {dependency} 激活失败");
                 return false;
             }
+        }
+
+        // 能力契约：硬依赖必须找到（且只有一个/已被选择）提供者并先激活。
+        foreach (var (contract, range) in runtime.Descriptor.Requires)
+        {
+            var (provider, error) = DependencyResolver.FindProvider(
+                contract, range, SelectableProviders(), _providers, _aliases);
+            if (provider is null)
+            {
+                Fail(runtime, error ?? $"缺少能力 {contract} {range}");
+                return false;
+            }
+            if (provider.State is not PluginState.Active && !await ActivateAsync(provider.Descriptor.Id, ct))
+            {
+                Fail(runtime, $"能力提供者 {provider.Descriptor.Id} 激活失败");
+                return false;
+            }
+        }
+
+        // 可选能力：有就顺手激活，找不到就降级。
+        foreach (var (contract, range) in runtime.Descriptor.Optional)
+        {
+            var (provider, _) = DependencyResolver.FindProvider(
+                contract, range, SelectableProviders(), _providers, _aliases);
+            if (provider is { State: PluginState.Registered })
+                await ActivateAsync(provider.Descriptor.Id, ct).ConfigureAwait(false);
         }
 
         var stopwatch = Stopwatch.StartNew();
@@ -380,6 +459,24 @@ public sealed class KernelHost : IKernel
         lock (_gate)
             return _plugins.LastOrDefault(p =>
                 p.State == PluginState.Registered && p.Descriptor.Provides.Contains(contract));
+    }
+
+    private IReadOnlyList<PluginRuntime> SelectableProviders()
+    {
+        lock (_gate)
+            return [.. _plugins.Where(p => p.State is PluginState.Registered or PluginState.Active)];
+    }
+
+    private Type? ResolveContractType(string contract)
+    {
+        if (_aliases.TryGetValue(contract, out var aliased)) return aliased;
+        lock (_gate)
+            foreach (var plugin in _plugins)
+                foreach (var type in plugin.Descriptor.Provides)
+                    if (string.Equals(type.FullName, contract, StringComparison.Ordinal)
+                        || string.Equals(type.Name, contract, StringComparison.Ordinal))
+                        return type;
+        return null;
     }
 
     /// <summary>插件 apiVersion 与内核兼容：同 major，minor 不高于内核。</summary>

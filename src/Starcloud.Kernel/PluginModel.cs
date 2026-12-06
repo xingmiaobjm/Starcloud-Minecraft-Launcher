@@ -9,6 +9,9 @@ namespace Starcloud.Core.Kernel;
 /// <summary>插件种类：决定激活次序（引擎 → 功能 → 助手 → UI）</summary>
 public enum PluginKind
 {
+    /// <summary>宿主能力：文件/进程/JNI/WebView 等，最先激活</summary>
+    Host = -1,
+
     /// <summary>引擎：被别的东西依赖的底层能力（下载引擎、投影引擎、LLM 网关、链路）</summary>
     Engine = 0,
 
@@ -51,6 +54,9 @@ public enum PluginState
 
     /// <summary>已停用（Shutdown 已跑完）</summary>
     Stopped,
+
+    /// <summary>依赖未满足/冲突/循环：内核不会激活，等待用户处理</summary>
+    Unavailable,
 }
 
 /// <summary>插件描述清单（内置插件在代码里写死，外部插件来自 manifest.json）</summary>
@@ -82,6 +88,18 @@ public sealed record PluginDescriptor
     /// 只写族名（<c>windows</c>）表示该 OS 的任意架构；空数组或 <c>*</c> 表示不限。
     /// </summary>
     public string[] Platforms { get; init; } = [PluginPlatforms.Any];
+
+    /// <summary>硬依赖的能力契约（别名或类型全名）→ 版本区间；找不到/多义/版本不符都拒绝激活。</summary>
+    public IReadOnlyDictionary<string, string> Requires { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>可选能力：缺失只降级（TryGet 为 null），不阻断激活。</summary>
+    public IReadOnlyDictionary<string, string> Optional { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>不能同时激活的插件 id（双向检查）。</summary>
+    public string[] Conflicts { get; init; } = [];
+
+    /// <summary>选中本插件时顶替的插件 id。</summary>
+    public string[] Replaces { get; init; } = [];
 }
 
 /// <summary>插件运行态（插件页展示 / 诊断用）</summary>
