@@ -238,6 +238,41 @@ public sealed class PluginsPageScopeTests
         Assert.Equal("test.ping", invoked!.Api);
     }
 
+    [Fact]
+    public void Declarative_panels_are_listed_and_parsed()
+    {
+        using var f = new Fixture();
+        Directory.CreateDirectory(f.PluginDirectory);
+        var manifest = new PluginManifest
+        {
+            Id = "com.test.page",
+            Name = "Test plugin",
+            Author = "Test author",
+            Version = "1.0.0",
+            ApiVersion = "1.0",
+            Permissions = ["launcher:ui_panel"],
+            Contributes = new PluginContributes
+            {
+                Panels = [new PluginViewRef { Id = "main", Title = "面板", View = "view.json" }],
+            },
+        };
+        File.WriteAllText(Path.Combine(f.PluginDirectory, "manifest.json"), JsonSerializer.Serialize(manifest));
+        File.WriteAllText(Path.Combine(f.PluginDirectory, "main.js"),
+            "function onLoad(ctx) {}");
+        File.WriteAllText(Path.Combine(f.PluginDirectory, "view.json"),
+            """
+            { "type": "text", "value": "hello" }
+            """);
+
+        Assert.Null(f.Host.Start(manifest, f.PluginDirectory));
+
+        var snapshot = new PluginsPageBackend(f.Root, "0.4.0", new(null, f.Host)).Scan();
+        var panel = Assert.Single(snapshot.Panels);
+        Assert.Equal("面板", panel.Title);
+        Assert.True(panel.HasRoot);
+        Assert.Null(panel.Error);
+    }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Directory.CreateTempSubdirectory("stellaria-plugin-page-scope-").FullName;

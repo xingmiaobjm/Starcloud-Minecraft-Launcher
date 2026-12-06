@@ -13,11 +13,13 @@ public sealed class PluginsPageModel : ObservableObject
     public PluginsPageBackend Backend { get; }
     public ObservableCollection<PluginsPageKernelRow> KernelRows { get; } = [];
     public ObservableCollection<PluginsPageInstalled> Rows { get; } = [];
+    public ObservableCollection<PluginsPagePanel> Panels { get; } = [];
     public bool IsBusy { get => _busy; private set { if (SetProperty(ref _busy, value)) OnPropertyChanged(nameof(CanInteract)); } }
     public bool CanInteract => !IsBusy;
     public bool IsRefreshing { get => _refreshing; private set { if (SetProperty(ref _refreshing, value)) OnPropertyChanged(nameof(IsEmpty)); } }
     public bool IsEmpty => !IsRefreshing && Rows.Count == 0;
     public bool IsKernelEmpty => KernelRows.Count == 0;
+    public bool HasPanels => Panels.Count > 0;
     public bool ShowDisclaimer { get => _showDisclaimer; private set => SetProperty(ref _showDisclaimer, value); }
     public bool IsError { get => _isError; private set => SetProperty(ref _isError, value); }
     public string Status { get => _status; private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(HasStatus)); } }
@@ -50,6 +52,9 @@ public sealed class PluginsPageModel : ObservableObject
             foreach (var row in snapshot.KernelRows) KernelRows.Add(row);
             Rows.Clear();
             foreach (var row in snapshot.Plugins) Rows.Add(row);
+            Panels.Clear();
+            foreach (var panel in snapshot.Panels) Panels.Add(panel);
+            OnPropertyChanged(nameof(HasPanels));
             ShowDisclaimer = snapshot.ShowDisclaimer;
             PlanText = snapshot.PlanText;
             Warnings = string.Join(Environment.NewLine, snapshot.Warnings);

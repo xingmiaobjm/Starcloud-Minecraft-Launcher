@@ -61,8 +61,14 @@ public sealed record PluginsPageInstalled(PluginManifest Manifest, string Direct
     }
 }
 
+public sealed record PluginsPagePanel(string PluginId, string Title, PluginViewNode? Root, string? Error)
+{
+    public bool HasRoot => Root is not null;
+    public bool HasError => !string.IsNullOrWhiteSpace(Error);
+}
+
 public sealed record PluginsPageSnapshot(IReadOnlyList<PluginsPageKernelRow> KernelRows, IReadOnlyList<PluginsPageInstalled> Plugins,
-    IReadOnlyList<string> Warnings, bool ShowDisclaimer, string PlanText);
+    IReadOnlyList<string> Warnings, bool ShowDisclaimer, string PlanText, IReadOnlyList<PluginsPagePanel> Panels);
 
 /// <summary>Page-local management adapter over the preserved Core host and on-disk plugin format.</summary>
 public sealed class PluginsPageBackend
@@ -114,8 +120,23 @@ public sealed class PluginsPageBackend
             .Select(PluginsPageKernelRow.FromRuntime).ToArray() ?? [];
         // 依赖计划（激活顺序 + 阻断原因 + 提示 + 被顶替）：内核解析结果直接展示，便于排查"为什么没跑"。
         var planText = Runtime?.Kernel is { } planKernel ? KernelPlanReport.ToText(planKernel.Plan()) : "";
+
+        // 声明式面板：解析成视图模型交给页面渲染（HTML 面板仍由插件页/宿主处理）。
+        var panels = new List<PluginsPagePanel>();
+        if (Runtime?.Host is { } host)
+        {
+            foreach (var panel in host.Panels)
+            {
+                if (!panel.Declarative) continue;
+                if (PluginViewParser.TryParseFile(panel.EntryPath, out var root, out var viewErrors))
+                    panels.Add(new PluginsPagePanel(panel.PluginId, panel.Title, root, null));
+                else
+                    panels.Add(new PluginsPagePanel(panel.PluginId, panel.Title, null, string.Join("；", viewErrors)));
+            }
+        }
+
         return new(kernel, rows.OrderBy(p => p.Name, StringComparer.CurrentCulture).ToArray(),
-            warnings, state?.PageTipShown != true, planText);
+            warnings, state?.PageTipShown != true, planText, panels);
     }
 
     public async Task<bool> SetEnabledAsync(PluginsPageInstalled expected, bool enabled, Func<Task<bool>> confirmThirdParty, CancellationToken ct = default)

@@ -8,7 +8,9 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Starcloud.App.Views.Dialogs;
+using Starcloud.App.Views.Plugins;
 using Starcloud.Core.Kernel;
+using Starcloud.Core.Plugins;
 using Starcloud.Core.Services;
 
 public partial class PluginsPage : UserControl
@@ -33,6 +35,29 @@ public partial class PluginsPage : UserControl
         var version = typeof(PluginsPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.4.0";
         return new(LauncherPaths.DataDir, version, PluginsPageRuntimeBinding.Current);
     }
+    /// <summary>打开声明式插件面板：宿主解析数据、插件动作走 PluginHost.InvokeAction（带权限校验）。</summary>
+    private async void ViewPanel_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: PluginsPagePanel panel } || panel.Root is null) return;
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+
+        var host = Model.Backend.Runtime?.Host;
+        var renderer = new PluginViewRenderer(new PluginViewContext
+        {
+            Resolve = _ => "",
+            Invoke = action => { _ = host?.InvokeAction(panel.PluginId, action.Api, action.ArgsJson); },
+        });
+
+        var window = new Window
+        {
+            Title = string.IsNullOrWhiteSpace(panel.Title) ? panel.PluginId : panel.Title,
+            Width = 560,
+            Height = 520,
+            Content = new ScrollViewer { Content = renderer.Render(panel.Root), Padding = new Thickness(16) },
+        };
+        await window.ShowDialog(owner);
+    }
+
     private async void Page_Attached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         _attached = true;

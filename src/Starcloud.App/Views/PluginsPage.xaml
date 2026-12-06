@@ -50,6 +50,23 @@
                         </Expander>
                     </StackPanel>
                 </Border>
+                <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="16" IsVisible="{Binding HasPanels}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="插件面板" FontSize="13"/>
+                        <ItemsControl ItemsSource="{Binding Panels}" AutomationProperties.Name="声明式插件面板">
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="local:PluginsPagePanel">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Title}" FontSize="14"/>
+                                        <TextBlock Text="{Binding PluginId}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                        <TextBlock Text="{Binding Error}" FontSize="11" Foreground="OrangeRed" TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="quiet" Content="查看" Click="ViewPanel_Click" Tag="{Binding}" IsEnabled="{Binding HasRoot}"/>
+                                </Grid>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
                 <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="16">
                     <StackPanel Spacing="8">
                         <TextBlock Text="已安装" FontSize="13"/>
