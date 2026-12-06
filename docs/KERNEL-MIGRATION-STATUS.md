@@ -36,9 +36,9 @@
 | 依赖计划可见 | ✅ | 插件页「依赖计划」展开区；`PluginsPageScope` 14 |
 | 服务与后端选择页 | ✅ | `ServicesPage`（多实现契约切换，`SetProvider`） |
 | FCL 键位模块 `input.android` | ✅ | `MobileInputPlugin`；真机日志 `mobile-kernel: initialized`、layout 13 keys |
-| 外部插件进内核（.mclplug/.scplug → descriptor） | ⬜ | 仍走各自宿主；适配器待做 |
+| 外部插件进内核（.mclplug/.scplug → descriptor） | ✅ | `ExternalPluginAdapters` + `ManifestPluginAdapter`；`ExternalPluginAdapterTests` |
 | 贡献点被桌面壳运行时消费（slots/homecards/overlay） | ◐ | 路由已由插件定义；运行时 `ContributionRegistry` 消费仍未接完 |
-| Bridge 共用内核 | ⬜ | 仍自建服务；`launch.start` 未走协调器 |
+| Bridge 共用内核 | ◐ | 已用 `KernelComposition` 建内核并支持 `kernel.plan`/`kernel.providers`（本地实测 12 插件）；`launch.start` 仍走自建流程 |
 | 安卓启动后端 `launch.android.jni` | ⬜ | 仍由 `AndroidJvmLauncher` 直接启动 |
 | 渲染器/转译器插件（zink/gl4es/mobileglues/vulkan） | ⬜ | 仍硬编码在 `RuntimeSelector`/`LaunchSpecBuilder` |
 | PCL/HMCL/FCL/ZL2 内核插件 + 外部协议 | ⬜ | 契约已就位，实现待做 |
@@ -83,3 +83,20 @@
 5. 安卓启动仍是 `AndroidJvmLauncher` 直连；`launch.android.jni` 插件待抽出。
 6. 渲染器/转译器仍是枚举 + 硬编码 env；契约与插件实现待做（迁移时需逐字节对齐现网可用配置）。
 7. `.mclplug`/`.scplug` 适配器待做（统一为一等内核插件）。
+
+## 6. 鼠标按键排查进展（2026-12-07）
+
+已确认（C 代理探针，`<data>/input-probe-swap`）：
+
+```
+[probe] mouse cb win=0x759ab2d780 b=0 a=1 m=0   ← 按下确实派发到回调
+[probe] cursor cb win=0x759ab2d780 x=1239.0 y=522.0
+```
+- window 与光标回调一致（0x759ab2d780），坐标正确；`inputReady=1`。
+- 回调指针位于 `liblwjgl.so`（LWJGL 回调 stub），不是桥自己的代码。
+- `useInputStackQueue(true)`（stack=0→1）不改变现象；键盘（F2 截图）两种模式都正常。
+- 用 C 代理**转发**原回调时光标 hover 消失 → 说明从 ART 线程直接调用 LWJGL stub
+  不会真正进入 Java（跨 VM 的 JNIEnv/线程状态问题），这也解释了"按下被吞"。
+
+下一步（待做）：让鼠标按键也走"游戏线程派发"路径，或在游戏 JVM 内注册 Java 侧
+转发回调（CallbackBridge 类在游戏侧 classpath 里，可加静态转发）。
