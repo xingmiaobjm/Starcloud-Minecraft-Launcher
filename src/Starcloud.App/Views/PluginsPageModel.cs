@@ -8,7 +8,7 @@ namespace Starcloud.App.Views;
 public sealed class PluginsPageModel : ObservableObject
 {
     private bool _busy, _refreshing, _showDisclaimer, _isError;
-    private string _status = "", _warnings = "";
+    private string _status = "", _warnings = "", _planText = "";
     private int _refreshGeneration;
     public PluginsPageBackend Backend { get; }
     public ObservableCollection<PluginsPageKernelRow> KernelRows { get; } = [];
@@ -33,6 +33,8 @@ public sealed class PluginsPageModel : ObservableObject
         ? $"运行实例未接入 · 内核 {KernelVersion.Kernel}"
         : $"共 {KernelRows.Count} 个 · 内核 {KernelVersion.Kernel}";
     public string KernelEmptyText => Backend.Runtime?.Kernel is null ? "当前无法读取内核插件运行状态" : "内核当前没有登记插件";
+    public string PlanText { get => _planText; private set { if (SetProperty(ref _planText, value)) OnPropertyChanged(nameof(HasPlanText)); } }
+    public bool HasPlanText => !string.IsNullOrWhiteSpace(PlanText);
 
     public PluginsPageModel(PluginsPageBackend backend) => Backend = backend;
 
@@ -49,6 +51,7 @@ public sealed class PluginsPageModel : ObservableObject
             Rows.Clear();
             foreach (var row in snapshot.Plugins) Rows.Add(row);
             ShowDisclaimer = snapshot.ShowDisclaimer;
+            PlanText = snapshot.PlanText;
             Warnings = string.Join(Environment.NewLine, snapshot.Warnings);
         }
         catch (Exception ex)

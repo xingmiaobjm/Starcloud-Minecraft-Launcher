@@ -189,6 +189,18 @@ public sealed class PluginsPageScopeTests
     private sealed class GoodPlugin : PluginBase { }
     private sealed class BadPlugin : PluginBase
     { public override Task InitializeAsync(IPluginContext context, CancellationToken ct = default) => Task.FromException(new InvalidOperationException("intentional failure")); }
+    [Fact]
+    public void Dependency_plan_is_exposed_to_the_page()
+    {
+        using var f = new Fixture();
+        f.WritePlugin();
+        var kernel = new KernelHost(new KernelOptions { DataRoot = f.Root });
+        kernel.Register(new PluginDescriptor { Id = "test.good", Name = "Good" }, _ => new GoodPlugin());
+        var snapshot = new PluginsPageBackend(f.Root, "0.4.0", new(kernel, f.Host)).Scan();
+        Assert.Contains("激活顺序", snapshot.PlanText);
+        Assert.Contains("test.good", snapshot.PlanText);
+    }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Directory.CreateTempSubdirectory("stellaria-plugin-page-scope-").FullName;

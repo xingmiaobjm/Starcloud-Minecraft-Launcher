@@ -62,7 +62,7 @@ public sealed record PluginsPageInstalled(PluginManifest Manifest, string Direct
 }
 
 public sealed record PluginsPageSnapshot(IReadOnlyList<PluginsPageKernelRow> KernelRows, IReadOnlyList<PluginsPageInstalled> Plugins,
-    IReadOnlyList<string> Warnings, bool ShowDisclaimer);
+    IReadOnlyList<string> Warnings, bool ShowDisclaimer, string PlanText);
 
 /// <summary>Page-local management adapter over the preserved Core host and on-disk plugin format.</summary>
 public sealed class PluginsPageBackend
@@ -112,7 +112,10 @@ public sealed class PluginsPageBackend
         }
         var kernel = Runtime?.Kernel?.Plugins.OrderBy(p => p.Descriptor.Kind).ThenBy(p => p.Descriptor.Name, StringComparer.Ordinal)
             .Select(PluginsPageKernelRow.FromRuntime).ToArray() ?? [];
-        return new(kernel, rows.OrderBy(p => p.Name, StringComparer.CurrentCulture).ToArray(), warnings, state?.PageTipShown != true);
+        // 依赖计划（激活顺序 + 阻断原因 + 提示 + 被顶替）：内核解析结果直接展示，便于排查"为什么没跑"。
+        var planText = Runtime?.Kernel is { } planKernel ? KernelPlanReport.ToText(planKernel.Plan()) : "";
+        return new(kernel, rows.OrderBy(p => p.Name, StringComparer.CurrentCulture).ToArray(),
+            warnings, state?.PageTipShown != true, planText);
     }
 
     public async Task<bool> SetEnabledAsync(PluginsPageInstalled expected, bool enabled, Func<Task<bool>> confirmThirdParty, CancellationToken ct = default)
