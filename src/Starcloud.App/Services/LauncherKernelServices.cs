@@ -45,9 +45,18 @@ public sealed class LauncherKernelServices : IAsyncDisposable
             DataRoot = dataRoot,
             Platform = PlatformInfo.Tag,
             Log = LauncherLog.Write,
+            // 能力契约别名：功能插件写 requires { "host.fs": "^1.0" } 即可，不依赖具体类型名。
+            ContractAliases = new Dictionary<string, Type>(StringComparer.Ordinal)
+            {
+                ["host.fs"] = typeof(IHostFileSystem),
+                ["host.process"] = typeof(IHostProcess),
+                ["host.shell"] = typeof(IHostShell),
+            },
         });
         var skins = new SkinLibraryService();
         var deferred = new Dictionary<string, string>(StringComparer.Ordinal);
+        // 宿主能力最先激活（Kind=Host 在计划里排在 engine 前）
+        kernel.Register(BuiltinHostPlugin.Descriptor, _ => new BuiltinHostPlugin());
         kernel.Register(BuiltinDownloadPlugin.Descriptor, _ => new BuiltinDownloadPlugin(settings));
         kernel.Register(BuiltinLoaderDetectionPlugin.Descriptor, _ => new BuiltinLoaderDetectionPlugin());
         kernel.Register(BuiltinVersionInstallPlugin.Descriptor, _ => new BuiltinVersionInstallPlugin(settings));
