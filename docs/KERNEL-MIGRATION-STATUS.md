@@ -97,6 +97,8 @@
 - `useInputStackQueue(true)`（stack=0→1）不改变现象；键盘（F2 截图）两种模式都正常。
 - 用 C 代理**转发**原回调时光标 hover 消失 → 说明从 ART 线程直接调用 LWJGL stub
   不会真正进入 Java（跨 VM 的 JNIEnv/线程状态问题），这也解释了"按下被吞"。
+- 另测：`useInputStackQueue(true)` 不改变现象（键盘仍通、鼠标仍无效，hover 也丢）；
+  代理里把 window 换成 0 再调一次同样无效。
 
 下一步（待做）：让鼠标按键也走"游戏线程派发"路径，或在游戏 JVM 内注册 Java 侧
 转发回调（CallbackBridge 类在游戏侧 classpath 里，可加静态转发）。
