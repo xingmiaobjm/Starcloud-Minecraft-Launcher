@@ -60,6 +60,8 @@ public sealed class LauncherKernelServices : IAsyncDisposable
         kernel.Register(BuiltinDownloadPlugin.Descriptor, _ => new BuiltinDownloadPlugin(settings));
         kernel.Register(BuiltinLoaderDetectionPlugin.Descriptor, _ => new BuiltinLoaderDetectionPlugin());
         kernel.Register(BuiltinVersionInstallPlugin.Descriptor, _ => new BuiltinVersionInstallPlugin(settings));
+        // 启动后端：依赖 host.process，提供 IGameLaunchBackend（可被 PCL/HMCL 等后端插件顶替）
+        kernel.Register(BuiltinLaunchProcessPlugin.Descriptor, _ => new BuiltinLaunchProcessPlugin());
         kernel.Register(BuiltinVersionPlugin.Descriptor, _ => new BuiltinVersionPlugin());
         kernel.Register(BuiltinTranslatePlugin.Descriptor, _ => new BuiltinTranslatePlugin());
         kernel.Register(BuiltinIconCachePlugin.Descriptor, _ => new BuiltinIconCachePlugin(settings));

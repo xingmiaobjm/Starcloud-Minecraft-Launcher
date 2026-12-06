@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Services.Contracts;
+using Starcloud.Core.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 
@@ -68,27 +69,45 @@ public sealed class LaunchCoordinator(AppServices services) : ILaunchCoordinator
                 $"启动前命令失败，退出码 {before.ExitCode}。请查看启动前命令日志。");
         ct.ThrowIfCancellationRequested();
 
-        GameSession session;
-        if (effective.ExtraGameArgs.Count == 0)
+        // 启动后端：内核插件提供（默认 launch.process；将来 PCL/HMCL 后端顶替它）。
+        var request = new LaunchRequest(
+            VersionId: item.Id,
+            SharedDir: item.RootDirectory,
+            GameDir: effective.GameRoot,
+            PlayerName: player.Name,
+            Credentials: player.Credentials,
+            MinMemoryMb: effective.MinMem,
+            MaxMemoryMb: effective.MaxMem,
+            JavaExecutable: effective.Java,
+            ExtraJvmArgs: effective.ExtraJvmArgs,
+            ExtraGameArgs: effective.ExtraGameArgs,
+            EnvVars: effective.EnvVars,
+            UseBuiltinJvmArgs: _services.Settings.UseBuiltinJvmArgs,
+            Language: effective.Language,
+            LanguageOverride: effective.LanguageOverride,
+            WindowWidth: effective.WindowW,
+            WindowHeight: effective.WindowH,
+            Fullscreen: effective.Fullscreen,
+            ServerAddress: effective.ServerAddress,
+            AgentJarPath: agent,
+            AgentBase: player.ExternalBase,
+            PlayerSkinUrl: player.SkinUrl,
+            PreLaunchCommand: effective.PreCmd,
+            PostLaunchCommand: effective.PostCmd);
+
+        IGameSession session;
+        if (_services.Kernel is { } kernel
+            && kernel.TryGet<IGameLaunchBackend>(out var backend)
+            && await backend.CanLaunchAsync(request, ct).ConfigureAwait(false))
         {
-            session = await _services.Launcher.LaunchVersionAsync(item.RootDirectory, item.Id, options, ct)
-                .ConfigureAwait(false);
+            progress.Report("正在调用启动后端…");
+            session = await backend.LaunchAsync(request, ct).ConfigureAwait(false);
         }
         else
         {
-            var version = await _services.Installer.LoadVersionAsync(item.RootDirectory, item.Id, ct)
-                .ConfigureAwait(false);
-            if (version.Arguments is not null)
-                version.Arguments.Game.AddRange(effective.ExtraGameArgs.Select(a => new ArgumentItem
-                    { Value = JsonSerializer.SerializeToElement(a) }));
-            else
-                version.MinecraftArguments += " " + string.Join(' ',
-                    effective.ExtraGameArgs.Select(a => a.Any(char.IsWhiteSpace) ? '"' + a + '"' : a));
-            var command = await _services.Launcher.BuildCommandLineAsync(version, options, ct)
-                .ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(effective.GameRoot);
-            session = _services.Launcher.Launch(command, effective.GameRoot, item.Id, effective.EnvVars);
+            // 兜底：内核未接入启动后端时仍走本机进程（与改造前逐字节一致）。
+            progress.Report("正在启动游戏进程…");
+            session = await LaunchDirectAsync(item, effective, options, ct).ConfigureAwait(false);
         }
 
         try
@@ -103,27 +122,75 @@ public sealed class LaunchCoordinator(AppServices services) : ILaunchCoordinator
             progress.Report($"游戏已启动，但启动记录无法保存：{ex.Message}");
         }
 
-        GameSessionGuard.Publish(item.RootDirectory, session.Pid, item.Id, session.StartedAt, session.LogFile);
-        var started = new LaunchStarted(session.Pid, session.HasExited);
+        GameSessionGuard.Publish(item.RootDirectory, session.ProcessId, item.Id, session.StartedAt, session.LogPath);
+        var started = new LaunchStarted(session.ProcessId, session.HasExited);
         _ = ObserveExitAsync(session, item, options);
         return started;
     });
 
-    private async Task ObserveExitAsync(GameSession session, LocalVersionItem item, LaunchOptions options)
+    /// <summary>内核未提供启动后端时的兜底：本机进程（与改造前同一段逻辑）。</summary>
+    private async Task<IGameSession> LaunchDirectAsync(LocalVersionItem item,
+        EffectiveLaunch effective, LaunchOptions options, CancellationToken ct)
+    {
+        if (effective.ExtraGameArgs.Count == 0)
+        {
+            var session = await _services.Launcher.LaunchVersionAsync(item.RootDirectory, item.Id, options, ct)
+                .ConfigureAwait(false);
+            return new AppGameSession(session);
+        }
+
+        var version = await _services.Installer.LoadVersionAsync(item.RootDirectory, item.Id, ct).ConfigureAwait(false);
+        if (version.Arguments is not null)
+            version.Arguments.Game.AddRange(effective.ExtraGameArgs.Select(a => new ArgumentItem
+                { Value = JsonSerializer.SerializeToElement(a) }));
+        else
+            version.MinecraftArguments += " " + string.Join(' ',
+                effective.ExtraGameArgs.Select(a => a.Any(char.IsWhiteSpace) ? '"' + a + '"' : a));
+        var command = await _services.Launcher.BuildCommandLineAsync(version, options, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(effective.GameRoot);
+        return new AppGameSession(_services.Launcher.Launch(command, effective.GameRoot, item.Id, effective.EnvVars));
+    }
+
+    /// <summary>把 Core 的 GameSession 适配成后端契约的 IGameSession（兜底路径用）。</summary>
+    private sealed class AppGameSession(GameSession inner) : IGameSession
+    {
+        public string Id => inner.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        public int ProcessId => inner.Pid;
+        public string LogPath => inner.LogFile;
+        public DateTime StartedAt => inner.StartedAt;
+        public GameSessionState State => inner.HasExited ? GameSessionState.Exited : GameSessionState.Running;
+        public int? ExitCode => inner.HasExited ? inner.ExitCode : null;
+        public bool HasExited => inner.HasExited;
+
+        public event Action<string>? OutputLine { add => inner.OutputLine += value; remove => inner.OutputLine -= value; }
+        public event Action<int>? Exited { add => inner.Exited += value; remove => inner.Exited -= value; }
+
+        public async Task<int> WaitForExitAsync(CancellationToken ct = default)
+        {
+            await inner.WaitForExitAsync().ConfigureAwait(false);
+            return inner.ExitCode;
+        }
+
+        public void Kill(bool entireTree = true) => inner.Kill(entireTree);
+    }
+
+    private async Task ObserveExitAsync(IGameSession session, LocalVersionItem item, LaunchOptions options)
     {
         try
         {
             await session.WaitForExitAsync().ConfigureAwait(false);
-            var code = session.ExitCode;
-            var log = session.LogFile;
-            GameSessionGuard.Unpublish(item.RootDirectory, session.Pid);
+            var code = session.ExitCode ?? -1;
+            var log = session.LogPath;
+            GameSessionGuard.Unpublish(item.RootDirectory, session.ProcessId);
             try
             {
                 await _services.OnDiskAsync(() =>
                 {
-                    if (code == 0 && session.Uptime.TotalSeconds >= 30)
+                    var uptime = (DateTime.UtcNow - session.StartedAt).TotalSeconds;
+                    if (code == 0 && uptime >= 30)
                         AppServices.ReadProfiles(item.RootDirectory)
-                            .AddPlaySeconds(item.Id, (long)session.Uptime.TotalSeconds);
+                            .AddPlaySeconds(item.Id, (long)uptime);
                     _services.Launcher.RunPostLaunch(options);
                 }).ConfigureAwait(false);
             }
@@ -133,6 +200,6 @@ public sealed class LaunchCoordinator(AppServices services) : ILaunchCoordinator
         {
             LauncherLog.Write("game", $"游戏退出后的记录处理失败：{ex.Message}");
         }
-        finally { session.Dispose(); }
+        finally { (session as IDisposable)?.Dispose(); }
     }
 }
