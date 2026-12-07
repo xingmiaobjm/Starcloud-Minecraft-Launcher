@@ -365,7 +365,7 @@ internal static class MediaFoundation
     public static extern int MFTEnumEx(Guid guidCategory, uint flags, IntPtr pInputType,
         IntPtr pOutputType, out IntPtr pppMFTActivate, out uint pnumMFTActivate);
 
-    /// <summary>HRESULT 失败即抛（消息里带 16 进制码，便于对照 MF 文档定位）<_summary>
+    /// <summary>HRESULT 失败即抛（消息里带 16 进制码，便于对照 MF 文档定位）</summary>
     public static void Check(int hr, string what)
     {
         if (hr >= 0) return;

@@ -345,7 +345,7 @@ public sealed class DeviceLinkService : IAsyncDisposable, IPeerLinkHandler, IPee
         return hit;
     }
 
-    /// <summary>存档所在实例根：隔离版本 → versions/<id>/；否则共享 .minecraft 根</summary>
+    /// <summary>存档所在实例根：隔离版本 → versions/&lt;id&gt;/；否则共享 .minecraft 根</summary>
     private static string SaveRootOf(LauncherSettings s, string versionId, bool isolated) =>
         isolated && versionId.Length > 0
             ? InstanceLayout.GameRoot(s.DotMinecraft, versionId, true)

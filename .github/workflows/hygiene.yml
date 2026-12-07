@@ -1,0 +1,45 @@
+name: hygiene
+
+on:
+  push:
+    branches: [main, alpha]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hygiene-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-bytes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # 裸控制字符 / 裸 CR / 非法 UTF-8 / 缺失末尾换行：
+      # 编译器发现不了，但裸 NUL 会让 git 把 .cs 当二进制，行级 diff 与 blame 全部失效。
+      - name: Source hygiene
+        run: python tools/check-source-hygiene.py
+
+  xml-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore Starcloud.slnx
+      # CS1570：XML 文档注释里出现裸 '<' 或控制字符会让整段注释被编译器丢弃，
+      # 设计说明（阈值、路径约定）随之消失。
+      - name: XML documentation comments must be valid
+        run: >
+          dotnet build Starcloud.slnx -c Debug --no-restore
+          -p:GenerateDocumentationFile=true
+          -warnaserror:CS1570

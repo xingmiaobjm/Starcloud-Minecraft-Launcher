@@ -42,7 +42,7 @@ internal static class LaunchTips
     private static readonly object _lock = new();
     private static Queue<string> _queue = ShuffleAll();
 
-    /// <summary>取一条：洗牌队列出队，取空重洗（窗口存活期内不重复）<_summary>
+    /// <summary>取一条：洗牌队列出队，取空重洗（窗口存活期内不重复）</summary>
     public static string Next()
     {
         lock (_lock)

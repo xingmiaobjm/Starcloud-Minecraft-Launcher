@@ -61,7 +61,7 @@ public sealed class EnvironmentCheckService
         return new EnvironmentReport(issues, freeDiskMb, modCount, hasShaders);
     }
 
-    /// <summary>GameRoot 所在盘剩余空间；< 512 MB Block，< 2 GB Warn；探测失败跳过</summary>
+    /// <summary>GameRoot 所在盘剩余空间；小于 512 MB 记 Block，小于 2 GB 记 Warn；探测失败跳过</summary>
     private static long CheckDisk(string gameRoot, List<EnvIssue> issues)
     {
         long freeMb = -1;
@@ -126,7 +126,7 @@ public sealed class EnvironmentCheckService
         }
     }
 
-    /// <summary>内存档位合法性：Min > Max 或 Max < 512 → Block；Max 超过物理 80% → Warn</summary>
+    /// <summary>内存档位合法性：Min 大于 Max 或 Max 小于 512 记 Block；Max 超过物理 80% 记 Warn</summary>
     private static void CheckMemory(LaunchOptions options, List<EnvIssue> issues)
     {
         try

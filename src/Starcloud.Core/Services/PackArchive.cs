@@ -196,7 +196,7 @@ public static class PackJson
     {
         using var reader = new StreamReader(stream, Encoding.UTF8,
             detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
-        return reader.ReadToEnd().TrimStart('﻿');
+        return reader.ReadToEnd().TrimStart('\uFEFF');
     }
 
     public static string ReadFileText(string path)
@@ -225,8 +225,8 @@ public static class ModPackDetector
     /// <summary>
     /// 按文件头魔数判断是不是归档（不管扩展名）。
     /// <para>为什么需要：下载站常给出没有扩展名、或被改成 .mcpack / .dat 的包，
-    /// 按扩展名过滤会让用户拖进来毫无反应。zip = PK / PK，
-    /// 7z = 37 7A BC AF 27 1C，rar = Rar!。</para>
+    /// 按扩展名过滤会让用户拖进来毫无反应。zip = PK\x03\x04 / PK\x05\x06，
+    /// 7z = 37 7A BC AF 27 1C，rar = Rar!\x1a\x07。</para>
     /// </summary>
     public static bool LooksLikeArchive(string path)
     {

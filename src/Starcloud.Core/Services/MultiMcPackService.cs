@@ -140,7 +140,7 @@ public sealed class MultiMcPackService
         return probe;
     }
 
-    /// <summary>定位游戏内容根：优先 `<root>/.minecraft`，其次 `<root>/minecraft`，兜底实例根</summary>
+    /// <summary>定位游戏内容根：优先 `&lt;root&gt;/.minecraft`，其次 `&lt;root&gt;/minecraft`，兜底实例根</summary>
     private static string ResolveContentRoot(ZipArchive zip, ModPackProbe probe)
     {
         foreach (var sub in ContentRoots)

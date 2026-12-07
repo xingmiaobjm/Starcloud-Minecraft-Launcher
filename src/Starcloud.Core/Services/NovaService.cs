@@ -66,7 +66,7 @@ public sealed class NovaService
     /// <summary>Starcloud ID 会话来源：云端中转的 API Key 从这里取（未接入时为 null，只走自填 Key / 本地兜底）</summary>
     private readonly StarcloudIdService? _starcloudId;
 
-    /// <summary>最近一次体检结果（用于「修复 <版本号>」的指代解析）</summary>
+    /// <summary>最近一次体检结果（用于「修复 &lt;版本号&gt;」的指代解析）</summary>
     private DiagReport? _lastDiag;
 
     /// <summary>当前实例上下文（VersionsPage/HomePage 选中时同步；回退 settings.LastVersion）</summary>

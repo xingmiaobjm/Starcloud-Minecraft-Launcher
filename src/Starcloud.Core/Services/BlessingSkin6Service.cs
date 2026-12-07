@@ -415,7 +415,7 @@ public sealed class BlessingSkin6Service
 }
 
 
-/// <summary>BS6 OAuth 令牌的本地持久化（<dotMc>/starcloud/bs6-tokens.json，按账号隔离）。</summary>
+    /// <summary>BS6 OAuth 令牌的本地持久化（&lt;dotMc&gt;/starcloud/bs6-tokens.json，按账号隔离）。</summary>
 public static class Bs6TokenStore
 {
     private static readonly object Gate = new();
