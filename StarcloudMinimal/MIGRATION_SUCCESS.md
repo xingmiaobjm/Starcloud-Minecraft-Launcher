@@ -26,7 +26,7 @@
 - 🚀 启动游戏按钮
 
 ## 📂 项目位置
-C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher\StarcloudMinimal
+本仓库的 `StarcloudMinimal/` 目录
 
 ## 🛠️ 技术栈
 - Framework: .NET 10.0
@@ -47,10 +47,11 @@ C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher\S
 ✅ 响应式布局
 
 ## 🚀 运行命令
-`ash
-cd C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher\StarcloudMinimal
+```bash
+cd StarcloudMinimal
 dotnet run
-`
+```
+
 
 ---
 迁移完成时间: 2026年11月11日

@@ -1,21 +1,20 @@
-﻿# 📌 Stellaria 框架 - 快速参考卡
+﻿# 📌 Starcloud - 快速参考卡
 
-> 压缩上下文后快速恢复工作的参考指南
+> 常用路径与命令
 
 ---
 
 ## 🎯 项目状态一览
 
 ### Stellaria 框架
-- **位置**: `C:\Users\xingmiao\Documents\trae_projects\Stellaria`
-- **状态**: ✅ 编译成功
-- **文档**: `/CODEMAP.md`
+- **位置**: 同级 `Stellaria` 仓库，通过 `packages/` 中的 NuGet 包引用
+- **文档**: Stellaria 仓库的 `CODEMAP.md`
 
-### Starcloud.Launcher 启动器
-- **位置**: `C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher`
-- **状态**: ✅ 编译成功 (0 错误，2 警告)
-- **迁移**: WinUI3 → Avalonia ✅ 完成
-- **文档**: `/samples/Starcloud.Launcher/CODEMAP.md`, `MIGRATION_SUMMARY.md`
+### Starcloud 启动器
+- **位置**: 本仓库根目录
+- **状态**: 内核重构中（`alpha` 分支）
+- **迁移**: WinUI3 → Avalonia 已完成
+- **文档**: `README.md`、`docs/architecture/`
 
 ---
 
@@ -23,24 +22,19 @@
 
 ### 编译项目
 ```powershell
-# 编译启动器
-cd "C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher\src\Starcloud.App"
-dotnet build
-
 # 编译整个解决方案
-cd "C:\Users\xingmiao\Documents\trae_projects\Stellaria"
-dotnet build
-```
+dotnet build Starcloud.slnx
 
-### 运行应用
-```powershell
-cd "C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher\src\Starcloud.App"
-dotnet run
+# 运行桌面端
+dotnet run --project src/Starcloud.App
+
+# 跑测试
+dotnet test Starcloud.slnx
 ```
 
 ### 清理项目
 ```powershell
-dotnet clean
+dotnet clean Starcloud.slnx
 rm -r bin,obj -Force
 ```
 

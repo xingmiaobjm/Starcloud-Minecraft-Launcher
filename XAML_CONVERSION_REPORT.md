@@ -179,7 +179,7 @@ xmlns:ctrl="clr-namespace:Starcloud.App.Views.Controls"
 
 **源目录**: 
 ```
-C:\Users\xingmiao\Documents\trae_projects\Stellaria\samples\Starcloud.Launcher\src\Starcloud.App\Views
+src/Starcloud.App/Views
 ```
 
 **转换时间**: 2026-11-11 22:47:49
