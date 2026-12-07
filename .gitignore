@@ -18,7 +18,15 @@ TestResults/
 # 日志与临时
 *.log
 *.tmp
+.tmp-*
 *.bak
+*.pid
+
+# 本地工具目录
+.trae/
+.zcode/
+.codex/
+.debug/
 
 # 发布产物
 publish/

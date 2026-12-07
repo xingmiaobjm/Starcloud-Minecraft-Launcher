@@ -1,0 +1,25 @@
+# 统一换行与 diff 行为
+* text=auto
+
+*.cs text diff=csharp
+*.axaml text
+*.xaml text
+*.slnx text
+*.csproj text
+*.props text
+*.targets text
+*.json text
+*.yml text
+*.yaml text
+*.md text
+*.ps1 text eol=crlf
+*.sh text eol=lf
+
+# 二进制
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.dll binary
+*.so binary
+*.nupkg binary

@@ -1,0 +1,26 @@
+#!/bin/sh
+# 校验 Conventional Commits。允许 Merge / Revert / fixup! / squash! 提交。
+set -eu
+
+msg_file=$1
+first_line=$(sed -n '1p' "$msg_file" | tr -d '\r')
+
+if [ -z "$first_line" ]; then
+    echo "commit-msg: 提交信息不能为空。" >&2
+    exit 1
+fi
+
+case "$first_line" in
+    "Merge "*|"Revert "*|"fixup! "*|"squash! "*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+'
+
+if printf '%s\n' "$first_line" | grep -Eq "$pattern"; then
+    exit 0
+fi
+
+echo "commit-msg: 提交信息需符合 Conventional Commits。" >&2
+echo "  示例: feat(kernel): 新增依赖循环检测" >&2
+echo "  实际: $first_line" >&2
+exit 1

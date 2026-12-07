@@ -1,0 +1,8 @@
+# <type>(<scope>): <subject>
+#
+# type:  feat | fix | docs | style | refactor | perf | test | build | ci | chore | revert
+# scope: 可选，如 kernel / core / app / bridge / mobile / docs
+#
+# 第一行用祈使句，不加句号，建议不超过 72 字符。
+# 空一行后写正文，说明“为什么改”和“改了什么”。
+# 关联 issue：Closes #123
