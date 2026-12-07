@@ -4,9 +4,9 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Avalonia 12 - 跨平台 UI 框架 -->
-    <PackageVersion Include="Avalonia" Version="12.1.6" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageVersion Include="Avalonia" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Controls.WebView" Version="12.1.2" />
     
     <!-- FluentAvaloniaUI - WinUI3 风格组件库 -->
@@ -22,26 +22,26 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     
     <!-- Starcloud 核心依赖 -->
-    <PackageVersion Include="Jint" Version="3.1.6" />
-    <PackageVersion Include="SharpCompress" Version="0.39.0" />
-    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
-    <PackageVersion Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+    <PackageVersion Include="Jint" Version="4.18.2" />
+    <PackageVersion Include="SharpCompress" Version="0.50.12" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+    <PackageVersion Include="System.Text.Encoding.CodePages" Version="11.0.0" />
     
     <!-- 图形渲染 (Windows 特定) -->
-    <PackageVersion Include="Vortice.Direct3D11" Version="3.6.2" />
-    <PackageVersion Include="Vortice.DXGI" Version="3.6.2" />
-    <PackageVersion Include="Vortice.D3DCompiler" Version="3.6.2" />
-    <PackageVersion Include="Vortice.Mathematics" Version="1.9.2" />
+    <PackageVersion Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageVersion Include="Vortice.DXGI" Version="3.8.3" />
+    <PackageVersion Include="Vortice.D3DCompiler" Version="3.8.3" />
+    <PackageVersion Include="Vortice.Mathematics" Version="2.1.1" />
     
     <!-- 性能监测 -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.13.12" />
     
     <!-- 测试 -->
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.6" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
   </ItemGroup>
 </Project>
