@@ -407,6 +407,20 @@ public static class PluginPermissions
             ["tasks:spawn"] = "后台作业 ctx.tasks.spawn 尚未实现",
         };
 
+    /// <summary>
+    /// 生效能力集合：2.0 走桥接（ui:panel → launcher:ui_panel 等），1.x 直接用原串。
+    /// 权限筛选（贡献点注册、游戏参数钩子、事件投递）**必须**用它，
+    /// 否则 2.0 插件声明 game:arguments / events:subscribe 会因原始串不匹配而静默失效。
+    /// </summary>
+    public static IReadOnlySet<string> EffectiveCapabilities(PluginManifest manifest) =>
+        manifest.IsApi2
+            ? BridgeApi2(manifest.Permissions).Capabilities.ToHashSet(StringComparer.Ordinal)
+            : manifest.Permissions.ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>该插件是否持有指定能力（1.x / 2.0 通用口径）</summary>
+    public static bool HasCapability(PluginManifest manifest, string capability) =>
+        EffectiveCapabilities(manifest).Contains(capability);
+
     /// <summary>把 2.0 能力串桥接成 1.x 能力集合（见上方原则）</summary>
     public static Api2Grant BridgeApi2(IEnumerable<string> permissions)
     {

@@ -189,6 +189,30 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
 
     // ── 生命周期 ──
 
+    /// <summary>
+    /// 信任裁决：整包完整性 + 签名。安装 / 启用 / 加载三条路径共用同一个入口。
+    /// 1.x 插件没有 integrity.json，只按 1.x 的 manifest 签名口径裁决。
+    /// </summary>
+    private static PluginTrustResult EvaluateTrust(PluginManifest manifest, string dir)
+    {
+        if (manifest.IsApi2)
+        {
+            var integrity = PluginIntegrity.ParseFile(Path.Combine(dir, PluginIntegrity.FileName));
+            if (integrity is null)
+                return new PluginTrustResult(PluginTrustState.Invalid, "2.0 插件缺少 integrity.json，拒绝加载。");
+            return integrity.Evaluate(dir, manifest);
+        }
+
+        // 1.x：签名只覆盖 manifest.json 字节，代码文件不在签名范围内，
+        // 因此最高执行权限不授予 1.x 插件（fail-closed）。
+        // manifest.json 缺失不阻断加载：1.x 本来就没有文件级完整性清单，
+        // 拦住只会误伤"清单在别处解析、目录里只有代码"的合法用法。
+        var manifestPath = Path.Combine(dir, "manifest.json");
+        if (File.Exists(manifestPath) && manifest.VerifyOfficialSignature(manifestPath))
+            return new PluginTrustResult(PluginTrustState.Verified, "官方签名（1.x manifest 签名）");
+        return new PluginTrustResult(PluginTrustState.Unsigned, "未通过官方签名校验");
+    }
+
     /// <summary>启动（加载）插件：选择运行时、执行 onLoad；失败返回错误</summary>
     public PluginStartError? Start(PluginManifest manifest, string dir)
     {
@@ -198,6 +222,20 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
             return new PluginStartError(manifest.Id,
                 $"本版本启动器暂不支持 API {manifest.ApiVersion} 插件，插件保持停用");
         var logger = new PluginLogger(manifest.Id, _logDir);
+
+        // 加载路径必须重新校验整包完整性与签名：安装时验过一次不算数，
+        // 装完再改代码（版本号不变）不能绕过。裁决统一走 PluginIntegrity.Evaluate。
+        var trust = EvaluateTrust(manifest, dir);
+        if (!trust.CanLoad)
+        {
+            logger.Error($"拒绝加载：{trust.Detail}");
+            return new PluginStartError(manifest.Id, trust.Detail);
+        }
+        if (trust.IsVerified)
+            logger.Info($"官方签名校验通过（{trust.Detail}），已授予最高执行权限");
+        else
+            logger.Info($"未通过官方签名校验（{trust.Detail}），按第三方未验证处理");
+
         // 2.0：细粒度能力经桥接后下发；未强制/未实现的能力一律不给（fail-closed），逐条记日志
         if (manifest.IsApi2)
         {
@@ -261,11 +299,9 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
         var panels = manifest.Contributes?.Panels;
         if (panels is null || panels.Length == 0) return;
         // 声明式面板同样是 UI 能力：没拿到 ui:panel 就不注册（与 ctx.ui 的装配口径一致）
-        if (manifest.IsApi2 &&
-            !PluginPermissions.BridgeApi2(manifest.Permissions)
-                .Capabilities.Contains(PluginPermissions.UiPanel))
+        if (!PluginPermissions.HasCapability(manifest, PluginPermissions.UiPanel))
         {
-            logger.Warn($"声明了 contributes.panels，但 ui:panel 能力未生效，面板不会注册");
+            logger.Warn($"声明了 contributes.panels，但 ui_panel 能力未生效，面板不会注册");
             return;
         }
         foreach (var panel in panels)
@@ -306,9 +342,7 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
         if (contributes is null) return;
         var hasSlots = contributes.Slots.Length > 0 || contributes.VersionSections.Length > 0;
         if (!hasSlots) return;
-        if (manifest.IsApi2 &&
-            !PluginPermissions.BridgeApi2(manifest.Permissions)
-                .Capabilities.Contains(PluginPermissions.UiPanel))
+        if (!PluginPermissions.HasCapability(manifest, PluginPermissions.UiPanel))
         {
             logger.Warn("声明了 contributes.slots / versionSections，但 ui:panel 能力未生效，挂载区不会注册");
             return;
@@ -359,9 +393,7 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
     {
         var cards = manifest.Contributes?.HomeCards;
         if (cards is null || cards.Length == 0) return;
-        if (manifest.IsApi2 &&
-            !PluginPermissions.BridgeApi2(manifest.Permissions)
-                .Capabilities.Contains(PluginPermissions.UiPanel))
+        if (!PluginPermissions.HasCapability(manifest, PluginPermissions.UiPanel))
         {
             logger.Warn("声明了 contributes.homeCards，但 ui:panel 能力未生效，首页卡片不会注册");
             return;
@@ -389,8 +421,7 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
     {
         var items = manifest.Contributes?.NavItems;
         if (items is null || items.Length == 0) return;
-        if (manifest.IsApi2 &&
-            !PluginPermissions.BridgeApi2(manifest.Permissions).Capabilities.Contains(PluginPermissions.UiPanel))
+        if (!PluginPermissions.HasCapability(manifest, PluginPermissions.UiPanel))
         {
             logger.Warn("声明了 contributes.navItems，但 ui:panel 能力未生效，导航项不会注册");
             return;
@@ -471,7 +502,7 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
         Loaded[] snapshot;
         lock (_gate)
             snapshot = [.. _loaded.Where(p =>
-                p.Manifest.Permissions.Contains(PluginPermissions.GameArguments))];
+                PluginPermissions.HasCapability(p.Manifest, PluginPermissions.GameArguments))];
         foreach (var plugin in snapshot)
         {
             try
@@ -542,7 +573,8 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
                 : null,
             Ui = perms.Contains(PluginPermissions.UiPanel) || perms.Contains(PluginPermissions.Notification)
                 ? new PluginUiApi(manifest.Id, this, logger,
-                    canNotify: perms.Contains(PluginPermissions.Notification))
+                    canNotify: perms.Contains(PluginPermissions.Notification),
+                    canPanel: perms.Contains(PluginPermissions.UiPanel))
                 : null,
             Logger = logger,
 
@@ -637,7 +669,7 @@ public sealed class PluginHost : IPluginLaunchHook, IDisposable
             targets =
             [
                 .. _loaded.Where(p =>
-                    p.Manifest.Permissions.Contains(PluginPermissions.Events) &&
+                    PluginPermissions.HasCapability(p.Manifest, PluginPermissions.Events) &&
                     _subscriptions.TryGetValue(p.Manifest.Id, out var set) &&
                     set.Contains(eventName)),
             ];

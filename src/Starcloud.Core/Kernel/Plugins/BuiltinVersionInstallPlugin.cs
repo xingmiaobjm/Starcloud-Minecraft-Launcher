@@ -23,6 +23,8 @@ public sealed class BuiltinVersionInstallPlugin(Func<LauncherSettings> settings)
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
+        Trust = PluginTrust.Verified,
         Provides = [typeof(ILoaderOptionCatalog), typeof(IVersionInstallCoordinator)],
         Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
         Permissions = ["net.http", "fs.write:minecraft"],

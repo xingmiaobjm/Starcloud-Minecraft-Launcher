@@ -235,6 +235,8 @@ public class KernelTests
                 Name = "示例",
                 Kind = PluginKind.Feature,
                 Provides = [typeof(IPing)],
+                // 内核没有"内置即全权"：插件要用哪项能力就得声明哪项。
+                Permissions = [KernelPermissions.UiPanel, KernelPermissions.Events],
             }, ctx => new FixedPlugin(() =>
             {
                 ctx.Services.Add<IPing>(new Ping("示例"));

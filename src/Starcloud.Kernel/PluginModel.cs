@@ -71,8 +71,18 @@ public sealed record PluginDescriptor
     public PluginKind Kind { get; init; } = PluginKind.Feature;
     public PluginActivation Activation { get; init; } = PluginActivation.Eager;
 
-    /// <summary>内置插件（编译期登记、进程内、完全信任）</summary>
-    public bool Builtin { get; init; } = true;
+    /// <summary>
+    /// 随包分发的插件（编译期登记、进程内）。
+    /// 这**只是分发方式，不是信任凭据**：它不自动获得任何权限，
+    /// 实际权限由 <see cref="PluginDescriptor.Trust"/> + 声明的权限决定。
+    /// </summary>
+    public bool Builtin { get; init; }
+
+    /// <summary>
+    /// 插件的签名状态（宿主验签后写入）。默认按「第三方未验证」处理。
+    /// 只有 <see cref="PluginTrust.Verified"/> 才能获得宿主信任级能力。
+    /// </summary>
+    public PluginTrust Trust { get; init; } = PluginTrust.Unsigned;
 
     /// <summary>本插件对外提供的契约类型（懒激活靠它找"谁能提供"）</summary>
     public Type[] Provides { get; init; } = [];
@@ -80,7 +90,10 @@ public sealed record PluginDescriptor
     /// <summary>依赖的插件 id → 版本范围（P0 只校验"在不在、能不能激活"）</summary>
     public IReadOnlyDictionary<string, string> Depends { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>声明需要的权限（外部插件由沙箱裁决；内置插件按全量信任但仍登记，便于审计）</summary>
+    /// <summary>
+    /// 声明需要的权限。实际授予的权限由 <see cref="PluginTrustPolicy"/> 裁决：
+    /// 未签名插件拿不到宿主信任级能力。
+    /// </summary>
     public string[] Permissions { get; init; } = [];
 
     /// <summary>
@@ -113,8 +126,14 @@ public sealed record PluginRuntime(PluginDescriptor Descriptor)
 /// <summary>内核版本与插件 API 版本</summary>
 public static class KernelVersion
 {
-    /// <summary>插件 API 版本：契约有不兼容变更时递增（对齐 plugin-spec-v2 的 apiVersion）</summary>
-    public const string ApiVersion = "3.0";
+    /// <summary>
+    /// 内核当前支持的插件 API 版本（对齐 plugin-spec 的 apiVersion）。
+    /// 1.0 = 粗粒度权限；2.0 = 细粒度能力 + 整包签名。
+    /// </summary>
+    public const string ApiVersion = "2.0";
+
+    /// <summary>内核接受的插件 API 版本全集</summary>
+    public static readonly string[] SupportedApiVersions = ["1.0", "2.0"];
 
     /// <summary>内核自身版本</summary>
     public const string Kernel = "1.0.0";

@@ -30,6 +30,15 @@ public static class KernelComposition
                 ["host.process"] = typeof(Contracts.IHostProcess),
                 ["host.shell"] = typeof(Contracts.IHostShell),
             },
+            // 宿主信任级契约：未签名插件不得注册 / 取用（需官方签名）。
+            TrustedContracts = new HashSet<Type>
+            {
+                typeof(Contracts.IHostFileSystem),
+                typeof(Contracts.IHostProcess),
+                typeof(Contracts.IHostShell),
+            },
+            // 随包分发的官方插件带签名，可获得最高执行权限。
+            AllowTrustedHostPlugins = true,
         });
 
         var settings = options.Settings;

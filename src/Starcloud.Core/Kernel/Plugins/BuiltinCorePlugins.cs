@@ -24,6 +24,8 @@ public sealed class BuiltinVersionPlugin : PluginBase
         Kind = PluginKind.Feature,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
+        Trust = PluginTrust.Verified,
         Provides = [typeof(IVersionCatalog)],
         Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
         Permissions = ["net.http", "fs.write:minecraft"],
@@ -68,6 +70,8 @@ public sealed class BuiltinTranslatePlugin : PluginBase
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
+        Trust = PluginTrust.Verified,
         Provides = [typeof(ITranslationEngine)],
         Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
         Permissions = ["net.http"],
@@ -104,6 +108,8 @@ public sealed class BuiltinIconCachePlugin(Func<LauncherSettings> settings) : Pl
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
+        Trust = PluginTrust.Verified,
         Provides = [typeof(IIconCache)],
         Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
         Permissions = ["fs.write:launcher"],

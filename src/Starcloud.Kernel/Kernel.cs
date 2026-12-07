@@ -38,6 +38,24 @@ public sealed class KernelOptions
     /// <summary>能力契约别名：PluginDescriptor.Requires/Optional 里写的短名 → 契约类型。</summary>
     public IReadOnlyDictionary<string, Type> ContractAliases { get; init; }
         = new Dictionary<string, Type>();
+
+    /// <summary>
+    /// 信任裁决表：哪些能力需要官方签名才能用。默认表按 <c>host.*</c> / <c>launcher.*</c> 前缀判定。
+    /// </summary>
+    public PluginTrustPolicy TrustPolicy { get; init; } = PluginTrustPolicy.Default;
+
+    /// <summary>
+    /// 宿主是否允许官方签名插件获得「宿主信任」级能力。
+    /// 默认关闭：桌面 / Bridge / 安卓各自显式开启，避免"装个包就拿到宿主权限"。
+    /// </summary>
+    public bool AllowTrustedHostPlugins { get; init; }
+
+    /// <summary>
+    /// 需要宿主信任才能注册 / 取用的契约类型（文件系统、进程、外壳……）。
+    /// 由宿主声明，内核不认得具体功能类型——内核只负责"这一类要不要签名"。
+    /// </summary>
+    public IReadOnlySet<Type> TrustedContracts { get; init; } =
+        new HashSet<Type>();
 }
 
 /// <summary>
@@ -134,6 +152,9 @@ public sealed class KernelHost : IKernel
     public string Platform => _options.Platform;
     public IServiceRegistry Services => _services;
     public IContributionRegistry Contributions => _contributions;
+
+    /// <summary>需要宿主信任（官方签名）才能注册 / 取用的契约类型</summary>
+    internal IReadOnlySet<Type> TrustedContracts => _options.TrustedContracts;
 
     public IReadOnlyList<PluginRuntime> Plugins
     {
@@ -489,9 +510,15 @@ public sealed class KernelHost : IKernel
     }
 
     /// <summary>插件 apiVersion 与内核兼容：同 major，minor 不高于内核。</summary>
+    /// <summary>
+    /// 插件 API 版本是否被内核接受。
+    /// 显式清单（1.0 / 2.0）按 <see cref="KernelVersion.SupportedApiVersions"/> 判定；
+    /// 主机内置插件用 <see cref="KernelVersion.ApiVersion"/>。
+    /// </summary>
     private static bool ApiCompatible(string? apiVersion)
     {
         if (string.IsNullOrWhiteSpace(apiVersion)) return true;
+        if (KernelVersion.SupportedApiVersions.Contains(apiVersion, StringComparer.Ordinal)) return true;
         if (!Version.TryParse(apiVersion, out var wanted)
             || !Version.TryParse(KernelVersion.ApiVersion, out var host))
             return false;
@@ -647,14 +674,31 @@ internal sealed class PluginContext : IPluginContext, IPluginLogger, IPluginPath
         _options = options;
         Descriptor = descriptor;
         _settings = new PluginSettingsFile(Path.Combine(options.DataRoot, "plugin-config", $"{descriptor.Id}.json"));
-        Permissions = descriptor.Builtin ? ["*"] : descriptor.Permissions;
+        // 权限来自裁决：签名状态 + 声明的权限 + 宿主信任开关，
+        // 「随包分发」本身不带来任何额外权限。
+        Grant = new PluginGrant
+        {
+            Trust = descriptor.Trust,
+            Declared = descriptor.Permissions,
+            Policy = options.TrustPolicy,
+            AllowTrustedHost = descriptor.Trust == PluginTrust.Verified && options.AllowTrustedHostPlugins,
+        };
+        // 已签名插件拥有最高执行权限（不必逐项声明）；其它插件用裁决后的集合。
+        Permissions = Grant.IsTrustedHost ? ["*"] : Grant.Resolve();
+        // 门控视图：未签名插件拿不到宿主信任级契约，也不能挂 UI 贡献 / 订阅事件。
+        Services = new GatedServiceRegistry(kernel.Services, Grant, kernel.TrustedContracts);
+        Events = new GatedEventBus(kernel.Events, Grant);
+        Contributions = new GatedContributionRegistry(kernel.Contributions, Grant, descriptor.Id);
     }
 
     public PluginDescriptor Descriptor { get; }
+
+    /// <summary>本次激活的权限裁决结果（诊断页展示用）</summary>
+    public PluginGrant Grant { get; }
     public IKernel Kernel => _kernel;
-    public IServiceRegistry Services => _kernel.Services;
-    public IEventBus Events => _kernel.Events;
-    public IContributionRegistry Contributions => _kernel.Contributions;
+    public IServiceRegistry Services { get; }
+    public IEventBus Events { get; }
+    public IContributionRegistry Contributions { get; }
     public ISettingsScope Settings => _settings;
     public IPluginLogger Log => this;
     public IPluginPaths Paths => this;
@@ -665,7 +709,8 @@ internal sealed class PluginContext : IPluginContext, IPluginLogger, IPluginPath
 
     public IDisposable Subscribe<TEvent>(Action<TEvent> handler) where TEvent : notnull
     {
-        var subscription = _kernel.Events.Subscribe(handler);
+        // 走门控视图（Events 已在构造时换成受限总线），权限不足会在这里被拒。
+        var subscription = Events.Subscribe(handler);
         Track(subscription);
         return subscription;
     }

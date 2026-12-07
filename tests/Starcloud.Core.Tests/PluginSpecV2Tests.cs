@@ -568,7 +568,7 @@ public class PluginHostApiGateTests
         var dir = Directory.CreateTempSubdirectory("mclplug-gate-").FullName;
         try
         {
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             var manifest = new PluginManifest
             {
                 Id = "com.example.demo", Name = "n", Version = "1.0.0",
@@ -603,7 +603,8 @@ public class PluginHostApiGateTests
                     Panels = [new PluginViewRef { Id = "main", Title = "面板", View = "view.json" }],
                 },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             var error = host.Start(manifest, dir);
             Assert.Null(error);
             Assert.True(host.IsLoaded("com.example.v2"));
@@ -641,7 +642,8 @@ public class PluginHostApiGateTests
                     VersionSections = [new PluginViewRef { Id = "s", Title = "分区", View = "sec.json" }],
                 },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
 
             var slot = Assert.Single(host.GetSlots("versions.top"));
@@ -679,7 +681,8 @@ public class PluginHostApiGateTests
                     Slots = [new PluginSlotRef { Point = "download.top", View = "banner.json" }],
                 },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
             Assert.Empty(host.GetSlots("download.top"));
         }
@@ -713,7 +716,8 @@ public class PluginHostApiGateTests
                     ],
                 },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
 
             var cards = host.GetHomeCards();
@@ -762,6 +766,8 @@ public class PluginHostApiGateTests
                     HomeCards = [new PluginViewRef { Id = "cb", Title = "B 卡", View = "b.json" }],
                 },
             };
+            PluginTestPackage.WriteIntegrity(dirA, a.Id, a.Version);
+            PluginTestPackage.WriteIntegrity(dirB, b.Id, b.Version);
             using var host = new PluginHost("0.5.0", Path.Combine(dirA, "logs"), "");
             Assert.Null(host.Start(a, dirA));
             Assert.Null(host.Start(b, dirB));
@@ -799,7 +805,8 @@ public class PluginHostApiGateTests
                     HomeCards = [new PluginViewRef { Id = "c", Title = "卡", View = "card.json" }],
                 },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
             Assert.Empty(host.GetHomeCards());
         }

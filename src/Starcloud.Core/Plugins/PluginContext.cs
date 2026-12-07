@@ -68,13 +68,18 @@ public sealed class PluginUiApi
     private readonly PluginHost _host;
     private readonly PluginLogger _log;
     private readonly bool _canNotify;
+    private readonly bool _canPanel;
 
-    internal PluginUiApi(string pluginId, PluginHost host, PluginLogger log, bool canNotify)
+    /// <param name="canPanel">launcher:ui_panel —— 注册面板 / 挂载区</param>
+    /// <param name="canNotify">launcher:notification —— 发通知</param>
+    internal PluginUiApi(string pluginId, PluginHost host, PluginLogger log,
+        bool canNotify, bool canPanel)
     {
         _pluginId = pluginId;
         _host = host;
         _log = log;
         _canNotify = canNotify;
+        _canPanel = canPanel;
     }
 
     /// <summary>
@@ -86,6 +91,8 @@ public sealed class PluginUiApi
         if (string.IsNullOrWhiteSpace(panelId) || string.IsNullOrWhiteSpace(title) ||
             string.IsNullOrWhiteSpace(entry))
             throw new ArgumentException("registerPanel 参数不完整：panelId / title / entry 必填");
+        if (!_canPanel)
+            throw new UnauthorizedAccessException("未声明 launcher:ui_panel 权限，无法注册面板");
         _host.RegisterPanel(_pluginId, panelId, title, entry);
     }
 
@@ -98,6 +105,8 @@ public sealed class PluginUiApi
     {
         if (string.IsNullOrWhiteSpace(slotId) || string.IsNullOrWhiteSpace(entry))
             throw new ArgumentException("registerSlot 参数不完整：slotId / entry 必填");
+        if (!_canPanel)
+            throw new UnauthorizedAccessException("未声明 launcher:ui_panel 权限，无法注册挂载区");
         _host.RegisterSlot(_pluginId, slotId, entry, height);
     }
 

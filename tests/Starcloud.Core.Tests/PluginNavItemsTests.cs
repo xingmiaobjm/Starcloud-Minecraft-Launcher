@@ -67,7 +67,8 @@ public class PluginNavItemsTests
                     NavItems = [Nav("servers", "", "server", "views/servers.json")], // 没写 title
                 },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
 
             var reg = Assert.Single(host.GetNavItems());
@@ -96,7 +97,8 @@ public class PluginNavItemsTests
                 ApiVersion = "2.0", Author = "a", Permissions = ["ui:panel"],
                 Contributes = new PluginContributes { NavItems = [Nav("v", "视图", "home", "v.json")] },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
             Assert.Single(host.GetNavItems());
 
@@ -122,7 +124,8 @@ public class PluginNavItemsTests
                 ApiVersion = "2.0", Author = "a", Permissions = ["ui:panel"],
                 Contributes = new PluginContributes { NavItems = [Nav("v", "视图", "home", "v.json")] },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
             Assert.Null(host.Start(manifest, dir));   // 连续启动两次
             Assert.Single(host.GetNavItems());          // 不重复
@@ -146,7 +149,8 @@ public class PluginNavItemsTests
                 ApiVersion = "2.0", Author = "a", Permissions = ["storage:kv"],
                 Contributes = new PluginContributes { NavItems = [Nav("v", "视图", "home", "v.json")] },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
             Assert.Empty(host.GetNavItems());
         }
@@ -177,6 +181,8 @@ public class PluginNavItemsTests
                 ApiVersion = "2.0", Author = "a", Permissions = ["ui:panel"],
                 Contributes = new PluginContributes { NavItems = [Nav("b", "乙", "log", "b.json")] },
             };
+            PluginTestPackage.WriteIntegrity(dirA, a.Id, a.Version);
+            PluginTestPackage.WriteIntegrity(dirB, b.Id, b.Version);
             using var host = new PluginHost("0.5.0", Path.Combine(dirA, "logs"), "");
             Assert.Null(host.Start(a, dirA));
             Assert.Null(host.Start(b, dirB));
@@ -221,7 +227,8 @@ public class PluginNavItemsTests
                 ApiVersion = "2.0", Author = "a", Permissions = ["ui:panel"],
                 Contributes = new PluginContributes { NavItems = [Nav("v", "视图", "nope", "v.json")] },
             };
-            using var host = new PluginHost("0.5.0", Path.Combine(dir, "logs"), "");
+            PluginTestPackage.WriteIntegrity(dir, manifest.Id, manifest.Version);
+            using var host = new PluginHost("0.5.0", Path.Combine(Path.GetTempPath(), "mclplug-logs"), "");
             Assert.Null(host.Start(manifest, dir));
 
             var reg = Assert.Single(host.GetNavItems());

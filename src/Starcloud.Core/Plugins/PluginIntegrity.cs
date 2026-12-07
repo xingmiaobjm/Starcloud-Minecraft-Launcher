@@ -134,6 +134,32 @@ public sealed class PluginIntegrity
         return errors;
     }
 
+    /// <summary>
+    /// 统一入口：把「整包完整性 + 签名」合并成一次裁决。
+    /// 安装、启用、加载三条路径都只允许调用这里，避免调用方只验签不验完整性
+    /// （或反过来）导致被篡改的包照样跑起来。
+    /// </summary>
+    /// <param name="dir">插件目录</param>
+    /// <param name="manifest">已解析的清单（用于核对 id/version）</param>
+    /// <param name="publicKeys">官方公钥表；null 用内置表</param>
+    public PluginTrustResult Evaluate(string dir, PluginManifest manifest,
+        IReadOnlyDictionary<string, string>? publicKeys = null)
+    {
+        if (!string.Equals(Id, manifest.Id, StringComparison.Ordinal) ||
+            !string.Equals(Version, manifest.Version, StringComparison.Ordinal))
+        {
+            return new PluginTrustResult(PluginTrustState.Invalid,
+                $"完整性清单的 id/version 与清单不一致（{Id}/{Version} ≠ {manifest.Id}/{manifest.Version}）");
+        }
+
+        var mismatches = VerifyFiles(dir);
+        if (mismatches.Count > 0)
+            return new PluginTrustResult(PluginTrustState.Invalid, string.Join("；", mismatches));
+
+        var state = Verify(out var detail, publicKeys);
+        return new PluginTrustResult(state, detail);
+    }
+
     /// <summary>整包摘要：files 按路径升序拼接 "path\0hex\n" 后再 sha256（小写十六进制）</summary>
     public static string ComputePackage(IReadOnlyDictionary<string, string> files)
     {

@@ -33,6 +33,16 @@ public static class KernelPlanReport
         if (plan.Replaced.Count > 0)
             builder.AppendLine("被顶替：" + string.Join(", ", plan.Replaced));
 
+        // 信任状态：诊断页要能一眼看出"谁拿到了最高执行权限、谁只是第三方未验证"。
+        var trusted = plan.Order
+            .Select(p => p.Descriptor)
+            .Where(d => d.Trust == PluginTrust.Verified)
+            .Select(d => d.Id)
+            .ToList();
+        builder.AppendLine(trusted.Count > 0
+            ? "最高执行权限（官方签名）：" + string.Join(", ", trusted)
+            : "最高执行权限（官方签名）：无（所有插件按第三方未验证处理）");
+
         return builder.ToString();
     }
 }

@@ -19,7 +19,9 @@ public static class ExternalPluginAdapters
         Id = manifest.Id,
         Name = manifest.Name,
         Version = NormalizeVersion(manifest.Version),
-        ApiVersion = KernelVersion.ApiVersion,
+        // 保留插件清单里的真实 API 版本：内核要按它做兼容判定，
+        // 覆盖成内核版本等于绕过检查。
+        ApiVersion = manifest.ApiVersion.Length > 0 ? manifest.ApiVersion : KernelVersion.ApiVersion,
         Description = manifest.Description,
         Author = manifest.Author,
         Kind = PluginKind.Ui,
@@ -36,7 +38,9 @@ public static class ExternalPluginAdapters
         Id = manifest.Id,
         Name = manifest.Name,
         Version = NormalizeVersion(manifest.Version),
-        ApiVersion = KernelVersion.ApiVersion,
+        // .scplug 的 apiVersion 是整数（当前规范只支持 1），转成字符串版本号参与内核兼容判定。
+        // 覆盖成内核版本等于绕过检查。
+        ApiVersion = $"{manifest.ApiVersion}.0",
         Description = manifest.Description,
         Author = manifest.Author,
         Kind = PluginKind.Ui,

@@ -52,6 +52,15 @@ public sealed class LauncherKernelServices : IAsyncDisposable
                 ["host.process"] = typeof(IHostProcess),
                 ["host.shell"] = typeof(IHostShell),
             },
+            // 宿主信任级契约：未签名插件不得注册 / 取用（需官方签名）。
+            TrustedContracts = new HashSet<Type>
+            {
+                typeof(IHostFileSystem),
+                typeof(IHostProcess),
+                typeof(IHostShell),
+            },
+            // 随包分发的官方插件带签名，可获得最高执行权限。
+            AllowTrustedHostPlugins = true,
         });
         var skins = new SkinLibraryService();
         var deferred = new Dictionary<string, string>(StringComparer.Ordinal);
