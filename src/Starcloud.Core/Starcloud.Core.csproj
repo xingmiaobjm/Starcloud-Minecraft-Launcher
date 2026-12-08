@@ -9,22 +9,22 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Jint" Version="3.1.6" />
-    <PackageReference Include="SharpCompress" Version="0.39.0" />
+    <PackageReference Include="Jint" Version="4.18.2" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <!-- 正版登录凭证本地加密（Windows DPAPI；其它平台 AES-GCM + 用户级密钥文件） -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <!-- 中文整合包常见 GBK 文件名（zip 未设 UTF-8 标志）：需要代码页提供程序回退解码 -->
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" />
   </ItemGroup>
 
   <!-- 皮肤预览的 GPU 光栅化（Rendering/SkinGpuRenderer.cs）：
        Vortice 是 D3D11/DXGI/D3DCompile 的托管封装，纯 P/Invoke，不引原生运行时。
        只在 Windows 上实际创建设备，其他平台/无显卡时自动回退软件光栅化。 -->
   <ItemGroup>
-    <PackageReference Include="Vortice.Direct3D11" Version="3.6.2" />
-    <PackageReference Include="Vortice.DXGI" Version="3.6.2" />
-    <PackageReference Include="Vortice.D3DCompiler" Version="3.6.2" />
-    <PackageReference Include="Vortice.Mathematics" Version="1.9.2" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
+    <PackageReference Include="Vortice.Mathematics" Version="2.1.1" />
   </ItemGroup>
 
   <ItemGroup>

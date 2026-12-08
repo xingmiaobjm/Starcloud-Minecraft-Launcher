@@ -7,6 +7,12 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Jint" />
+    <PackageReference Include="SharpCompress" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+    <PackageReference Include="Vortice.D3DCompiler" />
+    <PackageReference Include="Vortice.Direct3D11" />
+    <PackageReference Include="Vortice.Mathematics" />
     <ProjectReference Include="..\Starcloud.Core\Starcloud.Core.csproj" />
   </ItemGroup>
 </Project>
