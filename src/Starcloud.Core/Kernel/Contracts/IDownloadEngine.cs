@@ -7,7 +7,7 @@
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>批量下载的一项</summary>
 public sealed record DownloadItem(string Url, string Dest, string? Sha1, long Size);

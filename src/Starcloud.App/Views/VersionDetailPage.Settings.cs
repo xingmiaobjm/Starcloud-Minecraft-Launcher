@@ -5,7 +5,7 @@ using Avalonia.Platform.Storage;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 

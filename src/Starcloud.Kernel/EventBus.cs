@@ -9,7 +9,7 @@
 
 using System.Collections.Concurrent;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 public interface IEventBus
 {

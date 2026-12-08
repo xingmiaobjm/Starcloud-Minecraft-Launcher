@@ -1,4 +1,4 @@
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>加载器种类常量。外部插件可以提供同名字符串，内核不限制取值。</summary>
 public static class LoaderKinds

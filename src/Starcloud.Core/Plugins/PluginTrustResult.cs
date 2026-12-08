@@ -3,7 +3,7 @@
 // 安装、启用、加载三条路径都必须走这一个入口（PluginIntegrity.Evaluate），
 // 避免"安装时验过、加载时不再验"这类绕过。
 
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.Core.Plugins;
 

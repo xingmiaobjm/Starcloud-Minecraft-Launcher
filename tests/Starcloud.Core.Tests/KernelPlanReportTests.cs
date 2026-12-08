@@ -1,4 +1,4 @@
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

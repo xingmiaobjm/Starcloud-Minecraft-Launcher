@@ -1,4 +1,4 @@
-﻿// Nova Agent 工具注册表：LLM 通过 function calling 真正动手配置启动器。
+// Nova Agent 工具注册表：LLM 通过 function calling 真正动手配置启动器。
 //
 // 信任边界（不可跳过）：
 //   · 只读工具（ReadOnly=true）查询类立即执行；
@@ -11,7 +11,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Core.Services;
 

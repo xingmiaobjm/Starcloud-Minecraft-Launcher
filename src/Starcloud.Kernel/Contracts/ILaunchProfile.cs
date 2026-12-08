@@ -2,7 +2,7 @@
 //
 // 内核只认调整结果；具体参数由插件声明。默认 core.starcloud 为空（保持现有行为）。
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 public sealed record LaunchProfileContext(
     string VersionId,

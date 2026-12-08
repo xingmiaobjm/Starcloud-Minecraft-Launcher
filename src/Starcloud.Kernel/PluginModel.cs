@@ -4,7 +4,7 @@
 // 区别只有"在哪跑、有多少权限"。这样插件页能一张表列出全部插件，
 // 设置里也能把"换个实现"做成一件普通的事。
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 /// <summary>插件种类：决定激活次序（引擎 → 功能 → 助手 → UI）</summary>
 public enum PluginKind

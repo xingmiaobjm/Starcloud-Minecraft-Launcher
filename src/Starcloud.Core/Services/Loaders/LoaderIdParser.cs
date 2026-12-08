@@ -1,4 +1,4 @@
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Core.Services.Loaders;
 

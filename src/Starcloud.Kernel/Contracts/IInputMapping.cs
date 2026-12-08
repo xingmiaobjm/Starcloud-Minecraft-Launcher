@@ -5,7 +5,7 @@
 //   input.desktop → 将来可以是纯键盘映射
 // 这样"游戏控制映射"就是一个可替换模块，而不是写死在 Activity 里。
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>动作描述（动作名 → GLFW 键或鼠标键；toggle = 按一下保持）。</summary>
 public sealed record InputActionDescriptor(string Id, string Kind, int Code, bool Toggle);

@@ -4,11 +4,11 @@
 // 图标缓存插件**依赖**下载插件——内核会先激活依赖，插件之间只通过契约取用
 // （看 BuiltinIconCachePlugin：它从内核拿 DownloadService，不自己 new）。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>内置版本目录插件（官方清单 + 本地版本枚举）</summary>
 public sealed class BuiltinVersionPlugin : PluginBase

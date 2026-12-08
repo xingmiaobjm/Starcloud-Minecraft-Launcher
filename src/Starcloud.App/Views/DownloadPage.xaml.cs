@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -11,8 +11,8 @@ using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Shared;
 using Starcloud.Core.Application.Contracts;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Animations;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Animations;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 

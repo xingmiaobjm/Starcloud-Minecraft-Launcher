@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Threading;
 using Starcloud.App.ViewModels;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Services;

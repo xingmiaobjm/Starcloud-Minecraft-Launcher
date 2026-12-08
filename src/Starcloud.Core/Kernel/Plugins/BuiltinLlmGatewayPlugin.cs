@@ -3,10 +3,10 @@
 // 与「自接模型」并存：这个插件管云端中转，用户自己的模型走 LauncherSettings 里的 profile，
 // 两条路互不替代（HasOwnModel 为真时云端只做兜底）。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>内置 LLM 网关插件：额度、模型列表、对话、流式</summary>
 public sealed class BuiltinLlmGatewayPlugin(Func<LauncherSettings> settings) : PluginBase

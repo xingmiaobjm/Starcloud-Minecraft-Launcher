@@ -1,4 +1,4 @@
-﻿using System.IO.Compression;
+using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Avalonia;
@@ -9,7 +9,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Starcloud.App.Views;
 using Starcloud.App.Views.Plugins;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Plugins;
 using Xunit;
 

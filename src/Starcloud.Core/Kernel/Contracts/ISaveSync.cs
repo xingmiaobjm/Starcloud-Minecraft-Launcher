@@ -6,7 +6,7 @@
 
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 public interface ISaveSync
 {

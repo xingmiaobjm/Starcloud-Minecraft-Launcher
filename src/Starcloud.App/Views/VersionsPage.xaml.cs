@@ -9,7 +9,7 @@ using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
 using Starcloud.App.Views.Shared;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 
@@ -65,7 +65,7 @@ public partial class VersionsPage : UserControl
     {
         if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || e.Source is not Avalonia.Visual visual) return;
         var path = visual.GetSelfAndVisualAncestors().ToArray();
-        if (path.Any(control => control is Button or MenuItem) || !path.Any(control => control is Stellaria.Controls.Controls.StellariaList)) return;
+        if (path.Any(control => control is Button or MenuItem) || !path.Any(control => control is global::Stellaria.Controls.Controls.StellariaList)) return;
         if (State.VersionsSelection is not { } item) return;
         State.RequestNavigation("version-detail", item.Id);
         e.Handled = true;

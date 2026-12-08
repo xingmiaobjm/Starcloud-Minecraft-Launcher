@@ -3,7 +3,7 @@
 // 插件能看到的一切都从 IPluginContext 拿，**不允许静态单例**：
 // 否则插件卸载后残留的静态引用会把宿主一起拖住（页面、订阅、服务都泄漏）。
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 /// <summary>一个插件（内置插件的基类见 <see cref="PluginBase"/>）</summary>
 public interface IPlugin

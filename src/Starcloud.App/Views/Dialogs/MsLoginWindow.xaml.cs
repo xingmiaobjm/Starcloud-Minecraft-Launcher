@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views.Dialogs;
 

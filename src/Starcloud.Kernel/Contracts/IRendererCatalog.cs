@@ -3,7 +3,7 @@
 // 内核只认契约，不认具体渲染器；具体渲染器由插件提供（安卓端是数据化插件包）。
 // 桌面端将来接入同一契约时，页面代码不用改。
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>一个渲染器的对外描述（UI 展示用）。</summary>
 /// <param name="Id">渲染器 id</param>

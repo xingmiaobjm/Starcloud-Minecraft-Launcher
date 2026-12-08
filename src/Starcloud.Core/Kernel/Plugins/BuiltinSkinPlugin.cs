@@ -3,9 +3,9 @@
 // 皮肤文件放在启动器数据目录（LauncherPaths.SkinsDir），账户只记 skin_id；
 // 换实现（云皮肤库、共享目录）时只换注册，账户与预览代码不动。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>内置皮肤库插件：导入 / 改名 / 换型号 / 删除</summary>
 public sealed class BuiltinSkinPlugin(ISkinLibrary skins) : PluginBase

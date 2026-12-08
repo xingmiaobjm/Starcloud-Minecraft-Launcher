@@ -4,7 +4,7 @@
 // 版本隔离开启时每个实例的 gameDir 是 versions/<id>/，投影不会共享——
 // 这个契约就是为了让玩家在管理界面里一键把投影放到需要的版本里。
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>一条投影文件；<see cref="VersionId"/> 为空表示全局 .minecraft/schematics</summary>
 public sealed record ProjectionLibraryFile(

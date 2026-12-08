@@ -3,9 +3,9 @@
 // 这里不联网：只验证契约接线与纯逻辑（CanUse / HasOwnModel），
 // 真正的 HTTP 协议由 NovaGatewayTests 覆盖。
 
-using Starcloud.Core.Kernel;
-using Starcloud.Core.Kernel.Contracts;
-using Starcloud.Core.Kernel.Plugins;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Plugins;
 using Starcloud.Core.Services;
 using Xunit;
 

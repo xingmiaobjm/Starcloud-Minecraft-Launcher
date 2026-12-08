@@ -2,7 +2,7 @@
 
 using System.Text;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 public static class KernelPlanReport
 {

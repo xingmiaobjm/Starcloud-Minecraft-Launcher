@@ -6,11 +6,11 @@
 // 替换成 PCL/HMCL 语义后端或外部协议后端时，协调器一行都不用改。
 
 using System.Text.Json;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 public sealed class BuiltinLaunchProcessPlugin : PluginBase
 {

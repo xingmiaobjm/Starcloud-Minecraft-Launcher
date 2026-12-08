@@ -8,7 +8,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 public sealed class KernelOptions
 {

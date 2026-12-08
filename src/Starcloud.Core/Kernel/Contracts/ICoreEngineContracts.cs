@@ -5,7 +5,7 @@
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>版本目录：远程清单 + 本地已安装版本</summary>
 public interface IVersionCatalog

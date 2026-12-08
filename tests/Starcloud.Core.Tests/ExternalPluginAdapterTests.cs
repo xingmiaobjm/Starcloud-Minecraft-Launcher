@@ -1,6 +1,6 @@
 // 外部插件进入内核：manifest → PluginDescriptor 映射 + .mclplug 生命周期。
 
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Plugins;
 using Starcloud.Core.Plugins.Adapters;
 using Starcloud.Core.Plugins.Portable;
@@ -38,7 +38,7 @@ public class ExternalPluginAdapterTests
         Assert.False(descriptor.Builtin);
         Assert.Equal([PluginPlatforms.Any], descriptor.Platforms);
         Assert.Contains("launcher:ui_panel", descriptor.Permissions);
-        Assert.True(Starcloud.Core.Kernel.PluginVersionRange.Satisfies(descriptor.Version, "^1.0"));
+        Assert.True(Starcloud.Stellaria.Kernel.PluginVersionRange.Satisfies(descriptor.Version, "^1.0"));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Starcloud.App.Views.FriendsPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+             x:Class="Starcloud.App.Views.FriendsPage" x:CompileBindings="False"
+             xmlns:views="using:Starcloud.App.Views" Foreground="{DynamicResource AppTextBrush}">
     <UserControl.Styles>
         <Style Selector="Border.friendCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/></Style>
         <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
@@ -59,7 +60,7 @@
                     <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsLoading}"/>
                 </Grid>
             </TabItem>
-            <TabItem x:Name="MultiplayerTab"><TabItem.Header><TextBlock Text="联机" FontSize="14" FontWeight="Medium"/></TabItem.Header><Border Classes="friendCard" Padding="20" Margin="0,12,0,0" VerticalAlignment="Top"><StackPanel Spacing="12"><TextBlock Text="联机" FontSize="18"/><TextBlock Text="当前平台尚未接入房间服务与联机运行时。创建房间、加入房间和启动联机暂不可用。" Classes="hint"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="创建房间" IsEnabled="False"/><Button Content="加入房间" IsEnabled="False"/></StackPanel></StackPanel></Border></TabItem>
+            <TabItem x:Name="MultiplayerTab"><TabItem.Header><TextBlock Text="联机" FontSize="14" FontWeight="Medium"/></TabItem.Header><views:MultiplayerPanel/></TabItem>
         </TabControl>
         <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" MaxWidth="660" Margin="0,48,0,0" Spacing="6" IsHitTestVisible="False"><Border Background="#FFFFE9E4" CornerRadius="8" Padding="12" IsVisible="{Binding HasError}"><TextBlock Text="{Binding Error}" Foreground="#9B2618" TextWrapping="Wrap"/></Border><Border Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="8" Padding="12" IsVisible="{Binding HasStatus}"><TextBlock Text="{Binding Status}" TextWrapping="Wrap"/></Border></StackPanel>
         <Grid x:Name="AddFriendPanel" IsVisible="False" Background="#45000000">

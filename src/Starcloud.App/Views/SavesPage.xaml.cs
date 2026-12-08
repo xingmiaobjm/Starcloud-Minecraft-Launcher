@@ -9,7 +9,7 @@ using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 

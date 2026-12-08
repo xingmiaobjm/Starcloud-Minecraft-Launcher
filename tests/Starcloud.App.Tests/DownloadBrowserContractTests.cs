@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Application.Contracts;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 using Xunit;

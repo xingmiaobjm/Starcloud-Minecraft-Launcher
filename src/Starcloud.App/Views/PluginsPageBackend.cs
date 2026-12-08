@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Plugins;
 
 namespace Starcloud.App.Views;

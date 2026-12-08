@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Starcloud.App.Views"
+             x:Class="Starcloud.App.Views.PortablePluginsPanel" x:CompileBindings="False"
+             Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Button.quiet">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+        <Style Selector="Border.tag">
+            <Setter Property="Background" Value="#08000000"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="8" Margin="0,4,0,0">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Text="跨端插件（.scplug）" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock Classes="secondary" FontSize="11" TextWrapping="Wrap"
+                           Text="一份 .scplug 包在 Windows / HarmonyOS / Android 渲染同一面板：声明式、无动态代码，权限默认拒绝。"/>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="quiet" Content="安装跨端插件…" Click="Install_Click"/>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding Plugins}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:PortablePluginRow">
+                    <Border Background="#40FFFFFF" CornerRadius="8" Padding="12,10" Margin="0,2">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                <StackPanel Spacing="2">
+                                    <WrapPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}" FontSize="14" Margin="0,0,6,0"/>
+                                        <Border Classes="tag"><TextBlock Text="{Binding CompatibilityText}" FontSize="11"/></Border>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="11" TextWrapping="Wrap" Classes="secondary"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                              OnContent="" OffContent="" VerticalAlignment="Center"
+                                              AutomationProperties.Name="启用插件"/>
+                                <Button Grid.Column="2" Classes="quiet" Content="卸载" Tag="{Binding}" Click="Uninstall_Click"/>
+                            </Grid>
+
+                            <TextBlock Text="{Binding PermissionText}" FontSize="11" Classes="secondary"/>
+                            <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding HasError}" Foreground="#D92D20" TextWrapping="Wrap" FontSize="11"/>
+                            <TextBlock Text="{Binding WarningText}" IsVisible="{Binding HasWarning}" Classes="secondary" TextWrapping="Wrap" FontSize="11"/>
+
+                            <ItemsControl ItemsSource="{Binding Entries}" IsEnabled="{Binding Enabled}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:PortableEntryRow">
+                                        <Border Background="#30FFFFFF" CornerRadius="8" Padding="10" Margin="0,2">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"/>
+                                                <ItemsControl ItemsSource="{Binding Widgets}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="local:PortableWidgetRow">
+                                                            <StackPanel Spacing="2" Margin="0,2">
+                                                                <TextBlock Text="{Binding Text}" IsVisible="{Binding IsText}"
+                                                                           FontSize="12" TextWrapping="Wrap"/>
+                                                                <Button Content="{Binding Text}" IsVisible="{Binding IsButton}"
+                                                                        IsEnabled="{Binding Enabled}" HorizontalAlignment="Left"
+                                                                        Tag="{Binding}" Click="WidgetAction_Click"/>
+                                                                <Button Content="{Binding Text}" IsVisible="{Binding IsLink}"
+                                                                        IsEnabled="{Binding Enabled}" HorizontalAlignment="Left"
+                                                                        Tag="{Binding}" Click="WidgetLink_Click"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSwitch}">
+                                                                    <TextBlock Text="{Binding Text}" FontSize="12" VerticalAlignment="Center"/>
+                                                                    <ToggleSwitch IsChecked="{Binding Value, Mode=TwoWay}"
+                                                                                  IsEnabled="{Binding Enabled}" OnContent="" OffContent=""/>
+                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding Hint}" IsVisible="{Binding HasHint}"
+                                                                           FontSize="10" Foreground="#D92D20" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="还没有安装跨端插件。点“安装跨端插件…”选择 .scplug（也兼容 .hmplug / .mclplug）。"
+                   IsVisible="{Binding IsEmpty}" FontSize="12" Classes="secondary" TextWrapping="Wrap"/>
+        <Border Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="8" Padding="10" IsVisible="{Binding HasStatus}">
+            <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap"/>
+        </Border>
+        <Border Background="#FFFFE9E4" CornerRadius="8" Padding="10" IsVisible="{Binding HasError}">
+            <TextBlock Text="{Binding Error}" FontSize="12" TextWrapping="Wrap" Foreground="#9B2618"/>
+        </Border>
+    </StackPanel>
+</UserControl>

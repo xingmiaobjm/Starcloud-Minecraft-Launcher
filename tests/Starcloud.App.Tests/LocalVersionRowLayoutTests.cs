@@ -4,7 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 using Xunit;
 
 namespace Starcloud.App.Tests;

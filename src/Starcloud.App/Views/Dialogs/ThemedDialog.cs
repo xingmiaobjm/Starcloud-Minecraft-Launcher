@@ -1,11 +1,11 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Starcloud.App.Services;
-using Stellaria.Controls.Animations;
+using global::Stellaria.Controls.Animations;
 
 namespace Starcloud.App.Views.Dialogs;
 

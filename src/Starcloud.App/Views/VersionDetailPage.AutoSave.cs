@@ -4,7 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 

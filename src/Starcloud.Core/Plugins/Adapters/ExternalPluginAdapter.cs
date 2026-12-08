@@ -6,7 +6,7 @@
 //   .scplug  → 由 PortablePluginStore 安装，内核侧只登记描述（声明式，无代码可跑）
 // 平台/版本/权限都在描述里体现，依赖解析与插件页用同一张表。
 
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Plugins.Portable;
 
 namespace Starcloud.Core.Plugins.Adapters;
@@ -52,7 +52,7 @@ public static class ExternalPluginAdapters
     };
 
     private static string NormalizeVersion(string? version) =>
-        Starcloud.Core.Kernel.PluginVersionRange.TryParse(version, out var parsed)
+        Starcloud.Stellaria.Kernel.PluginVersionRange.TryParse(version, out var parsed)
             ? $"{parsed.Major}.{Math.Max(parsed.Minor, 0)}.{Math.Max(parsed.Build, 0)}"
             : "1.0.0";
 }

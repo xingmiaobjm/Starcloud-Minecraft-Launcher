@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 namespace Starcloud.App.Views;
 using System.Reflection;
 using Avalonia;
@@ -9,7 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Plugins;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Plugins;
 using Starcloud.Core.Services;
 

@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.App.Views;
 

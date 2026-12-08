@@ -3,7 +3,7 @@
 // 为什么这些必须测：插件化的价值全在"换得掉、关得掉"，
 // 而"关得掉"最容易假实现——停用后契约还挂着、事件还连着、贡献还在导航里。
 
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

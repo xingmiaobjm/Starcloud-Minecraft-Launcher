@@ -3,14 +3,16 @@
 // 只登记、不启动：Plan()/Providers() 只依赖描述符，诊断命令不会因此构造重复服务。
 // 需要真正运行的宿主（桌面 App）自己再 StartAsync。
 
-namespace Starcloud.Core.Kernel;
+using Starcloud.Core.Services;
+
+namespace Starcloud.Stellaria.Kernel;
 
 public sealed class KernelCompositionOptions
 {
     public required string DataRoot { get; init; }
     public required string Platform { get; init; }
     public Action<string, string>? Log { get; init; }
-    public required Func<Services.LauncherSettings> Settings { get; init; }
+    public required Func<LauncherSettings> Settings { get; init; }
     /// <summary>桌面宿主能力插件（Bridge/安卓宿主传 false）。</summary>
     public bool IncludeDesktopHost { get; init; } = true;
 }
@@ -60,7 +62,7 @@ public static class KernelComposition
         kernel.Register(Plugins.BuiltinProjectionPlugin.Descriptor, _ => new Plugins.BuiltinProjectionPlugin(settings));
         kernel.Register(Plugins.BuiltinProjectionEnginePlugin.Descriptor, _ => new Plugins.BuiltinProjectionEnginePlugin(settings));
         kernel.Register(Plugins.BuiltinLlmGatewayPlugin.Descriptor, _ => new Plugins.BuiltinLlmGatewayPlugin(settings));
-        kernel.Register(Plugins.BuiltinSkinPlugin.Descriptor, _ => new Plugins.BuiltinSkinPlugin(new Services.SkinLibraryService()));
+        kernel.Register(Plugins.BuiltinSkinPlugin.Descriptor, _ => new Plugins.BuiltinSkinPlugin(new SkinLibraryService()));
         return kernel;
     }
 }

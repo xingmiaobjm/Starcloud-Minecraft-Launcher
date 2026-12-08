@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Lab;
 

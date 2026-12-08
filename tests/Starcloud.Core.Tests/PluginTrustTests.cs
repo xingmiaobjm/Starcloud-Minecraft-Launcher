@@ -6,8 +6,8 @@
 //   ③ 未签名插件拿不到宿主信任级能力；
 //   ④ 加载路径必须重新校验整包完整性（装完改代码不能绕过）。
 
-using Starcloud.Core.Kernel;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

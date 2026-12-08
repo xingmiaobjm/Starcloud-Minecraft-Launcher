@@ -11,7 +11,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services.Loaders;
 using Starcloud.Core.Models;
 

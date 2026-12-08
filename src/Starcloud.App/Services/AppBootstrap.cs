@@ -1,6 +1,7 @@
 using Starcloud.Core.Plugins;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
+using Starcloud.Core.Services.Multiplayer;
 
 namespace Starcloud.App.Services;
 
@@ -41,11 +42,18 @@ internal sealed class AppBootstrap(AppServices services)
                     services.LaunchAccount = new LaunchAccountService(services.Accounts, () => services.Settings);
                     services.Preflight = new LaunchPreflightService(services.Installer, services.Download, services.Manifest);
                     services.StarcloudId = new StarcloudIdService();
+                    services.Multiplayer = new MultiplayerService(
+                        services.Download,
+                        () => services.Settings,
+                        () => services.Accounts.Accounts.FirstOrDefault(a => a.IsDefault)?.Username
+                              ?? services.Accounts.Accounts.FirstOrDefault()?.Username,
+                        () => _ = services.UpdateSettingsAsync(_ => { }));
                     InitializePluginRuntime();
                 }
                 catch
                 {
-                    if (_kernelServices is not null) await _kernelServices.DisposeAsync().ConfigureAwait(false);
+                    services.Multiplayer?.Dispose();
+                if (_kernelServices is not null) await _kernelServices.DisposeAsync().ConfigureAwait(false);
                     throw;
                 }
             });

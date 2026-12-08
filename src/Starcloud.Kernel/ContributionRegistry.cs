@@ -6,7 +6,7 @@
 //
 // 卸载插件 = RemoveByPlugin(id)，外壳收到 Changed 事件后撤下对应视图。
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 public enum ContributionKind
 {

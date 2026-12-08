@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using SkiaSharp;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 using Xunit;
 
 namespace Starcloud.App.Tests;

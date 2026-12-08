@@ -6,7 +6,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 public static class PluginVersionRange
 {

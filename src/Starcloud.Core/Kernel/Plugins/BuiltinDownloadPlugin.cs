@@ -4,10 +4,10 @@
 // 插件把它按 IDownloadEngine 契约注册进内核。后续把调用点从 AppServices.Download
 // 改成 kernel.Get<IDownloadEngine>() 之后，换实现就只是"注册一个优先级更高的插件"。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>内置下载引擎插件：包住既有的 <see cref="DownloadService"/></summary>
 public sealed class BuiltinDownloadPlugin(Func<LauncherSettings> settings) : PluginBase

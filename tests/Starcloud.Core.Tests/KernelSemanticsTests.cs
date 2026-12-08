@@ -2,7 +2,7 @@
 //
 // 这几条是"依赖关系处理好"的底线：插件能声明版本、能被正确选中、能被彻底关掉。
 
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

@@ -3,7 +3,7 @@
 // 覆盖三类：族名（windows 匹配 windows-x64）、精确标识（android-arm64）、
 // 未声明/通配（* → 不限）。不匹配必须 fail-fast，不能"装了但永远不激活"。
 
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

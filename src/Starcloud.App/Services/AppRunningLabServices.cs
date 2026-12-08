@@ -1,5 +1,5 @@
 using Starcloud.App.Services.Contracts;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Services;

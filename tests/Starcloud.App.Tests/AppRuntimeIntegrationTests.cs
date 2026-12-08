@@ -1,7 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Starcloud.App.Services;
 using Starcloud.App.Views;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 using Xunit;
 

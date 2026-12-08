@@ -1,7 +1,7 @@
 // 依赖解析：硬依赖/能力契约/可选/冲突/顶替/循环 与确定性顺序。
 
 using System.Collections.Generic;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

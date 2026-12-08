@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
-using Stellaria.Controls.Animations;
+using global::Stellaria.Controls.Animations;
 
 namespace Starcloud.App.Shell;
 

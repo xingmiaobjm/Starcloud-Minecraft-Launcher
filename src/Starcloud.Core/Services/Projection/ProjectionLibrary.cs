@@ -7,7 +7,7 @@
 //
 // 复制/移动只做文件系统操作，不碰 NBT 内容；重名自动加 -2/-3，绝不覆盖玩家的文件。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Core.Services.Projection;
 

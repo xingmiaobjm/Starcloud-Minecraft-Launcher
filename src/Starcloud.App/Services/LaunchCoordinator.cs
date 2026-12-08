@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Services.Contracts;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
 

@@ -6,7 +6,7 @@ using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views.Controls;
 

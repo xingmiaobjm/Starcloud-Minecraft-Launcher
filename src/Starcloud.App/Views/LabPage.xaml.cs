@@ -12,7 +12,7 @@ using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
 using Starcloud.App.Views.Dialogs;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Lab;
 using Starcloud.Core.Services.Projection;

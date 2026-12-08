@@ -134,7 +134,7 @@ public sealed class ProjectionPreviewDataTests
         }
     }
 
-    private sealed class PreviewEngine(ProjectionVoxels voxels) : Starcloud.Core.Kernel.Contracts.IProjectionEngine
+    private sealed class PreviewEngine(ProjectionVoxels voxels) : Starcloud.Stellaria.Kernel.Contracts.IProjectionEngine
     {
         public string DisplayName => "test";
         public IReadOnlyList<string> Directories() => [];

@@ -5,10 +5,10 @@
 // 安卓等价物是 host.android（M4），两个插件提供同一组契约，内核不需要知道区别。
 
 using System.Diagnostics;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>桌面宿主：文件系统 / 进程 / 外壳。</summary>
 public sealed class BuiltinHostPlugin : PluginBase

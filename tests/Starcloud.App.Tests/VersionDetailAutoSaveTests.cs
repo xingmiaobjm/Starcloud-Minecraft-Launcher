@@ -219,7 +219,7 @@ public sealed class VersionDetailAutoSaveTests
             var mode = page.FindControl<Control>("JavaModeInput")!;
             // The parent migration replaces ComboBox with RadioButtons; both expose SelectedIndex.
             if (mode is Avalonia.Controls.Primitives.SelectingItemsControl selectable) selectable.SelectedIndex = 1;
-            else Assert.IsAssignableFrom<Stellaria.Controls.Controls.RadioButtons>(mode).SelectedIndex = 1;
+            else Assert.IsAssignableFrom<global::Stellaria.Controls.Controls.RadioButtons>(mode).SelectedIndex = 1;
             Assert.NotNull(Field("_autoSaveDelay").GetValue(page));
             Field("_working").SetValue(page, true);
             Assert.False(await page.FlushAutoSaveAsync());
@@ -287,7 +287,7 @@ public sealed class VersionDetailAutoSaveTests
             finally { Field("_updatingJava").SetValue(page, false); }
             Assert.Null(Field("_autoSaveDelay").GetValue(page));
 
-            page.FindControl<Stellaria.Controls.Controls.RadioButtons>("MemoryModeInput")!.SelectedIndex = 2;
+            page.FindControl<global::Stellaria.Controls.Controls.RadioButtons>("MemoryModeInput")!.SelectedIndex = 2;
             var slider = page.FindControl<Slider>("MaximumMemorySlider")!;
             var chosen = slider.Value == slider.Minimum ? Math.Min(slider.Maximum, slider.Value + 1) : slider.Minimum;
             slider.Value = chosen;
@@ -297,7 +297,7 @@ public sealed class VersionDetailAutoSaveTests
             Assert.Equal(512, f.Profile().MemoryMinMb);
             Assert.Equal((int)(chosen * 1024), f.Profile().MemoryMaxMb);
 
-            page.FindControl<Stellaria.Controls.Controls.RadioButtons>("JavaModeInput")!.SelectedIndex = 2;
+            page.FindControl<global::Stellaria.Controls.Controls.RadioButtons>("JavaModeInput")!.SelectedIndex = 2;
             Field("_javaOverride").SetValue(page, Path.Combine(f.Root, "selected-java"));
             page.QueueAutoSave(); // JavaBrowse's hook runs after updating this backing field.
             Assert.True(await page.FlushAutoSaveAsync());

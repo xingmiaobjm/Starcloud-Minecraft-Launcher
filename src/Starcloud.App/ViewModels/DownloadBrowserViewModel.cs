@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.Core.Application.Contracts;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Shared;

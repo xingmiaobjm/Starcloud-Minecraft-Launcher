@@ -3,7 +3,7 @@
 // 内核只认"这个后端要什么组件、设什么环境变量、加什么 JVM 参数、支持哪些版本"；
 // 具体实现是数据/插件，换 MG、Zink、GL4ES、ANGLE 不用改启动链。
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>渲染后端需要的运行时上下文（组件目录、APK native 目录、Mesa EGL 路径）。</summary>
 public sealed record RenderContext(

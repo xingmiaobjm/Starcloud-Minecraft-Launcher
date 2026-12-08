@@ -7,7 +7,7 @@
 
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>一次启动请求（已解析账户、内存、目录、窗口、附加参数）。</summary>
 public sealed record LaunchRequest(

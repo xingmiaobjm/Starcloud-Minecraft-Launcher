@@ -3,7 +3,7 @@
 // 协调器把"已解析好的账户/目录/内存/窗口/附加参数"交给后端；
 // 后端用这份映射得到 GameLauncher 认识的选项，避免两处各拼一遍。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Core.Services;
 

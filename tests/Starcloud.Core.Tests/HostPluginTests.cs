@@ -1,9 +1,9 @@
 // 宿主能力插件：桌面实现提供文件/进程/外壳，且必须最先激活；平台不符直接拒绝。
 
 using System.Collections.Generic;
-using Starcloud.Core.Kernel;
-using Starcloud.Core.Kernel.Contracts;
-using Starcloud.Core.Kernel.Plugins;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Plugins;
 using Xunit;
 
 namespace Starcloud.Core.Tests;

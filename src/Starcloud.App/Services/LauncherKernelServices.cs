@@ -1,8 +1,8 @@
 using Starcloud.App.Shell;
 using Starcloud.App.Views;
-using Starcloud.Core.Kernel;
-using Starcloud.Core.Kernel.Contracts;
-using Starcloud.Core.Kernel.Plugins;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Plugins;
 using Starcloud.Core.Plugins;
 using Starcloud.Core.Services;
 

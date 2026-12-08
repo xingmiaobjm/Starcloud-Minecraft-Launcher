@@ -4,7 +4,7 @@
 // 换实现（本地推理、别家中转）时只换这里的注册，不动 NovaService。
 
 using System.Runtime.CompilerServices;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
 namespace Starcloud.Core.Services;

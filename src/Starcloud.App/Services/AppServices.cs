@@ -1,10 +1,11 @@
-﻿using System.Threading.Tasks;
+using System.Threading.Tasks;
 using System.Text.Json;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
+using Starcloud.Core.Services.Multiplayer;
 
 namespace Starcloud.App.Services;
 
@@ -26,6 +27,8 @@ public sealed partial class AppServices
     public LaunchAccountService LaunchAccount { get; internal set; } = null!;
     public LaunchPreflightService Preflight { get; internal set; } = null!;
     public StarcloudIdService StarcloudId { get; internal set; } = null!;
+    /// <summary>联机服务（陶瓦 + 红石联机；提供方在 Core 内注册）</summary>
+    public MultiplayerService Multiplayer { get; internal set; } = null!;
     public ILaunchCoordinator LaunchCoordinator { get; }
     public ISettingsStore SettingsStore { get; }
     public IVersionSnapshotService Snapshots { get; }

@@ -10,7 +10,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 /// <summary>一条注册记录（诊断/插件页展示要用）</summary>
 public sealed record RegisteredService(Type Contract, string ProviderId, int Priority, object Instance);

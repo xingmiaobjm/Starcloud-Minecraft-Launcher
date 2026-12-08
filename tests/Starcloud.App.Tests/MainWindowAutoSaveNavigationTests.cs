@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Views;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 using Xunit;
 
 namespace Starcloud.App.Tests;

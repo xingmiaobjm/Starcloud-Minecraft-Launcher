@@ -1,7 +1,7 @@
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services.Loaders;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>
 /// 内置加载器识别插件：把第二代码路径的识别器注册成 ILoaderDetector。

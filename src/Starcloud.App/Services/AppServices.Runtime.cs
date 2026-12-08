@@ -1,6 +1,6 @@
 using Starcloud.Core.Application.Contracts;
-using Starcloud.Core.Kernel;
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Plugins;
 using Starcloud.Core.Services;
 

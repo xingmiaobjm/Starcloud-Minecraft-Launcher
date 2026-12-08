@@ -2,11 +2,11 @@
 //
 // 管理界面（Views/ProjectionManagerPage）通过契约取用，换实现 = 注册一个优先级更高的插件。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Projection;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>内置投影管理插件：扫描 / 跨版本复制 / 移动 / 删除投影文件</summary>
 public sealed class BuiltinProjectionPlugin(Func<LauncherSettings> settings) : PluginBase

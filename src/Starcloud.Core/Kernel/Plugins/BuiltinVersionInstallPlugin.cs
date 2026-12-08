@@ -1,10 +1,10 @@
 using Starcloud.Core.Application.Contracts;
 using Starcloud.Core.Application.Services;
-using Starcloud.Core.Kernel.Contracts;
-using Starcloud.Core.Kernel.Plugins;
+using Starcloud.Stellaria.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Plugins;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>
 /// 内置版本安装插件：把 InstallerService / ForgeInstallerService / FabricService

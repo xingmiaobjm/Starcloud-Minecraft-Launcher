@@ -9,7 +9,7 @@ using System.Text.Json.Serialization;
 using Starcloud.Core;
 using Starcloud.Core.Models;
 using Starcloud.Core.Plugins;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Lab;
 using Starcloud.Core.Services.Multiplayer;

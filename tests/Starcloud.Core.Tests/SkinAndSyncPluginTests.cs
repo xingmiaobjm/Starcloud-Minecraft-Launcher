@@ -3,9 +3,9 @@
 // 皮肤库用真实 SkinLibraryService（临时目录）+ 仓库里的 alex.png 走一次导入/查找/删除，
 // 确认契约不是空壳；存档同步需要链路与登录态，这里用替身验证插件接线。
 
-using Starcloud.Core.Kernel;
-using Starcloud.Core.Kernel.Contracts;
-using Starcloud.Core.Kernel.Plugins;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Plugins;
 using Starcloud.Core.Services;
 using Xunit;
 

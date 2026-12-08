@@ -78,6 +78,12 @@ public static class LauncherPaths
     /// <summary>插件启用状态与免责确认持久化</summary>
     public static string PluginStateFile => Path.Combine(PluginsDir, "plugin-state.json");
 
+    /// <summary>跨端声明式插件（.scplug）安装目录：一插件一子目录</summary>
+    public static string PluginPortableDir => Path.Combine(PluginsDir, "portable");
+
+    /// <summary>跨端插件可变状态目录（升级不丢）：plugin-data/&lt;id&gt;/state.json</summary>
+    public static string PluginDataDir => Path.Combine(DataDir, "plugin-data");
+
     // ── 联机（multiplayer） ──
     /// <summary>联机根目录：核心 / 运行目录 / 第三方 SDK 清单 / 下载缓存</summary>
     public static string MultiplayerDir => Path.Combine(DataDir, "multiplayer");
@@ -275,6 +281,14 @@ public sealed class LauncherSettings
     /// <summary>公共节点地区偏好：auto / cn / global（同房间玩家建议接同一地区节点）</summary>
     [JsonPropertyName("multiplayer_node_region")]
     public string MultiplayerNodeRegion { get; set; } = "auto";
+
+    /// <summary>红石联机：本地游戏端口（游戏内「对局域网开放」后聊天栏显示的端口）</summary>
+    [JsonPropertyName("multiplayer_host_port")]
+    public int MultiplayerHostPort { get; set; } = 25565;
+
+    /// <summary>红石联机：上次使用的中继地址（中继列表刷新后按它恢复选择）</summary>
+    [JsonPropertyName("multiplayer_relay")]
+    public string MultiplayerRelay { get; set; } = "";
 
     /// <summary>
     /// CurseForge 官方 API Key（可空）。留空走社区只读代理（无需 key）；

@@ -13,7 +13,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 /// <summary>内核暴露给插件的权限名（与 Core 的 launcher:* 词表一一对应）</summary>
 public static class KernelPermissions

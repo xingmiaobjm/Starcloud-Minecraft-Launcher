@@ -5,7 +5,7 @@
 
 using System.Collections.Generic;
 
-namespace Starcloud.Core.Kernel.Contracts;
+namespace Starcloud.Stellaria.Kernel.Contracts;
 
 /// <summary>宿主文件系统（桌面=本地路径；安卓=应用私有目录/SAF 代理）。</summary>
 public interface IHostFileSystem

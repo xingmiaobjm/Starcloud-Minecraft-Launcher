@@ -6,7 +6,7 @@ using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
 using Starcloud.App.Views;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App;
 
@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private readonly StellariaList _footer;
     private readonly ContentControl _pageHost;
     private readonly Dictionary<string, Control> _pages = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ShellRoute[] _routes;
+    private ShellRoute[] _routes;
     private bool _navigating;
     private readonly CancellationTokenSource _windowLifetime = new();
     private Avalonia.Media.Imaging.Bitmap? _wallpaper;
@@ -90,6 +90,7 @@ public partial class MainWindow : Window
             try
             {
                 await AppServices.InitializeAsync();
+                RebuildRoutesFromKernel();
                 await ApplyAppearanceAsync();
                 await _profile.InitializeAsync();
                 // 启动完成后热身：首次从导航栏切页的卡顿来自①第一次同步解析 XAML 构页
@@ -113,6 +114,47 @@ public partial class MainWindow : Window
     }
 
     public string CurrentPage { get; private set; } = "Home";
+
+    /// <summary>
+    /// 运行时同步内核贡献点：外部插件新增/移除 Page+NavItem 时重建导航。
+    /// 内核未就绪或贡献为空时保留 PageDefinitions 生成的默认路由。
+    /// </summary>
+    private void RebuildRoutesFromKernel()
+    {
+        if (AppServices.Instance.Kernel is not { } kernel) return;
+
+        var pages = kernel.Contributions.Of(Starcloud.Stellaria.Kernel.ContributionKind.Page)
+            .Where(c => c.Payload is Type && !string.IsNullOrEmpty(c.PageId))
+            .GroupBy(c => c.PageId!)
+            .ToDictionary(g => g.Key, g => (Type)g.Last().Payload!, StringComparer.Ordinal);
+        var navs = kernel.Contributions.Of(Starcloud.Stellaria.Kernel.ContributionKind.NavItem)
+            .Where(c => !string.IsNullOrEmpty(c.PageId) && c.PageId != "separator" &&
+                        !string.Equals(c.Target, "separator", StringComparison.Ordinal))
+            .OrderBy(c => c.Order)
+            .ThenBy(c => c.Title, StringComparer.Ordinal)
+            .ToList();
+        if (pages.Count == 0 || navs.Count == 0) return;
+
+        var rebuilt = new List<ShellRoute>();
+        foreach (var nav in navs)
+        {
+            if (!pages.TryGetValue(nav.PageId!, out var type)) continue;
+            rebuilt.Add(new ShellRoute(
+                Id: nav.PageId!,
+                Name: nav.Title,
+                Glyph: nav.Glyph ?? "",
+                CreatePage: () => (Control)Activator.CreateInstance(type)!,
+                IconKind: IconKindOf(nav.PageId!)));
+        }
+        if (rebuilt.Count == 0) return;
+
+        _routes = [.. rebuilt];
+        _navigation.ItemsSource = _routes.Where(r => !IsFooterRoute(r.Id)).ToArray();
+        _footer.ItemsSource = _routes.Where(r => IsFooterRoute(r.Id)).ToArray();
+        if (!_routes.Any(r => r.Id.Equals(CurrentPage, StringComparison.OrdinalIgnoreCase)))
+            NavigateToPage(_routes[0].Id);
+        Starcloud.Core.Services.LauncherLog.Write("shell", $"routes rebuilt from kernel ({_routes.Length})");
+    }
 
     /// <summary>导航图标的特殊形态（lab/projection/nova 用品牌 SVG，其余用字体字形）。</summary>
     private static string? IconKindOf(string tag) => tag switch
@@ -153,7 +195,7 @@ public partial class MainWindow : Window
         var settings = await AppServices.Instance.SettingsStore.ReadAsync();
         _windowLifetime.Token.ThrowIfCancellationRequested();
         new AppearanceService().ApplyTheme(settings.Theme, this);
-        Stellaria.Controls.Controls.HoverSurface.SetIsGlowEnabled(this, settings.UiMotionLevel != "minimal");
+        global::Stellaria.Controls.Controls.HoverSurface.SetIsGlowEnabled(this, settings.UiMotionLevel != "minimal");
         var path = AppearanceService.ResolveBackgroundPath(settings);
         var decodeWidth = Math.Clamp((int)(Bounds.Width * RenderScaling), 1024, 2560);
         var key = (path, path is null ? 0 : File.GetLastWriteTimeUtc(path).Ticks, decodeWidth);

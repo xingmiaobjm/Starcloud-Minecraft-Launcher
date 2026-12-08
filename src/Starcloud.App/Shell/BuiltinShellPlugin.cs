@@ -1,4 +1,4 @@
-﻿// 内置外壳插件：把 15 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
+// 内置外壳插件：把 15 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
 //
 // 以前外壳里写死两处：MainWindow.xaml 的 NavigationViewItem 列表、
 // MainWindow.xaml.cs 里 tag → Page 类型的 switch。两处都不认识插件，
@@ -11,7 +11,7 @@
 
 using Avalonia.Controls;
 using Starcloud.App.Views;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.App.Shell;
 

@@ -13,7 +13,7 @@
 
 using System.Collections.Frozen;
 
-namespace Starcloud.Core.Kernel;
+namespace Starcloud.Stellaria.Kernel;
 
 /// <summary>插件包的信任状态（宿主验签后告诉内核）</summary>
 public enum PluginTrust

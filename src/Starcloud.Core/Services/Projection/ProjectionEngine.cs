@@ -3,7 +3,7 @@
 // 这里只做「适配」，不含解析逻辑本身——解析在 ProjectionReader / ProjectionWriter /
 // VoxelExporter 里，换实现（例如未来换 GPU 烘焙）时这些文件不动。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services.Lab;
 using Starcloud.Core.Services.Projection;
 

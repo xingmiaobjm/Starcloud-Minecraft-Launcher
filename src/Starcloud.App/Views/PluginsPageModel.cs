@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Starcloud.Core.Kernel;
+using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.App.Views;
 

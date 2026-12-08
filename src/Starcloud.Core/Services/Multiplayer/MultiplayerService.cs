@@ -34,8 +34,9 @@ public sealed class MultiplayerService : IDisposable
         _defaultNickname = defaultNickname;
         _saveSettings = saveSettings;
 
-        // 内置提供方：陶瓦联机
+        // 内置提供方：陶瓦联机（HTTP 控制面）与红石联机（CLI/stdout）
         Register(new ProtocolMultiplayerProvider(MultiplayerSdkProtocol.Terracotta, download));
+        Register(new RedstoneMultiplayerProvider(download, settings));
         // 第三方联机 SDK：清单目录里的每一份 JSON 一个提供方
         foreach (var protocol in MultiplayerSdkManifests.LoadAll(LauncherPaths.MultiplayerSdkDir))
             Register(new ProtocolMultiplayerProvider(protocol, download));
@@ -50,9 +51,13 @@ public sealed class MultiplayerService : IDisposable
         lock (_gate)
         {
             if (!_providers.TryAdd(provider.Id, provider)) return;
+            var features = provider as IMultiplayerProviderFeatures;
             _infos.Add(new MultiplayerProviderInfo(
                 provider.Id, provider.DisplayName, provider.Vendor, provider.VendorUrl,
-                provider.Description, BuiltIn: provider.Id == "terracotta"));
+                provider.Description, BuiltIn: provider.Id is "terracotta" or "redstone",
+                SupportsJoin: features?.SupportsJoin ?? true,
+                SupportsNodes: features?.SupportsNodes ?? true,
+                SupportsLogs: features?.SupportsLogs ?? true));
         }
     }
 

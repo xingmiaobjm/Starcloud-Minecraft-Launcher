@@ -3,10 +3,10 @@
 // 与 BuiltinProjectionPlugin（投影管理，管文件放哪个版本）分开注册：
 // 引擎是「文件里是什么」，管理是「文件放哪里」，两块可以各自替换。
 
-using Starcloud.Core.Kernel.Contracts;
+using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
-namespace Starcloud.Core.Kernel.Plugins;
+namespace Starcloud.Stellaria.Kernel.Plugins;
 
 /// <summary>内置投影引擎插件：解析 / 体素导出 / 元数据回写 / 格式互转</summary>
 public sealed class BuiltinProjectionEnginePlugin(Func<LauncherSettings> settings) : PluginBase

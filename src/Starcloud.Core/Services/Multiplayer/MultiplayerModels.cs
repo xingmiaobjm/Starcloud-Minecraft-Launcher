@@ -73,4 +73,7 @@ public sealed record MultiplayerProviderInfo(
     string Vendor,
     string? VendorUrl,
     string? Description,
-    bool BuiltIn);
+    bool BuiltIn,
+    bool SupportsJoin = true,
+    bool SupportsNodes = true,
+    bool SupportsLogs = true);

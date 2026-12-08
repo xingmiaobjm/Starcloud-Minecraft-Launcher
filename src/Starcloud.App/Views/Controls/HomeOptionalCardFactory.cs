@@ -14,14 +14,14 @@ public static class HomeOptionalCardFactory
 {
     public static Border Create(string type, LauncherViewModel state, Action openAccounts)
     {
-        var root = new Stellaria.Controls.Controls.AcrylicBorder
+        var root = new global::Stellaria.Controls.Controls.AcrylicBorder
         {
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16),
             Padding = new Thickness(12), Classes = { "surface" }, DataContext = state,
             ClipToBounds = true,
         };
         root.Bind(Border.BackgroundProperty, root.GetResourceObservable("AppSurfaceBrush"));
-        root.Bind(Stellaria.Controls.Controls.AcrylicBorder.TintOpacityProperty, root.GetResourceObservable("AppAcrylicTintOpacity"));
+        root.Bind(global::Stellaria.Controls.Controls.AcrylicBorder.TintOpacityProperty, root.GetResourceObservable("AppAcrylicTintOpacity"));
         root.Bind(Border.BorderBrushProperty, root.GetResourceObservable("AppBorderBrush"));
         root.Child = type switch
         {

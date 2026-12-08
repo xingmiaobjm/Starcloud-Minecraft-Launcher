@@ -16,8 +16,8 @@ using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
-using Stellaria.Controls.Animations;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Animations;
+using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
 

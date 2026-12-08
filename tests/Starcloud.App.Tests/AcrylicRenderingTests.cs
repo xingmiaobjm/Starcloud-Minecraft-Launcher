@@ -5,7 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using SkiaSharp;
-using Stellaria.Controls.Controls;
+using global::Stellaria.Controls.Controls;
 using Xunit;
 using Avalonia.VisualTree;
 
