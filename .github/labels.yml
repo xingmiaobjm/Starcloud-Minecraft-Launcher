@@ -1,5 +1,9 @@
 # GitHub 标签清单（可用于 label-sync 类工具，或在 Issues → Labels 手工创建）
 # 字段：name / color（不带 #）/ description
+# 颜色体系：
+#   状态：青色系（同一色相，由浅到深表示生命周期推进）
+#   优先级：暖色系（p0 深红 → p1 橙红 → p2 琥珀 → p3 浅黄）
+#   类型/领域/其他：沿用既有配色
 # 规则：每个 Issue 至少一个类型标签；跨仓库问题用 area 标签标注归属。
 
 # 类型
@@ -16,7 +20,24 @@
   color: d876e3
   description: 使用或设计问题
 
-# 流程
+# 状态（青色系；同一 Issue 同时只保留一个主状态）
+- name: needs-info
+  color: 6fb3bd
+  description: 信息不足，等待作者补充版本、平台或复现步骤
+- name: ready
+  color: 1d8a99
+  description: 信息齐全、方案明确，可开工
+- name: in-progress
+  color: 0e6b75
+  description: 维护者已受理并正在处理
+- name: fixed-pending-release
+  color: 0b4f57
+  description: 已修复并合入 alpha，等待下个版本发布
+- name: deferred
+  color: c9e4e7
+  description: 延期开发：确认有效但本阶段不做，保留不关闭
+
+# 流程与关闭原因（分诊阻塞、重复与关闭；沿用既有颜色）
 - name: needs-repro
   color: fbca04
   description: 等待最小复现
@@ -62,7 +83,7 @@
   color: 1d76db
   description: CI、模板、发布与仓库治理
 
-# 优先级
+# 优先级（暖色系；判定条件见 docs/GOVERNANCE.md 第 3.5 节）
 - name: "priority: p0"
   color: b60205
   description: 阻断发布，立即处理
@@ -72,6 +93,9 @@
 - name: "priority: p2"
   color: fbca04
   description: 已排期，可延后
+- name: "priority: p3"
+  color: fef2c0
+  description: 体验、文案与建议，不阻塞发布
 
 # 其他
 - name: good first issue

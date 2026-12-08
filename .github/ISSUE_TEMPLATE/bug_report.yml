@@ -5,13 +5,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        请先搜索已有 Issue。安全漏洞不要公开提交，请通过仓库 **Security → Report a vulnerability** 私密报告。
+        请先搜索已有 Issue（含已关闭）。安全漏洞不要公开提交，请通过仓库 **Security → Report a vulnerability** 私密报告。
+        把版本、平台和操作步骤写清楚，能显著提高处理速度。
 
   - type: input
     id: version
     attributes:
       label: 版本 / 提交
-      description: 启动器版本（设置页或 csproj）或 commit sha
+      description: 启动器版本（设置页或 csproj）或 commit sha；插件问题请附插件版本
       placeholder: 0.4.0-beta.1 / 81232dc
     validations:
       required: true
@@ -21,7 +22,8 @@ body:
     attributes:
       label: 运行平台
       options:
-        - Windows 10/11
+        - Windows 10
+        - Windows 11
         - macOS
         - Linux
         - Android（Starcloud-Mobile）
@@ -32,7 +34,7 @@ body:
   - type: textarea
     id: environment
     attributes:
-      label: 环境
+      label: 系统与环境（选填）
       description: OS 版本、.NET 运行时、安装方式（安装包/便携版）、相关插件与版本
       placeholder: Windows 11 23H2 / .NET 10.0.1 / 便携版 / 插件 example 1.2.0
     validations:
@@ -42,34 +44,55 @@ body:
     id: steps
     attributes:
       label: 复现步骤
-      description: 从启动到出现问题的完整步骤；能稳定复现请注明次数
+      description: 从启动到出现问题的完整步骤，按序号分步写；能稳定复现请注明尝试次数
       placeholder: |
-        1. 打开……
-        2. 点击……
-        3. 出现……
+        1. 启动 Starcloud，进入「设置」
+        2. 点击「检查更新」
+        3. 进度条停在 0% 并弹出错误
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: 期望结果
+      label: 期望行为
+      description: 正常情况下应该发生什么
     validations:
       required: true
 
   - type: textarea
     id: actual
     attributes:
-      label: 实际结果
-      description: 包含错误提示、退出码或异常信息
+      label: 现象与报错
+      description: 实际发生了什么；贴出错误提示、退出码、异常堆栈或日志，截图可直接拖拽上传
+      placeholder: 实际表现为……；控制台输出：……
     validations:
       required: true
 
-  - type: textarea
-    id: logs
+  - type: dropdown
+    id: frequency
     attributes:
-      label: 日志 / 截图
-      description: 启动日志、崩溃堆栈或界面截图，可直接拖拽上传
+      label: 复现频率
+      description: 用于判断是稳定缺陷还是环境相关问题
+      options:
+        - 必现（每次按步骤操作都能复现）
+        - 偶发（多次尝试才出现）
+        - 仅出现一次，无法再次复现
+    validations:
+      required: true
+
+  - type: dropdown
+    id: impact
+    attributes:
+      label: 影响范围（选填）
+      description: 帮助维护者判断优先级，不确定可不选
+      options:
+        - 启动器无法启动 / 无法进入主界面
+        - 数据丢失或存档损坏
+        - 主流程功能不可用（下载、启动游戏、插件加载等）
+        - 局部功能异常，有临时绕过方式
+        - 仅界面、文案或性能问题
+        - 其他
     validations:
       required: false
 
@@ -78,7 +101,7 @@ body:
     attributes:
       label: 提交前确认
       options:
-        - label: 已搜索现有 Issue，未发现重复
+        - label: 已搜索现有 Issue（含已关闭），未发现重复
           required: true
         - label: 已在最新 main / alpha 构建上复现
           required: false

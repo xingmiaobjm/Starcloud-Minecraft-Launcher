@@ -5,24 +5,44 @@ body:
   - type: markdown
     attributes:
       value: |
-        请先搜索已有 Issue；说明使用场景比只写方案更有帮助。
+        请先搜索已有 Issue；说明使用场景比直接给方案更有帮助。一个 Issue 只描述一个需求。
 
   - type: textarea
     id: problem
     attributes:
-      label: 使用场景与问题
-      description: 现在哪里不方便、影响哪些使用场景、现有替代做法是什么
+      label: 要解决的场景
+      description: 在什么场景下遇到什么问题，影响哪些操作或结果
       placeholder: 我在……时，需要……，目前只能……，导致……
     validations:
       required: true
 
   - type: textarea
+    id: workaround
+    attributes:
+      label: 现在怎么绕过
+      description: 目前用什么替代做法；没有可不填
+      placeholder: 目前只能手动…… / 借助第三方工具……
+    validations:
+      required: false
+
+  - type: textarea
     id: proposal
     attributes:
-      label: 期望行为
+      label: 期望的行为
       description: 希望启动器/内核表现成什么样，而不是具体怎么实现
     validations:
       required: true
+
+  - type: checkboxes
+    id: audience
+    attributes:
+      label: 影响的人群（可多选）
+      options:
+        - label: 普通玩家 / 所有用户
+        - label: 特定平台用户（Windows / macOS / Linux / Android）
+        - label: 插件开发者
+        - label: 服主或整合包作者
+        - label: 其他（请在替代方案中写明）
 
   - type: textarea
     id: alternatives
@@ -32,11 +52,15 @@ body:
     validations:
       required: false
 
-  - type: textarea
-    id: context
+  - type: dropdown
+    id: pr
     attributes:
-      label: 补充信息
-      description: 截图、相关 Issue/PR、文档或参考实现链接
+      label: 是否愿意提交 PR
+      options:
+        - 愿意提交 PR
+        - 愿意协助测试
+        - 只能提供反馈
+        - 暂时不方便
     validations:
       required: false
 
@@ -45,5 +69,5 @@ body:
     attributes:
       label: 提交前确认
       options:
-        - label: 已搜索现有 Issue，未发现重复
+        - label: 已搜索现有 Issue（含已关闭），未发现重复
           required: true

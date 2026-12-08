@@ -20,7 +20,7 @@
 4. **Bug 模板的 Android 选项已标注归属 `Starcloud-Mobile`**；Mobile 建仓后改为独立 Issue 入口，主仓不再受理 Android 平台问题。
 5. **存在未合并的 Dependabot 分支**（`actions/checkout-7`、`actions/setup-dotnet-6`），而 workflow 仍固定 `@v4`，需要决定是否升级。
 6. **版本号只写在 csproj**（App `0.4.0-beta.1`，Kernel `0.2.0`），仓库没有任何 tag/Release，README 又写 `0.4.0-beta.x`。发布时必须让 tag 成为唯一事实来源。
-7. **标签清单已加入 `.github/labels.yml`，但 GitHub 上尚未创建全部标签**：Issue 模板默认标签 `bug`/`enhancement`/`question` 已存在，labeler 使用的 `area:*`、`priority:*` 等需要先创建，否则自动打标签会失败。
+7. **标签清单已加入 `.github/labels.yml`**：Issue 模板默认标签与 `area:*`、`priority:*` 已存在；本次新增的状态标签 `needs-info`、`ready`、`in-progress`、`fixed-pending-release`、`deferred` 与 `priority: p3` 已通过 `gh label create` 创建，历史标签保留原颜色。
 8. **Mobile 的 Kernel 依赖**是 `..\..\..\Starcloud\src\Starcloud.Kernel\Starcloud.Kernel.csproj`，跨仓库相对路径只在相邻目录布局下成立。
 
 ---
@@ -102,15 +102,28 @@
 
 ### 3.1 标签体系
 
-机器可读清单见 [`.github/labels.yml`](../.github/labels.yml)，分五组：
+机器可读清单见 [`.github/labels.yml`](../.github/labels.yml)，分六组：
 
 | 组 | 标签 | 用途 |
 |---|---|---|
 | 类型 | `bug`、`enhancement`、`documentation`、`question` | 与 Issue 模板的默认标签一致 |
-| 流程 | `needs-repro`、`needs-design`、`blocked`、`duplicate`、`invalid`、`wontfix` | 分诊与关闭原因 |
+| 状态 | `needs-info`、`ready`、`in-progress`、`fixed-pending-release`、`deferred` | 生命周期主状态，青色系；一个 Issue 同时只保留一个 |
+| 流程 | `needs-repro`、`needs-design`、`blocked`、`duplicate`、`invalid`、`wontfix` | 分诊阻塞与关闭原因 |
 | 领域 | `area: kernel`、`area: core`、`area: app`、`area: bridge`、`area: seedmap`、`area: mobile`、`area: render-plugin`、`area: repo` | 路由到对应模块/仓库 |
-| 优先级 | `priority: p0`、`priority: p1`、`priority: p2` | p0 = 阻断发布，p1 = 本迭代，p2 = 排期 |
+| 优先级 | `priority: p0`、`priority: p1`、`priority: p2`、`priority: p3` | 暖色系；判定条件见 3.5 |
 | 其他 | `good first issue`、`help wanted`、`dependencies`、`release` | 贡献引导、依赖与发布 |
+
+状态语义：
+
+| 标签 | 含义 | 退出条件 |
+|---|---|---|
+| `needs-info` | 缺少版本、平台、步骤等关键信息 | 作者补齐后改 `ready`；14 天无回应则关闭 |
+| `ready` | 信息齐全、方案明确 | 开始处理改 `in-progress`；暂缓改 `deferred` |
+| `in-progress` | 维护者已受理并正在处理 | 修复合入 `alpha` 后改 `fixed-pending-release` |
+| `fixed-pending-release` | 已修复，等待下个版本发布 | 随 milestone 发布后关闭 |
+| `deferred` | 延期开发：确认有效但本阶段不做 | 复评后重新排期改 `ready`，或按关闭原因关闭 |
+
+`needs-repro`、`needs-design`、`blocked` 的既有语义保持不变：`needs-repro` 表示缺少最小复现；`needs-design` 表示方案或对外契约未定；`blocked` 表示被外部依赖、上游修复或未决决策阻塞，可与任一状态并存。
 
 规则：每个 Issue 至少一个类型标签；跨仓库问题只留一个主仓库的 Issue，用 `area:` 标注并在正文链接另一仓库。
 
@@ -120,8 +133,8 @@
 
 | 模板 | 默认标签 | 必填字段 | 选填字段 |
 |---|---|---|---|
-| `bug_report.yml` | `bug` | 版本/提交、运行平台、复现步骤、期望结果、实际结果、已搜索确认 | 环境、日志/截图、是否最新构建 |
-| `feature_request.yml` | `enhancement` | 使用场景与问题、期望行为、已搜索确认 | 替代方案、补充信息 |
+| `bug_report.yml` | `bug` | 版本/提交、运行平台、复现步骤、期望行为、现象与报错、复现频率、已搜索确认 | 系统与环境、影响范围、是否最新构建 |
+| `feature_request.yml` | `enhancement` | 要解决的场景、期望行为、已搜索确认 | 现在怎么绕过、影响的人群、替代方案、是否愿意提交 PR |
 | `question.yml` | `question` | 问题类型、问题描述 | 已尝试/背景、相关链接 |
 
 - 必填项只保留定位问题所需的最小集合；日志与截图选填，避免贡献者因无法提供而放弃提交。
@@ -133,8 +146,41 @@
 
 - 自动：`.github/workflows/labeler.yml` 在 PR 打开/更新时按 `.github/labeler.yml` 的路径规则添加 `area: *`、`documentation`、`dependencies`。只加不删（`sync-labels: false`），手工标签不会被覆盖。
 - 作者：PR 打开后补一个类型含义（标题已体现），并在模板中勾选影响范围；Issue 作者无需自行加标签。
-- 维护者：分诊时加 `needs-repro` / `needs-design` / `blocked` / `invalid`，排期时加 `priority: p0|p1|p2` 与 `release`，关闭时加 `duplicate` / `wontfix`。
+- 维护者：按 3.4 分诊并打状态标签，按 3.5 打 `priority: p0|p1|p2|p3`；关闭时加 `duplicate` / `invalid` / `wontfix`。
 - 新标签必须先写入 `.github/labels.yml` 并在 GitHub 创建，否则 labeler 会因标签不存在而失败。
+
+### 3.4 分诊流程与时限
+
+- **谁受理**：拥有 `triage` 或 `write` 权限的维护者（当前为 `@xingmiaobjm`，由 `CODEOWNERS` 指定）。社区成员可以评论补充信息，但不自行添加状态、优先级或关闭标签。
+- **首次分诊**：新 Issue 在 **48 小时内**完成首次分诊，至少打 1 个类型标签和 1 个 `area:` 标签，并给出 `priority:`、`needs-*` 或关闭结论之一。
+- **分级时限**：
+  - P0：**24 小时内**响应并给出处置方案（修复、回滚或临时规避）。
+  - P1：**3 个工作日内**决定是否进入当前迭代。
+  - P2 / P3：**7 天内**完成分诊，排期或退回 backlog。
+- **等待作者**：信息不足打 `needs-info`，缺少最小复现打 `needs-repro`；作者 **14 天**无回应则关闭，补充后可随时 reopen 重新分诊。
+- **状态流转**：`needs-info` / `needs-repro` → `ready`（信息齐全）→ `in-progress`（开始处理）→ `fixed-pending-release`（修复已合入 `alpha`）→ 发布后随 milestone 关闭；确认有效但本阶段不做的转 `deferred`。
+- 一个 Issue 同时只保留一个主状态；`blocked` 可与任一状态并存，用于说明外部阻塞原因。
+
+### 3.5 优先级判定
+
+判定维度：影响面（多少用户/平台）、严重度（数据/主流程/局部）、可绕过性。
+
+| 级别 | 判定条件 | 处理方式 |
+|---|---|---|
+| P0 | 无法启动或无法进入主界面；数据丢失或存档损坏；可利用的安全问题（走私密 advisory）；大范围崩溃且无绕过 | 立即修复，阻断发布，进当前/热修 milestone |
+| P1 | 主流程可用性受损（启动、下载、启动游戏、插件加载等）但存在临时绕过；影响多数用户或为明确回归 | 本迭代必修，进下一个发布 milestone |
+| P2 | 一般缺陷：局部功能异常、特定条件下触发、有绕过方式 | 排期处理，按容量进 milestone |
+| P3 | 体验、文案、性能优化、功能建议、文档问题 | backlog，不阻塞发布 |
+
+- 安全漏洞一律按 `SECURITY.md` 私密报告，用 `priority: p0` 跟踪但不公开细节。
+- 判定存疑时先给较低级别并说明理由；有新证据再升级，升级需在 Issue 中留言说明原因。
+
+### 3.6 延期、里程碑与 CHANGELOG
+
+- **延期**：确认有效但当前版本/阶段不做的 Issue 打 `deferred`，移出 milestone 退回 backlog，**不关闭**，并在评论中写明延期原因与复评条件。每个发布周期复评一次。
+- **进入里程碑**：只有 `ready`（信息齐全、方案明确）且优先级为 P0–P2 的 Issue 才挂 milestone；P0 直接进当前/热修 milestone，P1 进下一个发布，P2 视容量安排；P3 与 `deferred` 默认不挂 milestone，无 milestone 即 backlog。
+- **PR 与关闭**：PR 正文用 `Closes #123` 关联；合并到 `alpha` 后 Issue 进入 `fixed-pending-release`，随发布关闭。
+- **与 CHANGELOG 的关系**：milestone 是 CHANGELOG 的取数范围；用户可感知的修复/功能在合并后写入 `[Unreleased]`，发布 PR 时按 milestone 整理到对应版本小节；内部重构、测试与 CI 改动不写 CHANGELOG。Issue/PR 标题不是 CHANGELOG 条目。
 
 ---
 
@@ -244,7 +290,7 @@
 |---|---|---|---|
 | 1 | `main` 分支保护 | Settings → Branches → Add rule | 防止直接推送/强推，要求 CI 与 PR |
 | 2 | `alpha` 分支保护 | 同上 | 保证集成分支始终可构建 |
-| 3 | 创建标签 | Issues → Labels，或按 `labels.yml` 用 label-sync 工具导入 | 模板默认标签与 labeler 使用的 `area:*`/`priority:*` 必须存在 |
+| 3 | 补齐标签（本次已创建 `needs-info`、`ready`、`in-progress`、`fixed-pending-release`、`deferred`、`priority: p3`） | Issues → Labels，或按 `labels.yml` 用 label-sync 工具导入 | 模板默认标签与 labeler 使用的 `area:*`/`priority:*` 必须存在 |
 | 4 | 开启 Dependabot alerts 与 security updates | Settings → Code security | `dependabot.yml` 只管版本升级，不负责告警 |
 | 5 | 开启 Secret scanning + Push protection | Settings → Code security | 公开仓库免费，拦截误提交令牌 |
 | 6 | 开启 Private vulnerability reporting | Settings → Code security | `SECURITY.md` 的私密报告入口依赖它 |
