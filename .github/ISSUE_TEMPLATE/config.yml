@@ -1,1 +1,6 @@
 blank_issues_enabled: false
+
+contact_links:
+  - name: 安全漏洞（私密报告）
+    url: https://github.com/xingmiaobjm/Starcloud-Minecraft-Launcher/security/advisories/new
+    about: 不要公开提交安全漏洞，请按 SECURITY.md 私密报告

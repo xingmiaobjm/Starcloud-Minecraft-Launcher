@@ -1,0 +1,62 @@
+# actions/labeler 配置（v5+ 结构）。
+# 只按路径自动补领域/文档/依赖标签；类型、优先级、needs-* 由作者与维护者手工添加。
+# 工作流保持 sync-labels: false，避免自动删除手工标签。
+
+"area: kernel":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Starcloud.Kernel/**"
+
+"area: core":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Starcloud.Core/**"
+
+"area: app":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Starcloud.App/**"
+          - "src/Starcloud.App.Ui/**"
+
+"area: bridge":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Starcloud.Bridge/**"
+
+"area: seedmap":
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/Starcloud.SeedMap/**"
+          - "native/**"
+          - "third_party/**"
+
+"area: repo":
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - ".githooks/**"
+          - ".editorconfig"
+          - ".gitattributes"
+          - ".gitmessage"
+          - "CHANGELOG.md"
+          - "CONTRIBUTING.md"
+          - "SECURITY.md"
+          - "docs/GOVERNANCE.md"
+          - "Directory.Build.props"
+          - "Directory.Packages.props"
+          - "global.json"
+          - "NuGet.Config"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "**/*.md"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "Directory.Packages.props"
+          - "NuGet.Config"
+          - "global.json"
+          - "**/packages.lock.json"

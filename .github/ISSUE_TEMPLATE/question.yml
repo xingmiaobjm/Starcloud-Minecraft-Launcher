@@ -1,0 +1,44 @@
+name: 问题与讨论
+description: 使用咨询、设计讨论或文档问题
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先查阅 `README.md`、`CONTRIBUTING.md` 与 `docs/`。安全漏洞请走私密报告，不要公开提交。
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型
+      options:
+        - 使用咨询
+        - 设计讨论
+        - 文档问题
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 问题描述
+      description: 你想解决什么；已经看到的现象或文档原文
+    validations:
+      required: true
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试 / 背景
+      description: 查过的文档、试过的命令与结果、相关版本或平台
+    validations:
+      required: false
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 相关链接
+      description: 文档、Issue、PR、提交或日志链接
+    validations:
+      required: false

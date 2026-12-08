@@ -1,0 +1,21 @@
+name: labeler
+
+# pull_request_target 只读取 PR 的变更文件列表，不 checkout PR 代码。
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Apply path-based labels
+        uses: actions/labeler@v7
+        with:
+          # 手动添加的类型/优先级标签必须保留，不能被自动同步删除。
+          sync-labels: false
