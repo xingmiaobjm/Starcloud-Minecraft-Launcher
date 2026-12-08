@@ -1,0 +1,88 @@
+name: release
+
+# 只从 main 打 tag；tag 必须与 csproj 的 <Version> 一致。
+# 本流水线只创建“草稿” Release：正式发布、附二进制、NuGet 推送需人工确认。
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+      - 'kernel-v[0-9]*.[0-9]*.[0-9]*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate tag format
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^(kernel-)?v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "非法 tag: $GITHUB_REF_NAME（应为 vX.Y.Z 或 kernel-vX.Y.Z，可带预发布后缀）" >&2
+            exit 1
+          fi
+
+      - name: Tag must match project version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" == kernel-v* ]]; then
+            expected="${GITHUB_REF_NAME#kernel-v}"
+            actual=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Starcloud.Kernel/Starcloud.Kernel.csproj | head -n1)
+          else
+            expected="${GITHUB_REF_NAME#v}"
+            actual=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Starcloud.App/Starcloud.App.csproj | head -n1)
+          fi
+          echo "tag=$expected csproj=$actual"
+          if [[ "$expected" != "$actual" ]]; then
+            echo "tag 与 csproj <Version> 不一致，请先在发布 PR 中同步版本号。" >&2
+            exit 1
+          fi
+
+      - name: Restore
+        run: dotnet restore Starcloud.slnx
+
+      - name: Build Release
+        run: dotnet build Starcloud.slnx -c Release --no-restore
+
+      - name: Tests
+        run: |
+          dotnet test tests/Starcloud.Core.Tests/Starcloud.Core.Tests.csproj -c Release --no-build
+          dotnet test tests/Starcloud.App.Tests/Starcloud.App.Tests.csproj -c Release --no-build
+          dotnet test tests/AppServicesKernelScope.Tests/AppServicesKernelScope.Tests.csproj -c Release --no-build
+          dotnet test tests/PluginsPageScope.Tests/PluginsPageScope.Tests.csproj -c Release --no-build
+          dotnet test tests/Starcloud.NovaSettings.Tests/Starcloud.NovaSettings.Tests.csproj -c Release --no-build
+
+  draft-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag

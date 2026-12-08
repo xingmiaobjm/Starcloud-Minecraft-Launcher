@@ -1,0 +1,88 @@
+# GitHub 标签清单（可用于 label-sync 类工具，或在 Issues → Labels 手工创建）
+# 字段：name / color（不带 #）/ description
+# 规则：每个 Issue 至少一个类型标签；跨仓库问题用 area 标签标注归属。
+
+# 类型
+- name: bug
+  color: d73a4a
+  description: 已确认的缺陷
+- name: enhancement
+  color: a2eeef
+  description: 新功能或改进
+- name: documentation
+  color: 0075ca
+  description: 文档补充或修正
+- name: question
+  color: d876e3
+  description: 使用或设计问题
+
+# 流程
+- name: needs-repro
+  color: fbca04
+  description: 等待最小复现
+- name: needs-design
+  color: d4c5f9
+  description: 方案或接口尚未确定
+- name: blocked
+  color: "000000"
+  description: 被外部依赖或决策阻塞
+- name: duplicate
+  color: cfd3d7
+  description: 与已有 Issue 重复
+- name: invalid
+  color: e4e669
+  description: 无效或不属于本仓库范围
+- name: wontfix
+  color: ffffff
+  description: 不计划处理
+
+# 领域
+- name: "area: kernel"
+  color: 1d76db
+  description: Starcloud.Stellaria 内核
+- name: "area: core"
+  color: 1d76db
+  description: 内核之上的共享实现与服务
+- name: "area: app"
+  color: 1d76db
+  description: 桌面 UI 与宿主
+- name: "area: bridge"
+  color: 1d76db
+  description: Bridge 协议与进程
+- name: "area: seedmap"
+  color: 1d76db
+  description: 种子地图
+- name: "area: mobile"
+  color: 1d76db
+  description: Starcloud-Mobile 仓库
+- name: "area: render-plugin"
+  color: 1d76db
+  description: 渲染插件仓库
+- name: "area: repo"
+  color: 1d76db
+  description: CI、模板、发布与仓库治理
+
+# 优先级
+- name: "priority: p0"
+  color: b60205
+  description: 阻断发布，立即处理
+- name: "priority: p1"
+  color: d93f0b
+  description: 本迭代必须完成
+- name: "priority: p2"
+  color: fbca04
+  description: 已排期，可延后
+
+# 其他
+- name: good first issue
+  color: 7057ff
+  description: 适合新贡献者
+- name: help wanted
+  color: 008672
+  description: 寻求社区帮助
+- name: dependencies
+  color: 0366d6
+  description: 依赖升级或依赖问题
+- name: release
+  color: 0e8a16
+  description: 与版本发布相关

@@ -4,7 +4,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "03:00"
+      timezone: Asia/Shanghai
     open-pull-requests-limit: 5
+    # pr-title 只接受 Conventional Commits，Dependabot 默认的 "Bump ..." 会失败。
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - dependencies
     groups:
       nuget:
         patterns:
@@ -14,4 +22,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "03:00"
+      timezone: Asia/Shanghai
     open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - dependencies
+    groups:
+      actions:
+        patterns:
+          - "*"
