@@ -4,12 +4,39 @@
     <TargetFramework>net10.0</TargetFramework>
     <!-- 命名空间保持 Starcloud.Core.Kernel：抽取工程时不改动任何调用点 -->
     <RootNamespace>Starcloud.Core.Kernel</RootNamespace>
-    <AssemblyName>Starcloud.Kernel</AssemblyName>
+    <AssemblyName>Starcloud.Stellaria</AssemblyName>
+
     <!-- 一个内核，桌面 / Bridge / 安卓共用；只依赖 BCL -->
     <IsPackable>true</IsPackable>
-    <PackageId>Starcloud.Kernel</PackageId>
+    <PackageId>Starcloud.Stellaria</PackageId>
     <Version>0.1.0</Version>
-    <Description>Starcloud 最小插件内核：插件描述、依赖解析、服务注册、贡献点、事件总线。无平台依赖。</Description>
+    <Authors>星云创新 (Nebula Innovation)</Authors>
+    <Company>星云创新 (Nebula Innovation)</Company>
+    <Product>Starcloud.Stellaria</Product>
+    <Description>Starcloud.Stellaria（群星框架）：最小插件内核——插件描述、依赖解析、服务注册、贡献点、事件总线与信任裁决。无平台依赖。</Description>
+    <PackageTags>starcloud;stellaria;framework;plugin;plugin-system;dependency-resolution</PackageTags>
+
+    <!-- 仓库与许可（NuGet.org 展示用） -->
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/xingmiaobjm/Starcloud-Minecraft-Launcher.git</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/xingmiaobjm/Starcloud-Minecraft-Launcher</PackageProjectUrl>
+
+    <!-- 包内附带 XML 文档 -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- 公共 API 尚未逐条写 <summary>：不因为缺文档阻断打包 -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!-- 可复现构建 + 符号包 -->
+    <Deterministic>true</Deterministic>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>
