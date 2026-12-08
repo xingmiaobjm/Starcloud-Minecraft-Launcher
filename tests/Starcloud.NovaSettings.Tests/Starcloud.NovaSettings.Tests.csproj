@@ -6,6 +6,7 @@
   </PropertyGroup>
   <!-- Isolated page check: no project references and no parent application build. -->
   <ItemGroup>
+    <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Headless.XUnit"/>
     <PackageReference Include="Avalonia.Themes.Fluent"/>
     <PackageReference Include="Microsoft.NET.Test.Sdk"/>
