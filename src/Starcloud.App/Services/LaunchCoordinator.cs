@@ -96,8 +96,9 @@ public sealed class LaunchCoordinator(AppServices services) : ILaunchCoordinator
             PostLaunchCommand: effective.PostCmd);
 
         IGameSession session;
+        // TryGetAsync 会在「服务与后端」选了提供者时懒激活它（重启后端无需改代码）。
         if (_services.Kernel is { } kernel
-            && kernel.TryGet<IGameLaunchBackend>(out var backend)
+            && await kernel.TryGetAsync<IGameLaunchBackend>(ct: ct).ConfigureAwait(false) is { } backend
             && await backend.CanLaunchAsync(request, ct).ConfigureAwait(false))
         {
             progress.Report("正在调用启动后端…");

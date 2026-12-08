@@ -107,6 +107,25 @@ public sealed class ServiceRegistry : IServiceRegistry
         return null;
     }
 
+    /// <summary>
+    /// 取指定提供者注册的实现（运行期切换提供者用）。
+    /// 没有该提供者的注册时返回 null。
+    /// </summary>
+    public TContract? ResolveFrom<TContract>(string providerId) where TContract : class
+    {
+        lock (_gate)
+        {
+            for (var i = _entries.Count - 1; i >= 0; i--)
+            {
+                var entry = _entries[i];
+                if (entry.Contract != typeof(TContract)) continue;
+                if (!string.Equals(entry.ProviderId, providerId, StringComparison.Ordinal)) continue;
+                return entry.Instance as TContract;
+            }
+        }
+        return null;
+    }
+
     public IReadOnlyList<TContract> GetAll<TContract>() where TContract : class
     {
         lock (_gate)

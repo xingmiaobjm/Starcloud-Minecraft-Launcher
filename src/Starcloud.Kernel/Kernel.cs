@@ -423,6 +423,21 @@ public sealed class KernelHost : IKernel
 
     public T Get<T>() where T : class
     {
+        // 1) 用户在「服务与后端」里显式选了提供者：只认它（运行期切换立即生效）。
+        var selected = SelectedProviderId(typeof(T));
+        if (selected is not null)
+        {
+            if (_services.ResolveFrom<T>(selected) is { } picked) return picked;
+            var runtime = Find(selected);
+            if (runtime is { State: PluginState.Registered })
+                ActivateAsync(selected).GetAwaiter().GetResult();
+            if (_services.ResolveFrom<T>(selected) is { } activated) return activated;
+            throw new KernelException(
+                $"契约 {typeof(T).Name} 的提供者 {selected} 未提供实现" +
+                (runtime is null ? "（插件未登记）" : $"（状态：{runtime.State}）"));
+        }
+
+        // 2) 未选择：按注册表优先级取；没有就先懒激活唯一提供者。
         if (_services.TryGet<T>(out var service)) return service;
         if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
         {
@@ -435,6 +450,19 @@ public sealed class KernelHost : IKernel
 
     public async Task<T> GetAsync<T>(CancellationToken ct = default) where T : class
     {
+        var selected = SelectedProviderId(typeof(T));
+        if (selected is not null)
+        {
+            if (_services.ResolveFrom<T>(selected) is { } picked) return picked;
+            var runtime = Find(selected);
+            if (runtime is { State: PluginState.Registered })
+                await ActivateAsync(selected, ct).ConfigureAwait(false);
+            if (_services.ResolveFrom<T>(selected) is { } activated) return activated;
+            throw new KernelException(
+                $"契约 {typeof(T).Name} 的提供者 {selected} 未提供实现" +
+                (runtime is null ? "（插件未登记）" : $"（状态：{runtime.State}）"));
+        }
+
         if (_services.TryGet<T>(out var service)) return service;
         if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
         {
@@ -445,11 +473,31 @@ public sealed class KernelHost : IKernel
             (ProviderOf(typeof(T)) is { } p ? $"（{p.Descriptor.Id} 状态：{p.State}）" : ""));
     }
 
-    public bool TryGet<T>(out T? service) where T : class => _services.TryGet(out service);
+    public bool TryGet<T>(out T? service) where T : class
+    {
+        var selected = SelectedProviderId(typeof(T));
+        if (selected is not null)
+        {
+            service = _services.ResolveFrom<T>(selected);
+            return service is not null;
+        }
+        return _services.TryGet(out service);
+    }
 
     public async Task<T?> TryGetAsync<T>(bool activateIfNeeded = true,
         CancellationToken ct = default) where T : class
     {
+        var selected = SelectedProviderId(typeof(T));
+        if (selected is not null)
+        {
+            if (_services.ResolveFrom<T>(selected) is { } picked) return picked;
+            if (!activateIfNeeded) return null;
+            var runtime = Find(selected);
+            if (runtime is { State: PluginState.Registered })
+                await ActivateAsync(selected, ct).ConfigureAwait(false);
+            return _services.ResolveFrom<T>(selected);
+        }
+
         if (_services.TryGet<T>(out var service)) return service;
         if (!activateIfNeeded) return null;
         if (ProviderOf(typeof(T)) is { State: PluginState.Registered } provider)
@@ -479,6 +527,10 @@ public sealed class KernelHost : IKernel
 
     public PluginRuntime? ProviderOf(Type contract)
     {
+        // 显式选择优先：设置页切了提供者，诊断/懒激活都要看它。
+        if (SelectedProviderId(contract) is { } selected)
+            return Find(selected);
+
         // 已注册服务时，和服务注册表"当前会赢"的实现保持一致；
         // 还没注册（懒激活前）则退回"最后登记的那个提供者"。
         if (_services.Resolve(contract) is { } winner)
@@ -489,6 +541,27 @@ public sealed class KernelHost : IKernel
         lock (_gate)
             return _plugins.LastOrDefault(p =>
                 p.State == PluginState.Registered && p.Descriptor.Provides.Contains(contract));
+    }
+
+    /// <summary>
+    /// 某契约的显式提供者选择（插件 id）。
+    /// 键支持三种写法：契约别名（host.fs）、契约类型全名、插件页传入的 FullName。
+    /// </summary>
+    internal string? SelectedProviderId(Type contract)
+    {
+        lock (_gate)
+        {
+            if (contract.FullName is { Length: > 0 } fullName &&
+                _providers.TryGetValue(fullName, out var byFullName))
+                return byFullName;
+
+            foreach (var (alias, type) in _aliases)
+            {
+                if (type == contract && _providers.TryGetValue(alias, out var byAlias))
+                    return byAlias;
+            }
+        }
+        return null;
     }
 
     private IReadOnlyList<PluginRuntime> SelectableProviders()
