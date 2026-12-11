@@ -6,6 +6,7 @@ namespace Starcloud.Core.Application.Services;
 /// <summary>
 /// 下载详情页的安装用例适配器：原版 → Java 判定 → 加载器 → 实例挂接。
 /// 页面只提交 VersionInstallRequest，不再直接调用具体安装服务。
+/// 每次安装都登记到调度中心（可在任务面板看到阶段/进度，并支持取消）。
 /// </summary>
 public sealed class VersionInstallCoordinator(
     Func<LauncherSettings> settings,
@@ -38,13 +39,31 @@ public sealed class VersionInstallCoordinator(
                 : mcVersion
             : request.InstanceId!;
 
-        await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, progress, ct);
+        var task = TaskCenterService.Instance.Begin($"安装版本 {instanceId}");
+        task.CanCancel = true;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
+        var tracked = new TaskCenterProgress(task, progress);
+        try
+        {
+            await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, tracked, linked.Token);
 
-        string? loaderId = null;
-        if (request.Loader is { } loader)
-            loaderId = (await InstallLoaderAsync(mcVersion, loader, instanceId, progress, ct)).LoaderId;
+            string? loaderId = null;
+            if (request.Loader is { } loader)
+                loaderId = (await InstallLoaderCoreAsync(mcVersion, loader, instanceId, tracked, linked.Token)).LoaderId;
 
-        return new VersionInstallResult(instanceId, loaderId);
+            TaskCenterService.Instance.Complete(task, $"版本 {instanceId} 已就绪");
+            return new VersionInstallResult(instanceId, loaderId);
+        }
+        catch (OperationCanceledException)
+        {
+            TaskCenterService.Instance.Cancel(task);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            TaskCenterService.Instance.Fail(task, ex.Message);
+            throw;
+        }
     }
 
     public async Task<VersionInstallResult> InstallLoaderAsync(
@@ -53,6 +72,35 @@ public sealed class VersionInstallCoordinator(
         string? targetInstanceId = null,
         IProgress<BatchProgress>? progress = null,
         CancellationToken ct = default)
+    {
+        var task = TaskCenterService.Instance.Begin($"安装加载器 {loader.Kind} {loader.Version}");
+        task.CanCancel = true;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
+        var tracked = new TaskCenterProgress(task, progress);
+        try
+        {
+            var result = await InstallLoaderCoreAsync(mcVersion, loader, targetInstanceId, tracked, linked.Token);
+            TaskCenterService.Instance.Complete(task, $"{loader.Kind} {loader.Version} 已就绪");
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            TaskCenterService.Instance.Cancel(task);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            TaskCenterService.Instance.Fail(task, ex.Message);
+            throw;
+        }
+    }
+
+    private async Task<VersionInstallResult> InstallLoaderCoreAsync(
+        string mcVersion,
+        LoaderSelection loader,
+        string? targetInstanceId,
+        IProgress<BatchProgress>? progress,
+        CancellationToken ct)
     {
         var current = settings();
         var dotMc = current.DotMinecraft;

@@ -127,32 +127,13 @@ public static partial class Program
                     ?? throw new Exception("该模组没有可用更新");
                 Emit(stdout, "content.progress",
                     new { projectId = "", stage = $"下载 {update.LatestFileName}" });
-                var entry = await _contentLibrary.DownloadAndAdoptAsync(
-                    "mod", update.LatestUrl, update.LatestFileName, update.LatestSha1,
-                    new LibraryAdoptInfo(
-                        Path.GetFileNameWithoutExtension(update.LatestFileName),
-                        null, null, null, null, update.LatestVersion,
-                        new List<string>(), new List<string>(), null,
-                        ContentSourceIds.Modrinth));
-                var newPath = await _contentLibrary.InstallToVersionAsync(entry, versionId);
-                // 原本停用的模组更新后保持停用。
-                if (fileName.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase) &&
-                    !newPath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
-                {
-                    var disabledPath = newPath + ".disabled";
-                    File.Move(newPath, disabledPath, overwrite: true);
-                    newPath = disabledPath;
-                }
-                if (!string.Equals(newPath, oldPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    try { File.Delete(oldPath); } catch { /* 占用中则保留旧文件 */ }
-                }
+                var installed = await _contentLibrary.InstallUpdateAsync(versionId, oldPath, update);
                 return new
                 {
                     ok = true,
-                    fileName = Path.GetFileName(newPath),
+                    fileName = Path.GetFileName(installed.NewPath),
                     oldFileName = fileName,
-                    latestVersion = update.LatestVersion,
+                    latestVersion = installed.LatestVersion,
                 };
             }
 

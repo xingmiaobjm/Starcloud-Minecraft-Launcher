@@ -593,6 +593,39 @@ public class ModPackTests
         finally { Directory.Delete(root, true); }
     }
 
+    [Fact]
+    public async Task 安装_packwiz包_落位包内文件并跳过元数据()
+    {
+        var root = NewTempDir();
+        try
+        {
+            var packPath = Path.Combine(root, "packwiz.zip");
+            WriteZip(packPath, new()
+            {
+                ["pack.toml"] = "name = \"示例整合包\"\nversion = \"1.2.0\"\n\n[versions]\nminecraft = \"1.20.1\"\nfabric = \"0.15.7\"\n",
+                ["index.toml"] = "[[files]]\nfile = \"mods/example.pw.toml\"\n",
+                ["mods/example.pw.toml"] = "name = \"Example\"\n[download]\nurl = \"\"\n",
+                ["config/example.toml"] = "hello",
+            });
+
+            var info = PackwizPackInstaller.ReadPackageInfo(packPath);
+            Assert.Equal("示例整合包", info.Name);
+            Assert.Equal("1.20.1", info.GameVersion);
+            Assert.Equal("0.15.7", info.Dependencies["fabric-loader"]);
+            Assert.Equal(1, info.ContentFileCount);
+
+            var dest = Path.Combine(root, "instance");
+            var result = await PackwizPackInstaller.InstallAsync(
+                packPath, "", dest, new DownloadService(() => new LauncherSettings()), null, CancellationToken.None);
+            Assert.Equal("1.20.1", result.GameVersion);
+            Assert.True(File.Exists(Path.Combine(dest, "config", "example.toml")));
+            Assert.False(File.Exists(Path.Combine(dest, "pack.toml")));
+            Assert.False(File.Exists(Path.Combine(dest, "index.toml")));
+            Assert.False(File.Exists(Path.Combine(dest, "mods", "example.pw.toml")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     private static string NewTempDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), "starcloud-pack-" + Guid.NewGuid().ToString("N"));

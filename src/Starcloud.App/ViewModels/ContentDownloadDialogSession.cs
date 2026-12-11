@@ -10,8 +10,7 @@ namespace Starcloud.App.ViewModels;
 /// <summary>Content-dialog operations over the preserved Core services. No UI or synthetic completion.</summary>
 public sealed class ContentDownloadDialogSession : IContentDownloadSession
 {
-    // ContentLibraryService holds its index in memory; share one instance across dialog sessions.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AppServices, ContentLibraryService> Libraries = new();
+    // ContentLibraryService 由 AppServices 共享（索引在内存中，多个实例并存会互相覆盖）。
     private static readonly SemaphoreSlim LibraryWrites = new(1, 1);
     private readonly AppServices _services;
     private readonly string _root;
@@ -56,7 +55,7 @@ public sealed class ContentDownloadDialogSession : IContentDownloadSession
         MinecraftVersion = GameVersionFilter.OrNull(mcVersion) ?? GameVersionFilter.OrNull(detected.McVersion);
         Mods = new ModrinthService(services.Download, services.ResourceCache);
         Curse = new CurseForgeService(services.Download, () => services.Settings, services.ResourceCache);
-        Library = Libraries.GetValue(services, s => new ContentLibraryService(s.Download, Mods, s.Manifest, () => s.Settings));
+        Library = services.ContentLibrary;
     }
 
     // List<string> 不满足接口的只读属性签名；显式实现避免把可变集合暴露给窗口。

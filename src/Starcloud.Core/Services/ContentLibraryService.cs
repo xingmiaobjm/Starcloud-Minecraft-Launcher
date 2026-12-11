@@ -83,6 +83,9 @@ public sealed record ModrinthIdentity(string ProjectId, string VersionId, string
 public sealed record UpdateCheckResult(string FileName, string CurrentVersion, string LatestVersion,
     string LatestFileName, string LatestUrl, string? LatestSha1);
 
+/// <summary>更新安装结果（旧文件可能因占用而保留，由调用方提示）</summary>
+public sealed record UpdateInstallResult(string OldPath, string NewPath, string LatestVersion);
+
 /// <summary>依赖检查结果</summary>
 public sealed record DependencyReport(List<MissingDependency> Required, List<ModrinthDependency> Optional,
     List<string> IncompatiblePresent);
@@ -422,6 +425,39 @@ public sealed class ContentLibraryService
         return new UpdateCheckResult(
             Path.GetFileName(filePath), identity.VersionNumber, latest.VersionNumber,
             file.Filename, file.Url, file.Sha1);
+    }
+
+    /// <summary>
+    /// 下载检查到的更新并替换版本实例内的旧文件。
+    /// 原本停用的模组更新后保持停用；旧文件仅在路径不同时删除，占用中则保留。
+    /// </summary>
+    public async Task<UpdateInstallResult> InstallUpdateAsync(
+        string versionId, string oldFilePath, UpdateCheckResult update, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        if (!File.Exists(oldFilePath)) throw new FileNotFoundException("要更新的文件不存在。", oldFilePath);
+        if (GameSessionGuard.IsAnyGameAlive(_settings().DotMinecraft))
+            throw new InvalidOperationException("游戏正在运行，请关闭后再更新模组。");
+        var wasDisabled = oldFilePath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+        var entry = await DownloadAndAdoptAsync(
+            "mod", update.LatestUrl, update.LatestFileName, update.LatestSha1,
+            new LibraryAdoptInfo(
+                Path.GetFileNameWithoutExtension(update.LatestFileName),
+                null, null, null, null, update.LatestVersion,
+                new List<string>(), new List<string>(), null,
+                ContentSourceIds.Modrinth), ct);
+        var newPath = await InstallToVersionAsync(entry, versionId, ct);
+        if (wasDisabled && !newPath.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            var disabledPath = newPath + ".disabled";
+            File.Move(newPath, disabledPath, overwrite: true);
+            newPath = disabledPath;
+        }
+        if (!PlatformInfo.PathComparer.Equals(newPath, oldFilePath))
+        {
+            try { File.Delete(oldFilePath); } catch { /* 占用中则保留旧文件，由调用方提示 */ }
+        }
+        return new UpdateInstallResult(oldFilePath, newPath, update.LatestVersion);
     }
 
     /// <summary>

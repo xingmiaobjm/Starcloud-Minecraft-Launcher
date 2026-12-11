@@ -113,9 +113,9 @@ public partial class ContentDownloadDialog : ThemedDialog
         Title = kind switch { "resourcepack" => "下载 资源包", "shader" => "下载 光影包", "modpack" => "安装 整合包", "datapack" => "下载数据包", _ => "下载 Mod" };
         CloseButtonText = "关闭";
         UpdateSourceChips();
-        DlTarget.Text = kind == "modpack" ? "安装方式：创建新的游戏版本"
-            : string.IsNullOrWhiteSpace(versionId) ? "未选择安装目标：请先在首页选择游戏版本"
-            : $"安装目标：{versionId} → {(kind == "datapack" ? "saves/<存档>/datapacks" : InstanceLayout.ContentDirFor(kind))}/";
+        DlTarget.Text = kind == "modpack" ? "安装方式：创建新的游戏版本（右键文件可仅下载到资源库）"
+            : string.IsNullOrWhiteSpace(versionId) ? "未选择安装目标：请在首页选择游戏版本，或右键文件仅下载到资源库"
+            : $"安装目标：{versionId} → {(kind == "datapack" ? "saves/<存档>/datapacks" : InstanceLayout.ContentDirFor(kind))}/（右键文件可仅入库）";
         Opened += async (_, _) =>
         {
             // Fit smaller displays without changing the original wide project/version layout.
@@ -351,7 +351,20 @@ public partial class ContentDownloadDialog : ThemedDialog
         };
         var save = new MenuItem { Header = "另存为…", IsEnabled = file is not null };
         save.Click += async (_, _) => { if (file is not null) await RunOperationAsync(ct => SaveAsAsync(version, file, ct)); };
-        row.ContextMenu = new ContextMenu { ItemsSource = new[] { save } };
+        var libraryOnly = new MenuItem { Header = "仅下载到资源库", IsEnabled = file is not null };
+        libraryOnly.Click += async (_, _) =>
+        {
+            if (file is null) return;
+            await RunOperationAsync(async ct =>
+            {
+                ContentDownloadDialogSession.ValidateFile(file);
+                Info($"正在下载并校验：{file.Filename}…");
+                var entry = await _session!.DownloadAsync(hit, version, file, _kind, ct);
+                ct.ThrowIfCancellationRequested();
+                Info($"已存入资源库：{entry.FileName}（未安装到实例）");
+            });
+        };
+        row.ContextMenu = new ContextMenu { ItemsSource = new[] { save, libraryOnly } };
         return row;
     }
 
