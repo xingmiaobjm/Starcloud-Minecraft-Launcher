@@ -256,6 +256,46 @@ public sealed class FriendsPageWorkspace : ObservableObject, IDisposable
         finally { if (IsCurrent(session, token)) IsWriting = false; }
     }
 
+    /// <summary>标记已读只由显式操作触发；选择会话、读取历史都不会改动未读状态。</summary>
+    public async Task<bool> MarkReadAsync(FriendsConversationRow row)
+    {
+        SynchronizeSession();
+        if (row.Friend is not { } friend || IsWriting || _activeSession is not { } session) return false;
+        var token = _lifetime.Token;
+        IsWriting = true; Error = null; Status = null;
+        try
+        {
+            var updated = await _client(session).MarkReadAsync(friend.UserId, token);
+            if (!IsCurrent(session, token)) return false;
+            Status = updated > 0 ? $"已将 {updated} 条消息标记为已读。" : "没有未读消息。";
+            await RefreshAsync();
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex) { if (IsCurrent(session, token)) Error = $"标记已读失败：{ex.Message}"; return false; }
+        finally { if (IsCurrent(session, token)) IsWriting = false; }
+    }
+
+    public async Task<bool> RemoveFriendAsync(FriendsConversationRow row)
+    {
+        SynchronizeSession();
+        if (row.Friend is not { } friend || IsWriting || _activeSession is not { } session) return false;
+        var token = _lifetime.Token;
+        IsWriting = true; Error = null; Status = null;
+        try
+        {
+            await _client(session).RemoveFriendAsync(friend.UserId, token);
+            if (!IsCurrent(session, token)) return false;
+            if (_selected == row) await SelectAsync(null);
+            Status = $"已删除好友：{row.Name}";
+            await RefreshAsync();
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex) { if (IsCurrent(session, token)) Error = $"删除好友失败：{ex.Message}"; return false; }
+        finally { if (IsCurrent(session, token)) IsWriting = false; }
+    }
+
     public async Task<bool> AddAsync(FriendSearchResult target)
     {
         SynchronizeSession();
@@ -316,9 +356,10 @@ public sealed class FriendsPageWorkspace : ObservableObject, IDisposable
     }
     public void Dispose() { Pause(); _lifetime.Dispose(); }
     private void NotifyCounts() { OnPropertyChanged(nameof(FriendCountText)); OnPropertyChanged(nameof(HasNoFriends)); }
+    public bool HasFriendSelected => _selected?.Friend is not null;
     private void NotifySelection()
     {
-        foreach (var name in new[] { nameof(Selected), nameof(HasConversation), nameof(ShowRequests), nameof(ShowInvites), nameof(ShowWatermark), nameof(ChatName), nameof(ChatId), nameof(ChatInitial), nameof(CanSend), nameof(CanLoadOlder) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(Selected), nameof(HasConversation), nameof(ShowRequests), nameof(ShowInvites), nameof(ShowWatermark), nameof(ChatName), nameof(ChatId), nameof(ChatInitial), nameof(CanSend), nameof(CanLoadOlder), nameof(HasFriendSelected) }) OnPropertyChanged(name);
     }
 }
 

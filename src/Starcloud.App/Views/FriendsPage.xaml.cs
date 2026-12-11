@@ -1,11 +1,14 @@
 using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.Shell;
+using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
@@ -102,6 +105,28 @@ public partial class FriendsPage : UserControl
             if (ReferenceEquals(selected, _model.Selected) && input.Text == draft) input.Text = "";
             Find<ScrollViewer>("MessageScroll").ScrollToEnd();
         }
+    }
+    private async void MarkRead_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_model.Selected is { Friend: not null } row) await _model.MarkReadAsync(row);
+    }
+    private async void RemoveFriend_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_model.Selected is not { Friend: not null } row) return;
+        if (!await ConfirmAsync("删除好友", $"确定要删除好友「{row.Name}」吗？\n删除后好友关系解除，聊天记录不再显示。此操作不可撤销。", "删除", true)) return;
+        await _model.RemoveFriendAsync(row);
+    }
+    private async Task<bool> ConfirmAsync(string title, string message, string primary, bool destructive = false)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            throw new InvalidOperationException("当前页面没有可用于确认操作的窗口。");
+        var dialog = new ThemedDialog
+        {
+            Title = title, PrimaryButtonText = primary, CloseButtonText = "取消",
+            DefaultButton = destructive ? DialogButton.Close : DialogButton.Primary,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, Margin = new Thickness(24) }
+        };
+        return await dialog.ShowAsync(owner) == DialogResult.Primary;
     }
     private async void AcceptRequest_Click(object? sender, RoutedEventArgs e)
     {

@@ -79,17 +79,42 @@ public static class VersionVisibility
         return hidden;
     }
 
+    /// <summary>返回用户主动隐藏的版本 id 集合（版本档案 hidden=true）。</summary>
+    public static HashSet<string> ResolveUserHidden(string dotMinecraft, IEnumerable<string> installedIds)
+    {
+        var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var store = new InstanceSettingsStore(dotMinecraft);
+            foreach (var id in installedIds)
+                if (store.Get(id).Hidden) hidden.Add(id);
+        }
+        catch
+        {
+            // 档案读不出来就不隐藏，避免列表异常为空
+        }
+        return hidden;
+    }
+
     /// <summary>
-    /// 过滤安装列表：隐藏依赖版本；若全被隐藏（只剩依赖）则原样返回，避免列表空白。
+    /// 过滤安装列表：隐藏依赖版本与用户主动隐藏的版本；若依赖隐藏导致列表空白则原样返回。
+    /// <paramref name="includeHidden"/> 为 true 时显示用户隐藏的版本（依赖版本仍隐藏）。
     /// </summary>
     public static List<InstalledVersionInfo> Filter(string dotMinecraft,
-        IReadOnlyList<InstalledVersionInfo> installed)
+        IReadOnlyList<InstalledVersionInfo> installed, bool includeHidden = false)
     {
         if (installed.Count == 0) return installed.ToList();
         var hidden = ResolveHidden(dotMinecraft);
+        var userHidden = includeHidden
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : ResolveUserHidden(dotMinecraft, installed.Select(v => v.Id));
+        hidden.UnionWith(userHidden);
         if (hidden.Count == 0) return installed.ToList();
         var visible = installed.Where(v => !hidden.Contains(v.Id)).ToList();
-        return visible.Count > 0 ? visible : installed.ToList();
+        // 兜底只针对「依赖」隐藏；用户主动隐藏全部版本时保持为空，由「显示已隐藏」开关恢复。
+        if (visible.Count == 0 && userHidden.Count < installed.Count)
+            visible = installed.Where(v => !userHidden.Contains(v.Id)).ToList();
+        return visible;
     }
 
     /// <summary>

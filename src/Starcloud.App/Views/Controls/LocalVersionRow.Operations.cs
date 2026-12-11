@@ -26,6 +26,12 @@ public partial class LocalVersionRow
         if (DataContext is LocalVersionItem item) await CopyVersionAsync(this, item);
     }
 
+    private async void Hide_Click(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (DataContext is LocalVersionItem item) await State.SetVersionHiddenAsync(item, !item.Hidden);
+    }
+
     internal static Task<string?> RenameVersionAsync(Control owner, LocalVersionItem item, Func<bool>? isCurrent = null) =>
         OperateVersionAsync(owner, item, copy: false, isCurrent);
 

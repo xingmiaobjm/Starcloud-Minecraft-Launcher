@@ -24,7 +24,7 @@ public partial class VersionDetailPage
         if (_autoSaveInitialized) return;
         _autoSaveInitialized = true;
         // 环境变量区已改为动态行（EnvironmentPanel + Env_TextChanged 自带 QueueAutoSave），不再有 EnvironmentInput。
-        foreach (var name in new[] { "CategoryInput", "NoteInput", "ServerInput",
+        foreach (var name in new[] { "CategoryInput", "NoteInput", "ServerInput", "GameDirectoryInput",
                      "PreCommandInput", "PostCommandInput", "JvmArgumentsInput", "GameArgumentsInput" })
             Named<TextBox>(name).PropertyChanged += AutoSaveInputChanged;
         foreach (var name in new[] { "IsolationInput", "MemoryModeInput", "JavaModeInput", "WindowModeInput", "FullscreenInput", "LanguageInput" })
@@ -202,7 +202,7 @@ public partial class VersionDetailPage
                 // Patch only editor-owned fields; do not restore the UI from a stale profile.
                 edit.ApplyTo(_profile!);
                 _settings = _services.Settings;
-                var root = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(_profile!, _settings));
+                var root = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(_profile!, _settings), _profile!);
                 if (!PlatformInfo.PathComparer.Equals(root, _gameRoot))
                 {
                     CancelContent();

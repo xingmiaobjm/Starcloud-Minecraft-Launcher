@@ -24,6 +24,8 @@ public sealed class LauncherViewModel : ObservableObject
     private bool _isLaunching;
     private bool _isWorking;
     private bool _initialized;
+    private bool _showHiddenVersions;
+    private int _hiddenVersionCount;
     private string _directory = "";
     private string _searchText = "";
     private string _category = "全部";
@@ -128,8 +130,23 @@ public sealed class LauncherViewModel : ObservableObject
     public bool HomeIsEmpty => IsInitialized && !IsRefreshing && HomeVersions.Count == 0;
     public bool VersionsIsEmpty => IsInitialized && !IsRefreshing && FilteredVersions.Count == 0;
     public string HomeEmptyTitle => _installed.Count == 0 ? "还没有已安装的版本" : $"还没有{(_homeMode == "pinned" ? "置顶" : "收藏")}版本";
-    public string VersionsEmptyTitle => _installed.Count == 0 ? "还没有已安装的版本" : "没有匹配的版本";
-    public string VersionsEmptyHint => _installed.Count == 0 ? "选择游戏目录，或前往下载页安装 Minecraft。" : "试试调整搜索内容或分类筛选。";
+    public string VersionsEmptyTitle => _installed.Count == 0
+        ? _hiddenVersionCount > 0 ? "没有可显示的版本" : "还没有已安装的版本"
+        : "没有匹配的版本";
+    public string VersionsEmptyHint => _installed.Count == 0
+        ? _hiddenVersionCount > 0
+            ? "所有版本都被隐藏了。勾选上方「显示已隐藏」即可恢复。"
+            : "选择游戏目录，或前往下载页安装 Minecraft。"
+        : "试试调整搜索内容或分类筛选。";
+    public bool ShowHiddenVersions
+    {
+        get => _showHiddenVersions;
+        set
+        {
+            if (!SetProperty(ref _showHiddenVersions, value) || _restoring || !IsInitialized) return;
+            _ = PersistShowHiddenAsync(value);
+        }
+    }
     public string? ErrorText { get => _errorText; private set { if (SetProperty(ref _errorText, value)) OnPropertyChanged(nameof(HasError)); } }
     public bool HasError => !string.IsNullOrEmpty(ErrorText);
     public string? StatusText { get => _statusText; private set { if (SetProperty(ref _statusText, value)) OnPropertyChanged(nameof(HasStatus)); } }
@@ -225,6 +242,8 @@ public sealed class LauncherViewModel : ObservableObject
                 _directory = snapshot.Directory;
                 _knownDirectories = snapshot.Directories;
                 _installed = snapshot.Versions;
+                _showHiddenVersions = snapshot.ShowHiddenVersions;
+                _hiddenVersionCount = snapshot.UserHiddenVersionCount;
                 _accounts = snapshot.Accounts;
                 _homeMode = snapshot.HomeMode;
                 _accountMode = snapshot.AccountMode;
@@ -235,6 +254,7 @@ public sealed class LauncherViewModel : ObservableObject
                 OnPropertyChanged(nameof(Directory));
                 OnPropertyChanged(nameof(KnownDirectories));
                 OnPropertyChanged(nameof(InstalledVersions));
+                OnPropertyChanged(nameof(ShowHiddenVersions));
                 OnPropertyChanged(nameof(Categories));
                 OnPropertyChanged(nameof(SelectedCategory));
                 OnPropertyChanged(nameof(HomeTitle));
@@ -249,6 +269,33 @@ public sealed class LauncherViewModel : ObservableObject
         }
         catch (Exception ex) { ErrorText = $"读取启动器数据失败：{ex.Message}"; }
         finally { IsRefreshing = false; NotifyEmpty(); }
+    }
+
+    private async Task PersistShowHiddenAsync(bool value)
+    {
+        try
+        {
+            await _settingsStore.UpdateAsync(settings => settings.ShowHiddenVersions = value);
+            await RefreshAsync();
+        }
+        catch (Exception error) { ErrorText = $"保存「显示已隐藏」设置失败：{error.Message}"; }
+    }
+
+    /// <summary>隐藏或取消隐藏一个版本（写版本档案，不改动磁盘内容）。</summary>
+    public async Task SetVersionHiddenAsync(LocalVersionItem item, bool hidden)
+    {
+        if (IsBusy || !IsInitialized) return;
+        IsWorking = true;
+        try
+        {
+            await _versionManagement.UpdateProfileAsync(item, profile => profile.Hidden = hidden);
+            await RefreshAsync();
+            StatusText = hidden
+                ? $"已隐藏「{item.Id}」；勾选版本页的「显示已隐藏」可恢复。"
+                : $"已取消隐藏「{item.Id}」。";
+        }
+        catch (Exception error) { ErrorText = $"{(hidden ? "隐藏" : "取消隐藏")}版本失败：{error.Message}"; }
+        finally { IsWorking = false; }
     }
 
     public async Task ChangeDirectoryAsync(string path)

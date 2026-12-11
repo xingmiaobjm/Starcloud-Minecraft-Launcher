@@ -89,6 +89,66 @@ public sealed class VersionDetailContentDeletionTests
         Assert.True(File.Exists(local.Path));
     }
 
+    [Fact]
+    public void Datapacks_are_read_per_world_and_mutations_stay_inside_the_world()
+    {
+        using var f = new Fixture();
+        var saves = Path.Combine(f.GameRoot, "saves");
+        var datapacks = Path.Combine(saves, "World", "datapacks");
+        Directory.CreateDirectory(datapacks);
+        File.WriteAllText(Path.Combine(datapacks, "pack.zip"), "enabled pack");
+        File.WriteAllText(Path.Combine(datapacks, "off.zip.disabled"), "disabled pack");
+        File.WriteAllText(Path.Combine(datapacks, "readme.txt"), "ignored");
+        File.WriteAllText(Path.Combine(saves, "loose.zip"), "not a world");
+        var other = Path.Combine(saves, "Other", "datapacks");
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Combine(other, "other.zip"), "other world");
+        File.WriteAllText(Path.Combine(saves, "Other", "level.dat"), "keep world");
+
+        var entries = VersionDetailContent.Read(f.GameRoot, VersionDetailContent.Datapacks);
+        Assert.Equal(3, entries.Count);
+        Assert.All(entries, entry => Assert.StartsWith("世界 ", entry.Detail));
+        var pack = entries.Single(entry => entry.Name == "pack.zip");
+        Assert.Contains("世界 World", pack.Detail);
+        Assert.False(pack.Disabled);
+        Assert.True(pack.CanToggle);
+        var off = entries.Single(entry => entry.Name == "off.zip.disabled");
+        Assert.True(off.Disabled);
+        Assert.Contains("已停用", off.Detail);
+        var opened = VersionDetailContent.OpenDirectoryFor(f.GameRoot, VersionDetailContent.Datapacks);
+        Assert.Equal("datapacks", Path.GetFileName(opened));
+        Assert.StartsWith(saves, opened);
+
+        var disabledPath = VersionDetailContent.Toggle(f.Item, f.Settings, f.GameRoot, VersionDetailContent.Datapacks, pack);
+        Assert.Equal(pack.Path + ".disabled", disabledPath);
+        Assert.True(File.Exists(disabledPath));
+        var enabledPath = VersionDetailContent.Toggle(f.Item, f.Settings, f.GameRoot, VersionDetailContent.Datapacks, off);
+        Assert.Equal(off.Path[..^9], enabledPath);
+        Assert.True(File.Exists(enabledPath));
+
+        var refreshed = VersionDetailContent.Read(f.GameRoot, VersionDetailContent.Datapacks).Single(entry => entry.Name == "pack.zip.disabled");
+        Assert.True(refreshed.Disabled);
+        f.Delete(refreshed, VersionDetailContent.Datapacks);
+        Assert.False(File.Exists(refreshed.Path));
+        Assert.True(File.Exists(Path.Combine(other, "other.zip")));
+        Assert.True(File.Exists(Path.Combine(saves, "Other", "level.dat")));
+
+        // Only saves/<world>/datapacks is a valid target: loose zips, saves/datapacks and nested worlds are rejected.
+        var loose = Entry(Path.Combine(saves, "loose.zip"));
+        Assert.Throws<InvalidOperationException>(() => f.Delete(loose, VersionDetailContent.Datapacks));
+        Assert.True(File.Exists(loose.Path));
+        var savesDatapacks = Path.Combine(saves, "datapacks");
+        Directory.CreateDirectory(savesDatapacks);
+        File.WriteAllText(Path.Combine(savesDatapacks, "root.zip"), "root");
+        Assert.Throws<InvalidOperationException>(() => f.Delete(Entry(Path.Combine(savesDatapacks, "root.zip")), VersionDetailContent.Datapacks));
+        Assert.True(File.Exists(Path.Combine(savesDatapacks, "root.zip")));
+        var nested = Path.Combine(saves, "Group", "World", "datapacks");
+        Directory.CreateDirectory(nested);
+        File.WriteAllText(Path.Combine(nested, "nested.zip"), "nested");
+        Assert.Throws<InvalidOperationException>(() => f.Delete(Entry(Path.Combine(nested, "nested.zip")), VersionDetailContent.Datapacks));
+        Assert.True(File.Exists(Path.Combine(nested, "nested.zip")));
+    }
+
     [Theory]
     [InlineData("size")]
     [InlineData("timestamp")]

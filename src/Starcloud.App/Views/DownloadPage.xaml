@@ -294,6 +294,38 @@
                   </StackPanel>
                 </Expander>
 
+                <Expander x:Name="LegacyFabricExpander" Classes="loaderExpander" IsExpanded="False" IsVisible="False">
+                  <Expander.Header>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Image Source="avares://Starcloud.App/Assets/MC-Icons/fabric.png" Width="20" Height="20" Stretch="Uniform"/>
+                        <TextBlock Text="Legacy Fabric" FontWeight="Medium" VerticalAlignment="Center"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" x:Name="LegacyFabricStatus" Text="获取中…" FontSize="12" VerticalAlignment="Center" Classes="secondary"/>
+                    </Grid>
+                  </Expander.Header>
+                  <StackPanel Spacing="8" Margin="0,8,0,2">
+                    <Button x:Name="LegacyFabricRecommended" Classes="loaderRecommended" Tag="legacyfabric" Click="LoaderRecommended_Click">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="2"><TextBlock x:Name="LegacyFabricRecommendedVersion" FontWeight="Medium"/><TextBlock x:Name="LegacyFabricRecommendedNote" FontSize="11" Classes="secondary"/></StackPanel>
+                        <Border Grid.Column="1" x:Name="LegacyFabricRecommendedBadge" Background="#E7F6EC" CornerRadius="4" Padding="7,2" VerticalAlignment="Center"><TextBlock x:Name="LegacyFabricRecommendedBadgeText" Text="推荐" FontSize="11" Foreground="#1F7A45"/></Border>
+                      </Grid>
+                    </Button>
+                    <TextBlock x:Name="LegacyFabricCountText" Text="全部版本 (0)" FontSize="12" FontWeight="Medium" Classes="secondary" Margin="4,0,0,0"/>
+                    <ListBox x:Name="LegacyFabricBuildList" Classes="loaderBuilds" MaxHeight="280" Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                      <ListBox.ItemTemplate><DataTemplate x:DataType="vm:LoaderBuildRow">
+                        <Button Classes="loaderBuild" Tag="{Binding}" Click="LoaderBuild_Click">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <StackPanel Spacing="2"><TextBlock Text="{Binding Version}" FontWeight="Medium"/><TextBlock Text="{Binding Sub}" FontSize="11" Classes="secondary"/></StackPanel>
+                            <Border Grid.Column="1" IsVisible="{Binding Selected}" Background="{DynamicResource AppAccentBrush}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center"><TextBlock Text="已选" FontSize="11" Foreground="#2B2300"/></Border>
+                          </Grid>
+                        </Button>
+                      </DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="LegacyFabricEmptyText" Text="暂无可用构建" IsVisible="False" FontSize="12" Classes="secondary" Margin="4,0,0,0"/>
+                  </StackPanel>
+                </Expander>
+
                 <Border Background="#F4F4F4" CornerRadius="8" Padding="14,12" Opacity="0.65">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                     <Image Source="avares://Starcloud.App/Assets/MC-Icons/natural_grass_block.png" Width="20" Height="20" Stretch="Uniform"/>

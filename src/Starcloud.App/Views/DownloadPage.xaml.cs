@@ -18,7 +18,7 @@ namespace Starcloud.App.Views;
 
 public partial class DownloadPage : UserControl
 {
-    private enum LoaderKind { Forge, NeoForge, Fabric, Quilt }
+    private enum LoaderKind { Forge, NeoForge, Fabric, Quilt, LegacyFabric }
 
     private sealed class LoaderUi(
         Avalonia.Controls.Expander expander, Button recommended, TextBlock recommendedVersion,
@@ -39,7 +39,7 @@ public partial class DownloadPage : UserControl
     }
 
     private static readonly LoaderKind[] LoaderKinds =
-        [LoaderKind.Forge, LoaderKind.NeoForge, LoaderKind.Fabric, LoaderKind.Quilt];
+        [LoaderKind.Forge, LoaderKind.NeoForge, LoaderKind.Fabric, LoaderKind.Quilt, LoaderKind.LegacyFabric];
 
     private static readonly Dictionary<LoaderKind, string> LoaderCacheKinds = new()
     {
@@ -47,6 +47,7 @@ public partial class DownloadPage : UserControl
         [LoaderKind.NeoForge] = "neoforge",
         [LoaderKind.Fabric] = "fabric",
         [LoaderKind.Quilt] = "quilt",
+        [LoaderKind.LegacyFabric] = "legacyfabric",
     };
 
     private readonly IDownloadBrowserServices _services;
@@ -202,6 +203,12 @@ public partial class DownloadPage : UserControl
             Need<Border>("QuiltRecommendedBadge"), Need<TextBlock>("QuiltRecommendedBadgeText"),
             Need<TextBlock>("QuiltCountText"), Need<ListBox>("QuiltBuildList"),
             Need<TextBlock>("QuiltEmptyText"), Need<TextBlock>("QuiltStatus"));
+        _loaderUi[LoaderKind.LegacyFabric] = new LoaderUi(
+            Need<Avalonia.Controls.Expander>("LegacyFabricExpander"), Need<Button>("LegacyFabricRecommended"),
+            Need<TextBlock>("LegacyFabricRecommendedVersion"), Need<TextBlock>("LegacyFabricRecommendedNote"),
+            Need<Border>("LegacyFabricRecommendedBadge"), Need<TextBlock>("LegacyFabricRecommendedBadgeText"),
+            Need<TextBlock>("LegacyFabricCountText"), Need<ListBox>("LegacyFabricBuildList"),
+            Need<TextBlock>("LegacyFabricEmptyText"), Need<TextBlock>("LegacyFabricStatus"));
     }
 
     private async Task OpenDetailAsync(DownloadEntry entry)
@@ -417,6 +424,7 @@ public partial class DownloadPage : UserControl
                 ui.BuildList.ItemsSource = null;
                 ui.Empty.IsVisible = false;
                 ui.Status.Text = "获取中…";
+                if (kind == LoaderKind.LegacyFabric) ui.Expander.IsVisible = false;
                 continue;
             }
 
@@ -457,6 +465,8 @@ public partial class DownloadPage : UserControl
                 : anyPicked ? "与所选加载器互斥"
                 : builds.Count == 0 ? "无可用构建"
                 : "可以添加";
+            // Legacy Fabric 只对老版本有效：没有构建时不占位，避免每个版本都多一个空面板。
+            if (kind == LoaderKind.LegacyFabric) ui.Expander.IsVisible = builds.Count > 0;
         }
     }
 

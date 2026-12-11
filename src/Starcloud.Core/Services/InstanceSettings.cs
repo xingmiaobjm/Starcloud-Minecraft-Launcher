@@ -14,6 +14,10 @@ public sealed class VersionProfile
     [JsonPropertyName("isolation")]
     public string? Isolation { get; set; }
 
+    /// <summary>自定义游戏目录（空 = 按隔离模式使用默认目录；相对路径基于 .minecraft）</summary>
+    [JsonPropertyName("game_directory")]
+    public string? GameDirectory { get; set; }
+
     [JsonPropertyName("memory_min_mb")]
     public int? MemoryMinMb { get; set; }
 
@@ -68,6 +72,10 @@ public sealed class VersionProfile
     /// <summary>收藏（排在置顶之后、普通版本之前）</summary>
     [JsonPropertyName("favorite")]
     public bool Favorite { get; set; }
+
+    /// <summary>用户主动隐藏：不在版本列表显示，可勾选「显示已隐藏」查看</summary>
+    [JsonPropertyName("hidden")]
+    public bool Hidden { get; set; }
 
     [JsonPropertyName("note")]
     public string? Note { get; set; }
@@ -219,18 +227,47 @@ public static class InstanceLayout
     /// <summary>隔离时随版本独立的 5 个内容目录（libraries/assets 等永远共享）</summary>
     public static readonly string[] ContentDirs = ["mods", "saves", "config", "resourcepacks", "shaderpacks"];
 
-    /// <summary>解析隔离三态：null = 跟随全局默认</summary>
+    /// <summary>是否配置了自定义游戏目录（配置后按独立实例处理）</summary>
+    public static bool HasCustomDirectory(VersionProfile profile) =>
+        !string.IsNullOrWhiteSpace(profile.GameDirectory);
+
+    /// <summary>解析隔离三态：null = 跟随全局默认；自定义目录始终视为独立实例</summary>
     public static bool IsIsolated(VersionProfile profile, LauncherSettings settings) =>
-        profile.Isolation switch
+        HasCustomDirectory(profile) || profile.Isolation switch
         {
             "shared" => false,
             "isolated" => true,
             _ => settings.VersionIsolated,
         };
 
-    /// <summary>版本 GameRoot：独立 = versions/&lt;id&gt;/，共享 = .minecraft 根</summary>
+    /// <summary>
+    /// 把版本设置里的自定义目录展开为绝对路径：环境变量展开、相对路径基于 .minecraft。
+    /// 空值或非法路径返回 null（回退到默认目录），避免启动被一条坏配置卡死。
+    /// </summary>
+    public static string? ResolveCustomDirectory(string dotMc, string? directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) return null;
+        try
+        {
+            var expanded = Environment.ExpandEnvironmentVariables(directory.Trim());
+            return Path.GetFullPath(Path.IsPathRooted(expanded) ? expanded : Path.Combine(dotMc, expanded));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>版本 GameRoot：自定义目录优先；否则 独立 = versions/&lt;id&gt;/，共享 = .minecraft 根</summary>
+    public static string GameRoot(string dotMc, string versionId, bool isolated, VersionProfile? profile)
+    {
+        if (profile is not null && ResolveCustomDirectory(dotMc, profile.GameDirectory) is { } custom) return custom;
+        return isolated ? Path.Combine(dotMc, "versions", versionId) : dotMc;
+    }
+
+    /// <summary>无档案在手的调用点：按已保存的版本设置解析（含自定义目录）</summary>
     public static string GameRoot(string dotMc, string versionId, bool isolated) =>
-        isolated ? Path.Combine(dotMc, "versions", versionId) : dotMc;
+        GameRoot(dotMc, versionId, isolated, new InstanceSettingsStore(dotMc).Get(versionId));
 
     /// <summary>档位推断：显式档位优先；否则有旧值按 manual，无旧值按 global（旧数据零迁移）</summary>
     private static string Mode(string? explicitMode, bool hasLegacyValue)
@@ -276,7 +313,7 @@ public static class InstanceLayout
         foreach (var kv in profile.EnvVars) env[kv.Key] = kv.Value;
 
         return new EffectiveLaunch(
-            GameRoot(dotMc, versionId, isolated),
+            GameRoot(dotMc, versionId, isolated, profile),
             isolated,
             minMem,
             maxMem,

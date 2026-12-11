@@ -9,11 +9,30 @@ public sealed record VersionDetailContentEntry(string Path, string Name, string 
 public static class VersionDetailContent
 {
     private static readonly string[] Directories = ["mods", "resourcepacks", "shaderpacks", "saves"];
+    /// <summary>数据包分类：每个存档目录下的 datapacks 子目录，没有单一的实例级目录。</summary>
+    public const int Datapacks = 4;
     public static string DirectoryFor(string gameRoot, int category) =>
-        Path.Combine(gameRoot, Directories[Math.Clamp(category, 0, 3)]);
+        category == Datapacks
+            ? Path.Combine(gameRoot, "saves")
+            : Path.Combine(gameRoot, Directories[Math.Clamp(category, 0, 3)]);
+
+    /// <summary>「打开目录」的落点：数据包优先进入第一个世界的 datapacks，否则退回存档根目录。</summary>
+    public static string OpenDirectoryFor(string gameRoot, int category)
+    {
+        if (category != Datapacks) return DirectoryFor(gameRoot, category);
+        var saves = Path.Combine(gameRoot, "saves");
+        if (Directory.Exists(saves))
+            foreach (var world in Directory.EnumerateDirectories(saves))
+            {
+                var directory = Path.Combine(world, "datapacks");
+                if (Directory.Exists(directory)) return directory;
+            }
+        return saves;
+    }
 
     public static IReadOnlyList<VersionDetailContentEntry> Read(string gameRoot, int category, CancellationToken ct = default)
     {
+        if (category == Datapacks) return ReadDatapacks(gameRoot, ct);
         var directory = DirectoryFor(gameRoot, category);
         if (!Directory.Exists(directory)) return [];
         var result = new List<VersionDetailContentEntry>();
@@ -38,9 +57,45 @@ public static class VersionDetailContent
         return result.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
+    /// <summary>汇总所有存档的 datapacks：数据包是每个世界独立的，界面里用「世界名 · 文件名」区分。</summary>
+    private static IReadOnlyList<VersionDetailContentEntry> ReadDatapacks(string gameRoot, CancellationToken ct)
+    {
+        var saves = Path.Combine(gameRoot, "saves");
+        if (!Directory.Exists(saves)) return [];
+        var result = new List<VersionDetailContentEntry>();
+        foreach (var world in Directory.EnumerateDirectories(saves))
+        {
+            ct.ThrowIfCancellationRequested();
+            var directory = Path.Combine(world, "datapacks");
+            if (!Directory.Exists(directory)) continue;
+            foreach (var path in Directory.EnumerateFiles(directory))
+            {
+                ct.ThrowIfCancellationRequested();
+                var disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
+                var enabledPath = disabled ? path[..^9] : path;
+                if (!enabledPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                var file = new FileInfo(path);
+                var worldName = Path.GetFileName(world);
+                result.Add(new(path, file.Name,
+                    $"世界 {worldName}" + (disabled ? " · 已停用" : ""),
+                    disabled, true, file.Length, file.LastWriteTimeUtc));
+            }
+        }
+        return result.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    /// <summary>在文件系统修改前复核实例目录仍与界面一致（隔离设置未变）。</summary>
+    public static void EnsureRootUnchanged(LocalVersionItem item, LauncherSettings settings, string expectedGameRoot)
+    {
+        var profile = new InstanceSettingsStore(item.RootDirectory).Get(item.Id);
+        var currentRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, settings), profile);
+        if (!PlatformInfo.PathComparer.Equals(Path.GetFullPath(currentRoot), Path.GetFullPath(expectedGameRoot)))
+            throw new InvalidOperationException("隔离设置已改变，请刷新内容列表。");
+    }
+
     public static string Toggle(LocalVersionItem item, LauncherSettings settings, string expectedGameRoot, int category, VersionDetailContentEntry entry)
     {
-        if (category is < 0 or > 2 || !entry.CanToggle) throw new InvalidOperationException("此内容不支持启停。");
+        if (category is < 0 or > Datapacks || !entry.CanToggle) throw new InvalidOperationException("此内容不支持启停。");
         var path = ValidateMutation(item, settings, expectedGameRoot, category, entry);
         var target = entry.Disabled ? path[..^9] : path + ".disabled";
         File.Move(path, target); // Never overwrite a colliding enabled/disabled copy.
@@ -50,7 +105,7 @@ public static class VersionDetailContent
     public static void Delete(LocalVersionItem item, LauncherSettings settings, string expectedGameRoot, int category, VersionDetailContentEntry entry, bool confirmed)
     {
         if (!confirmed) throw new InvalidOperationException("删除内容文件必须明确确认。");
-        if (category is < 0 or > 2 || !entry.CanToggle) throw new InvalidOperationException("此内容不支持删除。");
+        if (category is < 0 or > Datapacks || !entry.CanToggle) throw new InvalidOperationException("此内容不支持删除。");
         var path = ValidateMutation(item, settings, expectedGameRoot, category, entry);
         File.Delete(path); // Only the selected file, including its exact .disabled suffix.
     }
@@ -59,11 +114,13 @@ public static class VersionDetailContent
     {
         // Re-read isolation and liveness immediately before the filesystem mutation.
         var profile = new InstanceSettingsStore(item.RootDirectory).Get(item.Id);
-        var currentRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, settings));
+        var currentRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, settings), profile);
         if (!PlatformInfo.PathComparer.Equals(Path.GetFullPath(currentRoot), Path.GetFullPath(expectedGameRoot)))
             throw new InvalidOperationException("隔离设置已改变，请刷新内容列表。");
         if (GameSessionGuard.IsAnyGameAlive(item.RootDirectory)) throw new InvalidOperationException("游戏正在运行，请关闭游戏后再修改内容。");
-        var directory = Path.GetFullPath(DirectoryFor(currentRoot, category));
+        var directory = Path.GetFullPath(category == Datapacks
+            ? DatapackDirectoryOf(currentRoot, entry.Path)
+            : DirectoryFor(currentRoot, category));
         var path = Path.GetFullPath(entry.Path);
         if (!PlatformInfo.PathComparer.Equals(Path.GetDirectoryName(path), directory))
             throw new InvalidOperationException("内容路径超出当前分类目录。");
@@ -78,5 +135,18 @@ public static class VersionDetailContent
         if (disabled != entry.Disabled || !enabledPath.EndsWith(category == 0 ? ".jar" : ".zip", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("文件类型或启停状态无效。");
         return path;
+    }
+
+    /// <summary>数据包必须位于 saves/&lt;world&gt;/datapacks 下，世界目录也必须直接挂在 saves 下。</summary>
+    private static string DatapackDirectoryOf(string gameRoot, string path)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (directory is null || !string.Equals(Path.GetFileName(directory), "datapacks", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("数据包路径不在世界的 datapacks 目录内。");
+        var world = Path.GetDirectoryName(directory);
+        var saves = Path.GetFullPath(Path.Combine(gameRoot, "saves"));
+        if (world is null || !PlatformInfo.PathComparer.Equals(Path.GetFullPath(Path.GetDirectoryName(world) ?? ""), saves))
+            throw new InvalidOperationException("数据包路径不在存档目录内。");
+        return directory;
     }
 }

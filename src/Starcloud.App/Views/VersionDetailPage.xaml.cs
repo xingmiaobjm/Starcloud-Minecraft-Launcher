@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
+using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
 using Starcloud.App.Views.Dialogs;
@@ -27,6 +28,8 @@ public partial class VersionDetailPage : UserControl
     private bool _ready, _loading, _saving, _working, _polling, _loadedSuccessfully;
     private int _generation, _contentGeneration;
     private CancellationTokenSource? _contentCancellation;
+    private IReadOnlyList<VersionDetailContentEntry> _contentEntries = [];
+    private readonly Dictionary<string, UpdateCheckResult> _contentUpdates = new(PlatformInfo.PathComparer);
     private readonly DispatcherTimer _runningTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly IVersionDetailServices _services;
     private T Named<T>(string name) where T : Control => this.FindControl<T>(name)!;
@@ -93,7 +96,12 @@ public partial class VersionDetailPage : UserControl
     private async Task DisplayAsync(LocalVersionItem item, VersionProfile profile, LauncherSettings settings, int generation)
     {
         _item = item; _settings = settings; _profile = profile;
-        _gameRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, settings));
+        _contentEntries = [];
+        _contentUpdates.Clear();
+        Named<StackPanel>("BackupRows").Children.Clear();
+        Named<TextBlock>("BackupStatus").Text = "";
+        Named<TextBlock>("BackupHint").Text = "";
+        _gameRoot = InstanceLayout.GameRoot(item.RootDirectory, item.Id, InstanceLayout.IsIsolated(profile, settings), profile);
         Named<TextBlock>("VersionTitle").Text = item.Id;
         Named<Image>("IconImage").Source = item.Icon;
         Named<Image>("IconImage").IsVisible = item.Icon is not null;
@@ -104,6 +112,7 @@ public partial class VersionDetailPage : UserControl
         Named<TextBox>("CategoryInput").Text = profile.Category;
         Named<TextBox>("NoteInput").Text = profile.Note;
         Named<RadioButtons>("IsolationInput").SelectedIndex = profile.Isolation switch { "shared" => 1, "isolated" => 2, _ => 0 };
+        Named<TextBox>("GameDirectoryInput").Text = profile.GameDirectory;
         Named<RadioButtons>("MemoryModeInput").SelectedIndex = VersionDetailProfileEdit.ModeIndex(profile.MemoryMode, profile.MemoryMaxMb is not null);
         InitializeMemory(profile, settings);
         Named<RadioButtons>("JavaModeInput").SelectedIndex = VersionDetailProfileEdit.ModeIndex(profile.JavaMode, profile.JavaPath is not null);
@@ -139,21 +148,37 @@ public partial class VersionDetailPage : UserControl
         Named<Border>("IsolatedBadge").IsVisible = _settings is not null && InstanceLayout.IsIsolated(profile, _settings);
     }
 
+    private int _sectionIndex = -1;
     private void SetSection(int index)
     {
         if (!_ready) return;
-        var names = new[] { "SecOverview", "SecContent", "SecSettings", "SecArgs" };
-        for (var i = 0; i < names.Length; i++) Named<StackPanel>(names[i]).IsVisible = i == index;
+        var names = new[] { "SecOverview", "SecContent", "SecSettings", "SecArgs", "SecBackup" };
+        if (index < 0 || index >= names.Length) return;
+        var previous = _sectionIndex;
+        _sectionIndex = index;
+        var entering = Named<StackPanel>(names[index]);
+        var leaving = previous >= 0 && previous < names.Length && previous != index
+            ? Named<StackPanel>(names[previous])
+            : null;
+
+        for (var i = 0; i < names.Length; i++)
+            if (i != index && (leaving is null || i != previous))
+                Named<StackPanel>(names[i]).IsVisible = false;
+
         Named<ScrollViewer>("DetailScroll").Offset = new Vector(0, 0);
+
+        if (leaving is null) entering.IsVisible = true;
+        else _ = SectionTransition.PlayAsync(leaving, entering, forward: index > previous);
     }
     private async void Nav_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!_ready || !ReferenceEquals(e.Source, sender)) return;
         var index = Named<ListBox>("NavList").SelectedIndex; SetSection(index);
         if (index == 1 && !_loading) await RefreshContentAsync();
+        else if (index == 4 && !_loading) RefreshBackups();
     }
     private async void Category_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    { if (_ready && !_loading && ReferenceEquals(e.Source, sender)) await RefreshContentAsync(); }
+    { if (_ready && !_loading && ReferenceEquals(e.Source, sender)) { _contentUpdates.Clear(); await RefreshContentAsync(); } }
     private async void Mode_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!_ready || _loading) return;
@@ -167,9 +192,18 @@ public partial class VersionDetailPage : UserControl
         Named<Grid>("JavaManualPanel").IsVisible = Named<RadioButtons>("JavaModeInput").SelectedIndex == 2;
         Named<StackPanel>("WindowManualPanel").IsVisible = Named<RadioButtons>("WindowModeInput").SelectedIndex == 2;
         UpdateSettingHints();
+        UpdateGameRootPreview();
+    }
+    private void UpdateGameRootPreview()
+    {
         if (_item is not { } item || _settings is null) return;
         var isolated = Named<RadioButtons>("IsolationInput").SelectedIndex switch { 1 => false, 2 => true, _ => _settings.VersionIsolated };
-        Named<TextBlock>("GameRootPreview").Text = $"游戏目录：{InstanceLayout.GameRoot(item.RootDirectory, item.Id, isolated)}";
+        var custom = Named<TextBox>("GameDirectoryInput").Text;
+        var preview = new VersionProfile { GameDirectory = custom };
+        Named<TextBlock>("GameRootPreview").Text = $"游戏目录：{InstanceLayout.GameRoot(item.RootDirectory, item.Id, isolated, preview)}";
+        Named<TextBlock>("GameDirectoryHint").Text = string.IsNullOrWhiteSpace(custom)
+            ? "留空则按上面的隔离模式使用默认目录。"
+            : "自定义目录已启用：内容、存档、投影与启动都以该目录为根；相对路径基于 .minecraft。";
     }
     private void UpdateAvailability()
     {
@@ -182,6 +216,7 @@ public partial class VersionDetailPage : UserControl
         Named<Button>("DeleteButton").IsEnabled = available && !Named<Border>("RunningBadge").IsVisible;
         Named<Button>("RenameButton").IsEnabled = available && LauncherUi.State.CanEdit && !Named<Border>("RunningBadge").IsVisible;
         Named<Button>("CopyButton").IsEnabled = available && LauncherUi.State.CanEdit && !Named<Border>("RunningBadge").IsVisible;
+        Named<Button>("ExportPackButton").IsEnabled = available && !Named<Border>("RunningBadge").IsVisible;
     }
     private async Task RefreshRunningAsync()
     {
@@ -227,28 +262,52 @@ public partial class VersionDetailPage : UserControl
         Named<StackPanel>("ContentRows").Children.Clear();
         Named<TextBlock>("ConflictText").Text = "";
         Named<TextBlock>("ContentHint").Text = "正在读取本地内容…";
-        Named<TextBlock>("ContentPath").Text = VersionDetailContent.DirectoryFor(root, category);
+        Named<TextBlock>("ContentPath").Text = category == VersionDetailContent.Datapacks
+            ? Path.Combine(root, "saves", "*", "datapacks")
+            : VersionDetailContent.DirectoryFor(root, category);
         try
         {
             var entries = await Task.Run(() => VersionDetailContent.Read(root, category, ct), ct);
             if (generation != _generation || contentGeneration != _contentGeneration) return;
-            Named<TextBlock>("ContentHint").Text = entries.Count == 0 ? "此分类暂无内容。" : $"共 {entries.Count} 项" + (entries.Count > 500 ? "，显示前 500 项；其余请打开目录查看。" : "");
+            _contentEntries = entries;
+            Named<TextBlock>("ContentHint").Text = entries.Count == 0
+                ? category == VersionDetailContent.Datapacks
+                    ? "此版本还没有世界数据包；进入一次世界后会在 saves/<世界>/datapacks 下生成目录。"
+                    : "此分类暂无内容。"
+                : $"共 {entries.Count} 项" + (entries.Count > 500 ? "，显示前 500 项；其余请打开目录查看。" : "");
+            var running = Named<Border>("RunningBadge").IsVisible;
             foreach (var entry in entries.Take(500))
             {
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Margin = new Thickness(0, 4) };
                 var text = new StackPanel { Spacing = 4 };
                 text.Children.Add(new TextBlock { Text = entry.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-                var detail = new TextBlock { Text = entry.Detail, TextWrapping = TextWrapping.Wrap }; detail.Classes.Add("hint"); text.Children.Add(detail); row.Children.Add(text);
-                if (entry.CanToggle)
+                var detail = new TextBlock { Text = entry.Detail, TextWrapping = TextWrapping.Wrap }; detail.Classes.Add("hint"); text.Children.Add(detail);
+                _contentUpdates.TryGetValue(entry.Path, out var update);
+                if (update is not null)
+                    text.Children.Add(new TextBlock { Text = $"可更新：{update.CurrentVersion} → {update.LatestVersion}", FontSize = 12, TextWrapping = TextWrapping.Wrap });
+                row.Children.Add(text);
+                if (entry.CanToggle || update is not null)
                 {
-                    var toggle = new Button { Content = entry.Disabled ? "启用" : "停用", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-                    toggle.IsEnabled = !Named<Border>("RunningBadge").IsVisible;
-                    Avalonia.Automation.AutomationProperties.SetName(toggle, $"{toggle.Content} {entry.Name}");
-                    toggle.Click += async (_, _) => await ToggleAsync(entry, root, category);
-                    var delete = new Button { Content = "删除", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsEnabled = toggle.IsEnabled };
-                    Avalonia.Automation.AutomationProperties.SetName(delete, $"删除 {Path.GetFileName(entry.Path)}");
-                    delete.Click += async (_, _) => await DeleteContentAsync(entry, root, category, generation, contentGeneration);
-                    var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { toggle, delete } };
+                    var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+                    if (update is not null)
+                    {
+                        var apply = new Button { Content = "更新", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsEnabled = !running };
+                        Avalonia.Automation.AutomationProperties.SetName(apply, $"更新 {entry.Name} 到 {update.LatestVersion}");
+                        apply.Click += async (_, _) => await ApplyUpdateAsync(entry);
+                        actions.Children.Add(apply);
+                    }
+                    if (entry.CanToggle)
+                    {
+                        var toggle = new Button { Content = entry.Disabled ? "启用" : "停用", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+                        toggle.IsEnabled = !running;
+                        Avalonia.Automation.AutomationProperties.SetName(toggle, $"{toggle.Content} {entry.Name}");
+                        toggle.Click += async (_, _) => await ToggleAsync(entry, root, category);
+                        var delete = new Button { Content = "删除", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsEnabled = toggle.IsEnabled };
+                        Avalonia.Automation.AutomationProperties.SetName(delete, $"删除 {Path.GetFileName(entry.Path)}");
+                        delete.Click += async (_, _) => await DeleteContentAsync(entry, root, category, generation, contentGeneration);
+                        actions.Children.Add(toggle);
+                        actions.Children.Add(delete);
+                    }
                     Grid.SetColumn(actions, 1); row.Children.Add(actions);
                 }
                 Named<StackPanel>("ContentRows").Children.Add(row);
@@ -284,6 +343,244 @@ public partial class VersionDetailPage : UserControl
         finally { _working = false; UpdateAvailability(); }
     }
     private async void RefreshContent_Click(object? sender, RoutedEventArgs e) => await RefreshContentAsync();
+    private async void CheckUpdates_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!_ready || _working || _saving || _loading || _item is not { } item) return;
+        if (Named<ListBox>("ContentCategories").SelectedIndex != 0)
+        {
+            Named<TextBlock>("ContentHint").Text = "更新检查仅支持模组分类。";
+            return;
+        }
+        if (_contentEntries.Count == 0)
+        {
+            Named<TextBlock>("ContentHint").Text = "此分类暂无模组。";
+            return;
+        }
+        CancelContent();
+        var cancellation = _contentCancellation = new CancellationTokenSource();
+        var ct = cancellation.Token;
+        var generation = _generation; var contentGeneration = _contentGeneration;
+        var entries = _contentEntries.ToArray();
+        _working = true; UpdateAvailability();
+        _contentUpdates.Clear();
+        var done = 0;
+        Named<TextBlock>("ContentHint").Text = $"正在检查 {entries.Length} 个模组的更新…";
+        try
+        {
+            using var gate = new SemaphoreSlim(4);
+            var results = new System.Collections.Concurrent.ConcurrentDictionary<string, UpdateCheckResult>(PlatformInfo.PathComparer);
+            await Task.WhenAll(entries.Select(async entry =>
+            {
+                await gate.WaitAsync(ct);
+                try
+                {
+                    var result = await _services.CheckContentUpdateAsync(entry.Path, item.BaseVersion, item.Loader, ct);
+                    if (result is not null) results[entry.Path] = result;
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { /* 单个文件检查失败不阻塞其它文件 */ }
+                finally
+                {
+                    gate.Release();
+                    var count = Interlocked.Increment(ref done);
+                    if (generation == _generation && contentGeneration == _contentGeneration)
+                        Named<TextBlock>("ContentHint").Text = $"正在检查更新… {count}/{entries.Length}";
+                }
+            }));
+            if (generation != _generation || contentGeneration != _contentGeneration) return;
+            foreach (var pair in results) _contentUpdates[pair.Key] = pair.Value;
+            Named<TextBlock>("ContentHint").Text = _contentUpdates.Count == 0
+                ? $"已检查 {entries.Length} 个模组，均为最新或无法识别来源。"
+                : $"发现 {_contentUpdates.Count} 个可更新模组。";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            if (generation == _generation && contentGeneration == _contentGeneration)
+                Named<TextBlock>("ContentHint").Text = $"检查更新失败：{error.Message}";
+        }
+        finally { _working = false; UpdateAvailability(); }
+        if (generation == _generation && contentGeneration == _contentGeneration) await RefreshContentAsync();
+    }
+    private async void ExportPack_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_item is not { } item || _settings is null || _working || _saving || _loading) return;
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var loader = _services.DetectLoader(item.Id);
+        var dialog = new ModPackExportDialog(
+            _services.Exports, _gameRoot, item.Id,
+            GameVersionFilter.OrNull(item.BaseVersion) ?? loader.McVersion ?? "",
+            ExportDependencies(loader.Kind, loader.LoaderVersion));
+        var result = await dialog.ShowAsync(owner);
+        if (result == DialogResult.Primary && dialog.OutputPath is { } path)
+            Named<TextBlock>("StatusText").Text = $"已导出整合包：{path}"
+                + (dialog.Result is { } export ? $"（{export.DownloadableFiles} 个下载项，{export.OverriddenFiles} 个内置文件）" : "");
+    }
+    private static IReadOnlyDictionary<string, string> ExportDependencies(string? kind, string? loaderVersion)
+    {
+        if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrWhiteSpace(loaderVersion)) return new Dictionary<string, string>();
+        var key = kind.ToLowerInvariant() switch
+        {
+            "fabric" or "legacyfabric" or "ornithe" or "babric" => "fabric-loader",
+            "quilt" => "quilt-loader",
+            "forge" or "cleanroom" => "forge",
+            "neoforge" => "neoforge",
+            _ => null,
+        };
+        return key is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [key] = loaderVersion };
+    }
+    private async void CreateBackup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_item is not { } item || _settings is null || _working || _saving || _loading) return;
+        var dirs = new List<string>();
+        if (Named<CheckBox>("BackupVersionCheck").IsChecked == true) dirs.Add("version");
+        if (Named<CheckBox>("BackupModsCheck").IsChecked == true) dirs.Add("mods");
+        if (Named<CheckBox>("BackupConfigCheck").IsChecked == true) dirs.Add("config");
+        if (Named<CheckBox>("BackupResourcePacksCheck").IsChecked == true) dirs.Add("resourcepacks");
+        if (Named<CheckBox>("BackupShaderPacksCheck").IsChecked == true) dirs.Add("shaderpacks");
+        var includeSaves = Named<CheckBox>("BackupSavesCheck").IsChecked == true;
+        if (dirs.Count == 0 && !includeSaves)
+        {
+            Named<TextBlock>("BackupStatus").Text = "至少选择一项备份内容。";
+            return;
+        }
+        var isolated = InstanceLayout.IsIsolated(new InstanceSettingsStore(item.RootDirectory).Get(item.Id), _settings);
+        var name = Named<TextBox>("BackupNameInput").Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name)) name = "手动备份";
+        var generation = _generation;
+        _working = true; UpdateAvailability();
+        try
+        {
+            Named<TextBlock>("BackupStatus").Text = "正在备份…";
+            var progress = new Progress<string>(text => { if (generation == _generation) Named<TextBlock>("BackupStatus").Text = text; });
+            var entry = await _services.Backups.BackupAsync(
+                item.RootDirectory, new VersionBackupRequest(item.Id, isolated, name, dirs, includeSaves), progress);
+            if (generation != _generation) return;
+            Named<TextBlock>("BackupStatus").Text = $"已创建备份「{entry.Name}」（{FormatSize(entry.SizeBytes)}，{entry.FileCount} 个文件）。";
+            Named<TextBox>("BackupNameInput").Text = "";
+            RefreshBackups();
+        }
+        catch (Exception error) { if (generation == _generation) Named<TextBlock>("BackupStatus").Text = $"备份失败：{error.Message}"; }
+        finally { _working = false; UpdateAvailability(); }
+    }
+    private void RefreshBackups_Click(object? sender, RoutedEventArgs e) => RefreshBackups();
+    private void RefreshBackups()
+    {
+        if (!_ready || _item is not { } item) return;
+        Named<StackPanel>("BackupRows").Children.Clear();
+        IReadOnlyList<BackupEntry> entries;
+        try { entries = _services.Backups.List(item.RootDirectory, item.Id); }
+        catch (Exception error) { Named<TextBlock>("BackupHint").Text = $"读取备份失败：{error.Message}"; return; }
+        Named<TextBlock>("BackupHint").Text = entries.Count == 0 ? "此版本暂无备份。" : $"共 {entries.Count} 个备份，按时间倒序。";
+        var running = Named<Border>("RunningBadge").IsVisible;
+        foreach (var entry in entries)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Margin = new Thickness(0, 4) };
+            var text = new StackPanel { Spacing = 4 };
+            text.Children.Add(new TextBlock { Text = entry.Name, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+            var detail = new TextBlock
+            {
+                Text = $"{entry.CreatedAt:yyyy-MM-dd HH:mm} · {FormatSize(entry.SizeBytes)} · {entry.FileCount} 个文件 · {string.Join("、", entry.Includes)}",
+                TextWrapping = TextWrapping.Wrap,
+            };
+            detail.Classes.Add("hint");
+            text.Children.Add(detail);
+            row.Children.Add(text);
+            var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+            var restore = new Button { Content = "回档", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsEnabled = !running };
+            Avalonia.Automation.AutomationProperties.SetName(restore, $"回档到 {entry.Name}");
+            restore.Click += async (_, _) => await RestoreBackupAsync(entry);
+            var delete = new Button { Content = "删除", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsEnabled = !running };
+            Avalonia.Automation.AutomationProperties.SetName(delete, $"删除备份 {entry.Name}");
+            delete.Click += async (_, _) => await DeleteBackupAsync(entry);
+            actions.Children.Add(restore);
+            actions.Children.Add(delete);
+            Grid.SetColumn(actions, 1); row.Children.Add(actions);
+            Named<StackPanel>("BackupRows").Children.Add(row);
+        }
+    }
+    private async Task RestoreBackupAsync(BackupEntry entry)
+    {
+        if (_item is not { } item || _settings is null || _working || _saving || _loading) return;
+        if (Named<Border>("RunningBadge").IsVisible)
+        {
+            Named<TextBlock>("BackupStatus").Text = "游戏正在运行，请关闭后再回档。";
+            return;
+        }
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var confirm = new ThemedDialog
+        {
+            Title = "回档",
+            Content = $"将把「{entry.Name}」的内容覆盖回当前版本，覆盖前会自动备份当前状态。确定继续吗？",
+            PrimaryButtonText = "回档", CloseButtonText = "取消", DefaultButton = DialogButton.Primary,
+        };
+        if (await confirm.ShowAsync(owner) != DialogResult.Primary) return;
+        var generation = _generation;
+        _working = true; UpdateAvailability();
+        try
+        {
+            Named<TextBlock>("BackupStatus").Text = "正在回档…";
+            var isolated = InstanceLayout.IsIsolated(new InstanceSettingsStore(item.RootDirectory).Get(item.Id), _settings);
+            var progress = new Progress<string>(text => { if (generation == _generation) Named<TextBlock>("BackupStatus").Text = text; });
+            await _services.Backups.RestoreAsync(item.RootDirectory, entry, isolated, progress);
+            if (generation != _generation) return;
+            Named<TextBlock>("BackupStatus").Text = $"已回档到「{entry.Name}」。";
+            RefreshBackups();
+        }
+        catch (Exception error) { if (generation == _generation) Named<TextBlock>("BackupStatus").Text = $"回档失败：{error.Message}"; }
+        finally { _working = false; UpdateAvailability(); }
+    }
+    private async Task DeleteBackupAsync(BackupEntry entry)
+    {
+        if (_item is not { } item || _working || _saving || _loading) return;
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var confirm = new ThemedDialog
+        {
+            Title = "删除备份",
+            Content = $"删除备份「{entry.Name}」？备份文件与索引条目都会移除，此操作不可撤销。",
+            PrimaryButtonText = "删除", CloseButtonText = "取消", DefaultButton = DialogButton.Close,
+        };
+        if (await confirm.ShowAsync(owner) != DialogResult.Primary) return;
+        try
+        {
+            _services.Backups.Delete(item.RootDirectory, entry.Id);
+            Named<TextBlock>("BackupStatus").Text = $"已删除备份「{entry.Name}」。";
+            RefreshBackups();
+        }
+        catch (Exception error) { Named<TextBlock>("BackupStatus").Text = $"删除备份失败：{error.Message}"; }
+    }
+    private static string FormatSize(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
+    }
+    private async Task ApplyUpdateAsync(VersionDetailContentEntry entry)
+    {
+        if (_working || _saving || _item is not { } item || _settings is null) return;
+        if (!_contentUpdates.TryGetValue(entry.Path, out var update)) return;
+        if (Named<Border>("RunningBadge").IsVisible)
+        {
+            Named<TextBlock>("StatusText").Text = "游戏正在运行，请关闭后再更新模组。";
+            return;
+        }
+        var generation = _generation;
+        _working = true; UpdateAvailability();
+        try
+        {
+            Named<TextBlock>("StatusText").Text = $"正在更新 {entry.Name}…";
+            VersionDetailContent.EnsureRootUnchanged(item, _settings, _gameRoot);
+            var result = await _services.ApplyContentUpdateAsync(item.Id, entry.Path, update, CancellationToken.None);
+            if (generation != _generation) return;
+            _contentUpdates.Remove(entry.Path);
+            Named<TextBlock>("StatusText").Text = $"{entry.Name} 已更新到 {result.LatestVersion}。";
+        }
+        catch (Exception error) { if (generation == _generation) Named<TextBlock>("StatusText").Text = $"更新失败：{error.Message}"; }
+        finally { _working = false; UpdateAvailability(); }
+        if (generation == _generation) await RefreshContentAsync();
+    }
     private void Back_Click(object? sender, RoutedEventArgs e) => LauncherUi.State.RequestNavigation("versions");
     private void Download_Click(object? sender, RoutedEventArgs e) => LauncherUi.State.RequestNavigation("download");
     private async void Verify_Click(object? sender, RoutedEventArgs e)
@@ -412,7 +709,7 @@ public partial class VersionDetailPage : UserControl
     {
         if (_item is not { } item) return;
         var kind = (sender as Button)?.Tag as string;
-        var path = kind switch { "saves" or "mods" or "screenshots" => Path.Combine(_gameRoot, kind), "content" => VersionDetailContent.DirectoryFor(_gameRoot, Named<ListBox>("ContentCategories").SelectedIndex), _ => item.VersionDirectory };
+        var path = kind switch { "saves" or "mods" or "screenshots" => Path.Combine(_gameRoot, kind), "content" => VersionDetailContent.OpenDirectoryFor(_gameRoot, Named<ListBox>("ContentCategories").SelectedIndex), "backups" => InstanceLayout.BackupRoot(item.RootDirectory), _ => item.VersionDirectory };
         await LocalVersionRow.OpenDirectoryAsync(path);
     }
     private async void Launch_Click(object? sender, RoutedEventArgs e)
@@ -427,6 +724,7 @@ public partial class VersionDetailPage : UserControl
     {
         Category = Named<TextBox>("CategoryInput").Text, Note = Named<TextBox>("NoteInput").Text,
         Isolation = Named<RadioButtons>("IsolationInput").SelectedIndex switch { 1 => "shared", 2 => "isolated", _ => null },
+        GameDirectory = Named<TextBox>("GameDirectoryInput").Text,
         MemoryMode = VersionDetailProfileEdit.Mode(Named<RadioButtons>("MemoryModeInput").SelectedIndex),
         MinimumMemory = _memoryEdited ? 512 : _profile?.MemoryMinMb ?? 512,
         MaximumMemory = _memoryEdited ? Named<Slider>("MaximumMemorySlider").Value * 1024 : _profile?.MemoryMaxMb ?? Named<Slider>("MaximumMemorySlider").Value * 1024,

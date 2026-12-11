@@ -37,4 +37,11 @@ public sealed record LauncherSnapshot(
     string? LastVersion,
     string AccountMode,
     string HomeMode,
-    string? Warning);
+    string? Warning)
+{
+    /// <summary>版本页是否显示已隐藏版本（随设置持久化）</summary>
+    public bool ShowHiddenVersions { get; init; }
+
+    /// <summary>当前目录下被用户隐藏的版本数量（用于空列表提示）</summary>
+    public int UserHiddenVersionCount { get; init; }
+}

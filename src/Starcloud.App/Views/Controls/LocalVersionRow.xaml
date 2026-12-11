@@ -49,6 +49,7 @@
             <Separator/>
             <MenuItem Header="{Binding PinLabel}" Click="Pin_Click"/>
             <MenuItem Header="{Binding FavoriteLabel}" Click="Favorite_Click"/>
+            <MenuItem Header="{Binding HideLabel}" Click="Hide_Click"/>
             <Separator/>
             <MenuItem Header="删除此版本" Click="Delete_Click"/>
         </ContextMenu>

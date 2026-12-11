@@ -4,7 +4,7 @@ namespace Starcloud.App.ViewModels;
 
 public sealed record LocalVersionItem(string Id, string RootDirectory, string Loader, string VersionType,
     string? BaseVersion, string? Category, bool Isolated, long SizeBytes, DateTime? LastPlayedAt,
-    bool Pinned, bool Favorite, Bitmap? Icon, string? MetadataError)
+    bool Pinned, bool Favorite, Bitmap? Icon, string? MetadataError, bool Hidden = false)
 {
     public string VersionDirectory => Path.Combine(RootDirectory, "versions", Id);
     public string KindText => MetadataError is not null ? "元数据损坏" : Loader switch
@@ -44,4 +44,5 @@ public sealed record LocalVersionItem(string Id, string RootDirectory, string Lo
     public bool HasCategory => !string.IsNullOrWhiteSpace(Category);
     public string PinLabel => Pinned ? "取消置顶" : "置顶";
     public string FavoriteLabel => Favorite ? "取消收藏" : "收藏";
+    public string HideLabel => Hidden ? "取消隐藏" : "隐藏此版本";
 }
