@@ -2,6 +2,7 @@ using Starcloud.Core.Plugins;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Multiplayer;
+using Starcloud.Core.Services.P2P;
 
 namespace Starcloud.App.Services;
 
@@ -42,13 +43,34 @@ internal sealed class AppBootstrap(AppServices services)
                     services.LaunchAccount = new LaunchAccountService(services.Accounts, () => services.Settings);
                     services.Preflight = new LaunchPreflightService(services.Installer, services.Download, services.Manifest);
                     services.StarcloudId = new StarcloudIdService();
+                    // 设备互联与公网传输优化：构造后挂到下载管线的对等源；开关由设置页即时生效。
+                    var saves = new SaveService();
+                    services.DeviceLink = new DeviceLinkService(
+                        () => services.Settings,
+                        services.StarcloudId,
+                        new SaveLibraryService(services.Manifest, saves),
+                        saves)
+                    {
+                        Log = message => LauncherLog.Write("p2p", message),
+                    };
+                    services.DeviceLink.RegisterProbe("蓝牙", LinkProbes.BluetoothAsync);
+                    services.DeviceLink.RegisterProbe("星闪（NearLink）", LinkProbes.NearLinkAsync);
+                    services.InternetP2P = new InternetP2PService(() => services.Settings, services.StarcloudId)
+                    {
+                        Log = message => LauncherLog.Write("p2p", message),
+                    };
+                    services.Download.PeerSource = () => services.DeviceLink;
+                    services.Download.InternetPeerSource = () => services.InternetP2P;
+                    services.Download.FileObtained = services.InternetP2P.RecordObtained;
+                    services.StarcloudId.SessionChanged += () => services.ApplyP2PSettings(services.Settings);
+                    services.ApplyP2PSettings(services.Settings);
                     services.Multiplayer = new MultiplayerService(
                         services.Download,
                         () => services.Settings,
                         () => services.Accounts.Accounts.FirstOrDefault(a => a.IsDefault)?.Username
                               ?? services.Accounts.Accounts.FirstOrDefault()?.Username,
                         () => _ = services.UpdateSettingsAsync(_ => { }));
-                    InitializePluginRuntime();
+                    await InitializePluginRuntimeAsync().ConfigureAwait(false);
                 }
                 catch
                 {
@@ -82,6 +104,8 @@ internal sealed class AppBootstrap(AppServices services)
                     try { await initialization.ConfigureAwait(false); }
                     catch { }
                 }
+                services.InternetP2P?.Dispose();
+                if (services.DeviceLink is not null) await services.DeviceLink.DisposeAsync().ConfigureAwait(false);
                 if (_kernelServices is not null) await _kernelServices.DisposeAsync().ConfigureAwait(false);
             });
         }
@@ -98,7 +122,7 @@ internal sealed class AppBootstrap(AppServices services)
         services.Skins = graph.Skins;
     }
 
-    private void InitializePluginRuntime()
+    private async Task InitializePluginRuntimeAsync()
     {
         var graph = _kernelServices ?? throw new InvalidOperationException("内核服务图尚未初始化。");
         var version = typeof(AppServices).Assembly.GetName().Version ?? new Version(0, 0, 0);
@@ -120,5 +144,7 @@ internal sealed class AppBootstrap(AppServices services)
                 SaveSettings = null,
             });
         graph.BindPluginPage(services.PluginHost);
+        // 启动时把外部插件真正登记进内核，并按统一状态恢复已启用项。
+        await graph.RegisterExternalPluginsAsync(LauncherPaths.DataDir).ConfigureAwait(false);
     }
 }

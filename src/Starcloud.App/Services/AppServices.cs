@@ -6,6 +6,7 @@ using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Multiplayer;
+using Starcloud.Core.Services.P2P;
 
 namespace Starcloud.App.Services;
 
@@ -27,6 +28,10 @@ public sealed partial class AppServices
     public LaunchAccountService LaunchAccount { get; internal set; } = null!;
     public LaunchPreflightService Preflight { get; internal set; } = null!;
     public StarcloudIdService StarcloudId { get; internal set; } = null!;
+    /// <summary>局域网/蓝牙/星闪设备互联；同时作为下载管线的本地对等源。</summary>
+    public DeviceLinkService DeviceLink { get; internal set; } = null!;
+    /// <summary>公网 P2P 传输优化；同时作为下载管线的公网对等源。</summary>
+    public InternetP2PService InternetP2P { get; internal set; } = null!;
     /// <summary>联机服务（陶瓦 + 红石联机；提供方在 Core 内注册）</summary>
     public MultiplayerService Multiplayer { get; internal set; } = null!;
     public ILaunchCoordinator LaunchCoordinator { get; }
@@ -84,7 +89,18 @@ public sealed partial class AppServices
         await InitializeCoreAsync().ConfigureAwait(false);
         await _data.UpdateSettingsAsync(update).ConfigureAwait(false);
         UiMotion.Configure(Settings.UiAnimationSpeed);
+        ApplyP2PSettings(Settings);
         SettingsChanged?.Invoke();
+    }
+
+    /// <summary>设置页切换设备互联 / 传输优化后立即生效，不需要重启启动器。</summary>
+    internal void ApplyP2PSettings(LauncherSettings settings)
+    {
+        if (DeviceLink is null || InternetP2P is null) return;
+        if (settings.DeviceLinkEnabled) DeviceLink.Start(); else DeviceLink.Stop();
+        // Stop 会等待发现循环退出（最多 2 秒），放到后台避免卡住设置页。
+        if (settings.P2pInternetEnabled) _ = Task.Run(InternetP2P.Start);
+        else _ = Task.Run(InternetP2P.Stop);
     }
 
     internal async Task<LauncherSnapshot> ReadSnapshotAsync()
@@ -97,7 +113,8 @@ public sealed partial class AppServices
             var warnings = new List<string>();
             if (!Directory.Exists(root)) warnings.Add($"游戏目录不存在：{root}，可在版本页选择已有目录。");
             var versions = new List<LocalVersionItem>();
-            foreach (var installed in VersionVisibility.Filter(root, Manifest.ListInstalled(root)))
+            var allInstalled = Manifest.ListInstalled(root);
+            foreach (var installed in VersionVisibility.Filter(root, allInstalled, Settings.ShowHiddenVersions))
             {
                 if (!InstanceLayout.IsValidVersionId(installed.Id)) continue;
                 var profile = profiles.Get(installed.Id);
@@ -119,14 +136,20 @@ public sealed partial class AppServices
                 versions.Add(new LocalVersionItem(installed.Id, root, info.Kind, type, info.McVersion,
                     profile.Category, InstanceLayout.IsIsolated(profile, Settings), installed.SizeBytes,
                     profile.LastPlayedAt, profile.Pinned, profile.Favorite,
-                    LocalVersionAssets.LoadVersionIcon(root, info.Kind, type, profile.IconPath, installed.Id), readError)
+                    LocalVersionAssets.LoadVersionIcon(root, info.Kind, type, profile.IconPath, installed.Id), readError,
+                    profile.Hidden)
                 { PlaySeconds = profile.PlaySeconds });
             }
             var dirs = new[] { root }.Concat(Settings.KnownDotMinecraftDirs ?? [])
                 .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(PlatformInfo.PathComparer).ToArray();
             return new LauncherSnapshot(root, dirs, versions, Accounts.Accounts.ToArray(),
                 Settings.LastVersion, LaunchAccount.Mode, Settings.HomeVersionCardMode,
-                warnings.Count == 0 ? null : string.Join(Environment.NewLine, warnings.Take(5)));
+                warnings.Count == 0 ? null : string.Join(Environment.NewLine, warnings.Take(5)))
+            {
+                ShowHiddenVersions = Settings.ShowHiddenVersions,
+                UserHiddenVersionCount = Settings.ShowHiddenVersions ? 0
+                    : VersionVisibility.ResolveUserHidden(root, allInstalled.Select(v => v.Id)).Count,
+            };
         }).ConfigureAwait(false);
     }
 

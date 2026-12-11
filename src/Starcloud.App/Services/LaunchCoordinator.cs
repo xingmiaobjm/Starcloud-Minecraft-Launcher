@@ -41,11 +41,36 @@ public sealed class LaunchCoordinator(AppServices services) : ILaunchCoordinator
         if (agent is not null && !File.Exists(agent))
             throw new FileNotFoundException("外置登录所需的 authlib-injector 组件缺失，请修复安装。", agent);
 
+        // 渲染后端：内核插件提供（服务与后端 → game.renderer）。选中的后端在这里并入
+        // JVM 参数与环境变量；未选择提供者时保持实例/全局设置原样。
+        var extraJvmArgs = effective.ExtraJvmArgs is { } existingArgs
+            ? new List<string>(existingArgs)
+            : new List<string>();
+        IReadOnlyDictionary<string, string> envVars =
+            effective.EnvVars ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        if (_services.Kernel is { } renderKernel
+            && await renderKernel.TryGetAsync<IRenderBackend>(ct: ct).ConfigureAwait(false) is { } renderer
+            && renderer.Supports(item.Id))
+        {
+            var renderContext = new RenderContext(
+                ComponentsRoot: Path.Combine(AppContext.BaseDirectory, "components"),
+                Exists: File.Exists);
+            if (renderer.BuildJvmArguments(renderContext) is { Count: > 0 } rendererArgs)
+                extraJvmArgs.AddRange(rendererArgs);
+            var rendererEnv = renderer.BuildEnvironment(renderContext);
+            if (rendererEnv.Count > 0)
+            {
+                var mergedEnv = new Dictionary<string, string>(envVars, StringComparer.Ordinal);
+                foreach (var (key, value) in rendererEnv) mergedEnv[key] = value;
+                envVars = mergedEnv;
+            }
+        }
+
         var options = new LaunchOptions(item.Id, player.Name, effective.GameRoot, item.RootDirectory,
-            effective.MinMem, effective.MaxMem, effective.Java, effective.ExtraJvmArgs,
+            effective.MinMem, effective.MaxMem, effective.Java, extraJvmArgs,
             _services.Settings.UseBuiltinJvmArgs, player.Credentials, effective.ServerAddress,
             effective.Language, effective.LanguageOverride, effective.WindowW, effective.WindowH,
-            effective.Fullscreen, effective.EnvVars, effective.PreCmd, effective.PostCmd,
+            effective.Fullscreen, envVars, effective.PreCmd, effective.PostCmd,
             AgentJarPath: agent, AgentBase: player.ExternalBase, PlayerSkinUrl: player.SkinUrl);
 
         progress.Report("正在检查游戏文件…");
@@ -79,9 +104,9 @@ public sealed class LaunchCoordinator(AppServices services) : ILaunchCoordinator
             MinMemoryMb: effective.MinMem,
             MaxMemoryMb: effective.MaxMem,
             JavaExecutable: effective.Java,
-            ExtraJvmArgs: effective.ExtraJvmArgs,
+            ExtraJvmArgs: extraJvmArgs,
             ExtraGameArgs: effective.ExtraGameArgs,
-            EnvVars: effective.EnvVars,
+            EnvVars: envVars,
             UseBuiltinJvmArgs: _services.Settings.UseBuiltinJvmArgs,
             Language: effective.Language,
             LanguageOverride: effective.LanguageOverride,

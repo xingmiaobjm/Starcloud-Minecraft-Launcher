@@ -213,6 +213,14 @@ public sealed class LauncherSettings
     [JsonPropertyName("version_isolated")]
     public bool VersionIsolated { get; set; } = true;
 
+    /// <summary>版本页是否显示用户主动隐藏的版本（隐藏状态存版本档案）</summary>
+    [JsonPropertyName("show_hidden_versions")]
+    public bool ShowHiddenVersions { get; set; }
+
+    /// <summary>服务提供者选择：契约全名 → 插件 id。启动时注入内核，重启后仍生效。</summary>
+    [JsonPropertyName("provider_selections")]
+    public Dictionary<string, string> ProviderSelections { get; set; } = new(StringComparer.Ordinal);
+
     [JsonPropertyName("last_username")]
     public string? LastUsername { get; set; }
 
@@ -493,6 +501,10 @@ public sealed class LauncherSettings
     /// <summary>首次启动向导是否已完成（跳过也算完成，避免每次都弹）</summary>
     [JsonPropertyName("onboarding_done")]
     public bool OnboardingDone { get; set; } = false;
+
+    /// <summary>账户界面“关于本地皮肤”提示是否已展示过</summary>
+    [JsonPropertyName("account_skin_hint_shown")]
+    public bool AccountSkinHintShown { get; set; }
 
     /// <summary>下载 P2P 加速：优先从局域网同账号设备取已下载文件（只认 SHA1，校验不过回退公网）</summary>
     [JsonPropertyName("p2p_download_enabled")]

@@ -23,6 +23,25 @@ public sealed partial class AppServices
     public SkinLibraryService Skins { get; internal set; } = null!;
     public IReadOnlyDictionary<string, string> DeferredKernelPlugins => _bootstrap.DeferredKernelPlugins;
 
+    private readonly object _contentLibraryGate = new();
+    private ContentLibraryService? _contentLibrary;
+
+    /// <summary>全应用共享的资源库实例：索引在内存中，多个实例并存会互相覆盖 library.json。</summary>
+    public ContentLibraryService ContentLibrary
+    {
+        get
+        {
+            if (_contentLibrary is { } existing) return existing;
+            lock (_contentLibraryGate)
+            {
+                return _contentLibrary ??= new ContentLibraryService(
+                    Download ?? throw new InvalidOperationException("服务图尚未初始化。"),
+                    new ModrinthService(Download, ResourceCache),
+                    Manifest, () => Settings);
+            }
+        }
+    }
+
     /// <summary>Terminal, idempotent shutdown. The application lifetime owner explicitly calls this on exit.</summary>
     public Task ShutdownAsync() => _bootstrap.ShutdownAsync();
 }
