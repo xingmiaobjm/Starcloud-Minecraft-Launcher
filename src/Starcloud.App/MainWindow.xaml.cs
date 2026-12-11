@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
 using Starcloud.App.Views;
+using Starcloud.Core.Plugins;
 using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App;
@@ -26,7 +27,9 @@ public partial class MainWindow : Window
     private readonly StellariaList _footer;
     private readonly ContentControl _pageHost;
     private readonly Dictionary<string, Control> _pages = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ShellRoute[] _defaultRoutes;
     private ShellRoute[] _routes;
+    private PluginHost? _routeHost;
     private bool _navigating;
     private readonly CancellationTokenSource _windowLifetime = new();
     private Avalonia.Media.Imaging.Bitmap? _wallpaper;
@@ -66,6 +69,7 @@ public partial class MainWindow : Window
                 Glyph: d.Glyph ?? "",
                 CreatePage: d.CreatePage,
                 IconKind: IconKindOf(d.Tag)))];
+        _defaultRoutes = _routes;
         _navigation.ItemsSource = _routes.Where(r => !IsFooterRoute(r.Id)).ToArray();
         _footer.ItemsSource = _routes.Where(r => IsFooterRoute(r.Id)).ToArray();
         _navigation.ItemsSource = _routes[..^2];
@@ -74,11 +78,17 @@ public partial class MainWindow : Window
         _footer.SelectionChanged += OnNavigationChanged;
         LauncherUi.State.NavigationRequested += OnPageNavigationRequested;
         AppServices.Instance.SettingsStore.Changed += OnSettingsChanged;
+        // 插件宿主可能晚于窗口创建才绑定（外部插件异步登记）：绑定变化后重建路由，
+        // 让贡献的一级导航项无需重启即出现在侧栏。
+        PluginsPageRuntimeBinding.Changed += OnPluginRuntimeChanged;
         Closed += (_, _) =>
         {
             _dismissOverlay?.Invoke();
             LauncherUi.State.NavigationRequested -= OnPageNavigationRequested;
             AppServices.Instance.SettingsStore.Changed -= OnSettingsChanged;
+            PluginsPageRuntimeBinding.Changed -= OnPluginRuntimeChanged;
+            if (_routeHost is not null) _routeHost.ContributionsChanged -= OnPluginContributionsChanged;
+            _routeHost = null;
             _windowLifetime.Cancel();
             _profile.Dispose();
             _wallpaper?.Dispose();
@@ -116,45 +126,114 @@ public partial class MainWindow : Window
     public string CurrentPage { get; private set; } = "Home";
 
     /// <summary>
-    /// 运行时同步内核贡献点：外部插件新增/移除 Page+NavItem 时重建导航。
-    /// 内核未就绪或贡献为空时保留 PageDefinitions 生成的默认路由。
+    /// 运行时同步内核贡献点：外部插件新增/移除 Page+NavItem 时重建导航；
+    /// 再追加插件宿主声明的一级导航项（规范 2.0 §6.4，跨插件最多 3 个）。
+    /// 内核未就绪或贡献为空时回落到 PageDefinitions 生成的默认路由。
     /// </summary>
     private void RebuildRoutesFromKernel()
     {
-        if (AppServices.Instance.Kernel is not { } kernel) return;
-
-        var pages = kernel.Contributions.Of(Starcloud.Stellaria.Kernel.ContributionKind.Page)
-            .Where(c => c.Payload is Type && !string.IsNullOrEmpty(c.PageId))
-            .GroupBy(c => c.PageId!)
-            .ToDictionary(g => g.Key, g => (Type)g.Last().Payload!, StringComparer.Ordinal);
-        var navs = kernel.Contributions.Of(Starcloud.Stellaria.Kernel.ContributionKind.NavItem)
-            .Where(c => !string.IsNullOrEmpty(c.PageId) && c.PageId != "separator" &&
-                        !string.Equals(c.Target, "separator", StringComparison.Ordinal))
-            .OrderBy(c => c.Order)
-            .ThenBy(c => c.Title, StringComparer.Ordinal)
-            .ToList();
-        if (pages.Count == 0 || navs.Count == 0) return;
+        var host = PluginsPageRuntimeBinding.Current?.Host;
+        if (!ReferenceEquals(host, _routeHost))
+        {
+            if (_routeHost is not null) _routeHost.ContributionsChanged -= OnPluginContributionsChanged;
+            _routeHost = host;
+            if (_routeHost is not null) _routeHost.ContributionsChanged += OnPluginContributionsChanged;
+        }
 
         var rebuilt = new List<ShellRoute>();
-        foreach (var nav in navs)
+        if (AppServices.Instance.Kernel is { } kernel)
         {
-            if (!pages.TryGetValue(nav.PageId!, out var type)) continue;
-            rebuilt.Add(new ShellRoute(
-                Id: nav.PageId!,
-                Name: nav.Title,
-                Glyph: nav.Glyph ?? "",
-                CreatePage: () => (Control)Activator.CreateInstance(type)!,
-                IconKind: IconKindOf(nav.PageId!)));
+            var pages = kernel.Contributions.Of(Starcloud.Stellaria.Kernel.ContributionKind.Page)
+                .Where(c => c.Payload is Type && !string.IsNullOrEmpty(c.PageId))
+                .GroupBy(c => c.PageId!)
+                .ToDictionary(g => g.Key, g => (Type)g.Last().Payload!, StringComparer.Ordinal);
+            var navs = kernel.Contributions.Of(Starcloud.Stellaria.Kernel.ContributionKind.NavItem)
+                .Where(c => !string.IsNullOrEmpty(c.PageId) && c.PageId != "separator" &&
+                            !string.Equals(c.Target, "separator", StringComparison.Ordinal))
+                .OrderBy(c => c.Order)
+                .ThenBy(c => c.Title, StringComparer.Ordinal)
+                .ToList();
+            if (pages.Count > 0 && navs.Count > 0)
+            {
+                foreach (var nav in navs)
+                {
+                    if (!pages.TryGetValue(nav.PageId!, out var type)) continue;
+                    rebuilt.Add(new ShellRoute(
+                        Id: nav.PageId!,
+                        Name: nav.Title,
+                        Glyph: nav.Glyph ?? "",
+                        CreatePage: () => (Control)Activator.CreateInstance(type)!,
+                        IconKind: IconKindOf(nav.PageId!)));
+                }
+            }
         }
-        if (rebuilt.Count == 0) return;
+        if (rebuilt.Count == 0) rebuilt.AddRange(_defaultRoutes);
+
+        // 插件一级导航插在底部区（日志/设置）之前；外壳的 `_routes[..^2]` 约定依赖底部区仍在末尾。
+        if (host is not null)
+        {
+            var pluginRoutes = new List<ShellRoute>();
+            foreach (var item in host.GetNavItems().Take(3))
+            {
+                pluginRoutes.Add(new ShellRoute(
+                    Id: $"plugin:{item.PluginId}:{item.NavId}",
+                    Name: item.Title,
+                    Glyph: item.IconGlyph,
+                    CreatePage: () => new PluginNavPage(host, item)));
+            }
+            if (pluginRoutes.Count > 0)
+            {
+                var footerIndex = rebuilt.FindIndex(r => IsFooterRoute(r.Id));
+                rebuilt.InsertRange(footerIndex < 0 ? rebuilt.Count : footerIndex, pluginRoutes);
+            }
+        }
 
         _routes = [.. rebuilt];
-        _navigation.ItemsSource = _routes.Where(r => !IsFooterRoute(r.Id)).ToArray();
-        _footer.ItemsSource = _routes.Where(r => IsFooterRoute(r.Id)).ToArray();
-        if (!_routes.Any(r => r.Id.Equals(CurrentPage, StringComparison.OrdinalIgnoreCase)))
+        // 插件停用后其导航页被摘除：清掉页面缓存，重新启用时重建新实例。
+        foreach (var stale in _pages.Keys
+                     .Where(k => k.StartsWith("plugin:", StringComparison.Ordinal) &&
+                                 !_routes.Any(r => r.Id.Equals(k, StringComparison.OrdinalIgnoreCase)))
+                     .ToList())
+            _pages.Remove(stale);
+
+        if (_routes.Length >= 2)
+        {
+            _navigation.ItemsSource = _routes[..^2];
+            _footer.ItemsSource = _routes[^2..];
+        }
+        else
+        {
+            _navigation.ItemsSource = _routes;
+            _footer.ItemsSource = Array.Empty<ShellRoute>();
+        }
+        var current = _routes.FirstOrDefault(r => r.Id.Equals(CurrentPage, StringComparison.OrdinalIgnoreCase));
+        if (current is null && _routes.Length > 0)
+        {
             NavigateToPage(_routes[0].Id);
-        Starcloud.Core.Services.LauncherLog.Write("shell", $"routes rebuilt from kernel ({_routes.Length})");
+        }
+        else if (current is not null)
+        {
+            _committedNavigation = IsFooterRoute(current.Id) ? null : current;
+            _committedFooter = IsFooterRoute(current.Id) ? current : null;
+            RestoreCommittedSelection();
+        }
+        Starcloud.Core.Services.LauncherLog.Write("shell",
+            $"routes rebuilt from kernel ({_routes.Length}, plugin {_routes.Count(r => r.Id.StartsWith("plugin:", StringComparison.Ordinal))})");
     }
+
+    /// <summary>插件宿主重新绑定（启动完成/关闭）时在 UI 线程重建路由。</summary>
+    private void OnPluginRuntimeChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_windowLifetime.IsCancellationRequested || !IsVisible) return;
+        RebuildRoutesFromKernel();
+    });
+
+    /// <summary>插件加载/停用改变了导航或首页卡片：导航在 UI 线程重建，卡片由首页自行刷新。</summary>
+    private void OnPluginContributionsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        if (_windowLifetime.IsCancellationRequested || !IsVisible) return;
+        RebuildRoutesFromKernel();
+    });
 
     /// <summary>导航图标的特殊形态（lab/projection/nova 用品牌 SVG，其余用字体字形）。</summary>
     private static string? IconKindOf(string tag) => tag switch
@@ -195,7 +274,9 @@ public partial class MainWindow : Window
         var settings = await AppServices.Instance.SettingsStore.ReadAsync();
         _windowLifetime.Token.ThrowIfCancellationRequested();
         new AppearanceService().ApplyTheme(settings.Theme, this);
-        global::Stellaria.Controls.Controls.HoverSurface.SetIsGlowEnabled(this, settings.UiMotionLevel != "minimal");
+        // 跟手光斑只在动效等级高于「较少」（均衡 / 全部）时启用；「极少」「较少」保持无悬停特效。
+        global::Stellaria.Controls.Controls.HoverSurface.SetIsGlowEnabled(this,
+            settings.UiMotionLevel is "balanced" or "full" or "");
         var path = AppearanceService.ResolveBackgroundPath(settings);
         var decodeWidth = Math.Clamp((int)(Bounds.Width * RenderScaling), 1024, 2560);
         var key = (path, path is null ? 0 : File.GetLastWriteTimeUtc(path).Ticks, decodeWidth);

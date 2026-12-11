@@ -1,101 +1,1039 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Starcloud.App.Views"
-             xmlns:views="using:Starcloud.App.Views"
              x:Class="Starcloud.App.Views.PluginsPage" x:DataType="local:PluginsPageModel"
              Foreground="{DynamicResource AppTextBrush}">
+    <!-- 插件页自己的实色表面：不依赖窗口亚克力/壁纸，保证任何主题下对比度可用 -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PluginsPageSurfaceBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="PluginsCardBrush" Color="#F5F6F8"/>
+                    <SolidColorBrush x:Key="PluginsCardHoverBrush" Color="#ECEEF1"/>
+                    <SolidColorBrush x:Key="PluginsChipBrush" Color="#E9EBEE"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PluginsPageSurfaceBrush" Color="#1E1E1E"/>
+                    <SolidColorBrush x:Key="PluginsCardBrush" Color="#2B2B2B"/>
+                    <SolidColorBrush x:Key="PluginsCardHoverBrush" Color="#353535"/>
+                    <SolidColorBrush x:Key="PluginsChipBrush" Color="#3A3A3A"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <UserControl.Styles>
-        <Style Selector="Button.quiet">
-            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Template"><ControlTemplate><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"><ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></ControlTemplate></Setter>
+        <Style Selector="Button.iconGhost">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="36"/><Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.quiet:pointerover"><Setter Property="Background" Value="#F5FFFFFF"/></Style>
-        <Style Selector="Border.chip"><Setter Property="Background" Value="#08000000"/><Setter Property="CornerRadius" Value="4"/><Setter Property="Padding" Value="6,1"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
-        <Style Selector="Border.notice"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="12"/></Style>
-        <Style Selector="Border.notice.error"><Setter Property="Background" Value="#FFFFE9E4"/><Setter Property="BorderBrush" Value="#50C43D28"/></Style>
-    </UserControl.Styles>
-    <Grid Margin="24" MaxWidth="1280" HorizontalAlignment="Stretch">
-        <Grid.Transitions>
-            <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
-            </Transitions>
-        </Grid.Transitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
-            <StackPanel Spacing="16">
-                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
-                    <Button Grid.Column="1" Classes="accent" Content="安装插件…" MinWidth="120" Height="32" CornerRadius="8" Click="Install_Click" IsEnabled="{Binding CanInteract}"/>
-                </Grid>
-                <Border Classes="notice" IsVisible="{Binding HasAvailabilityWarning}"><TextBlock Text="{Binding AvailabilityWarning}" TextWrapping="Wrap" FontSize="12"/></Border>
-                <Border Classes="notice" IsVisible="{Binding ShowDisclaimer}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><StackPanel Spacing="4"><TextBlock Text="插件由第三方独立开发" FontSize="13"/><TextBlock Text="启动器本体不对插件内容、合法性负责；插件无权修改游戏认证、UUID 与登录校验逻辑。加载第三方插件前会再次向你确认。" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/></StackPanel><Button Grid.Column="1" Classes="quiet" Content="×" Click="DismissDisclaimer_Click" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="关闭插件提示"/></Grid>
-                </Border>
-                <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="16">
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="内核插件" FontSize="13"/><TextBlock Text="{Binding KernelSummary}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/></StackPanel>
-                        <ItemsControl x:Name="KernelList" ItemsSource="{Binding KernelRows}" AutomationProperties.Name="内核插件运行状态">
-                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="local:PluginsPageKernelRow">
-                                <Border MinHeight="44" Padding="0,4"><Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                    <Border Classes="chip"><TextBlock Text="{Binding KindText}" FontSize="11" LineHeight="14"/></Border>
-                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="{Binding Name}" FontSize="14" LineHeight="18"/><TextBlock Text="{Binding Version}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/></StackPanel><TextBlock Text="{Binding Detail}" FontSize="11" LineHeight="14" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"/></StackPanel>
-                                    <TextBlock Grid.Column="2" Text="{Binding StateText}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}" MaxWidth="240" TextWrapping="Wrap"/>
-                                </Grid></Border>
-                            </DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{Binding KernelEmptyText}" IsVisible="{Binding IsKernelEmpty}" FontSize="12" Margin="0,8" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                        <Expander Header="依赖计划（激活顺序 / 阻断原因）" IsVisible="{Binding HasPlanText}" HorizontalAlignment="Stretch">
-                            <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                                <SelectableTextBlock Text="{Binding PlanText}" FontSize="11" FontFamily="Consolas,Menlo,monospace" TextWrapping="NoWrap" AutomationProperties.Name="内核依赖计划"/>
-                            </ScrollViewer>
-                        </Expander>
-                    </StackPanel>
-                </Border>
-                <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="16" IsVisible="{Binding HasPanels}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="插件面板" FontSize="13"/>
-                        <ItemsControl ItemsSource="{Binding Panels}" AutomationProperties.Name="声明式插件面板">
-                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="local:PluginsPagePanel">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding Title}" FontSize="14"/>
-                                        <TextBlock Text="{Binding PluginId}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                                        <TextBlock Text="{Binding Error}" FontSize="11" Foreground="OrangeRed" TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
-                                    </StackPanel>
-                                    <Button Grid.Column="1" Classes="quiet" Content="查看" Click="ViewPanel_Click" Tag="{Binding}" IsEnabled="{Binding HasRoot}"/>
-                                </Grid>
-                            </DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-                <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="16">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="已安装" FontSize="13"/>
-                        <ItemsControl x:Name="PluginList" ItemsSource="{Binding Rows}" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="已安装插件">
-                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="local:PluginsPageInstalled">
-                                <Border Background="#60FFFFFF" CornerRadius="8" Padding="12,10" Margin="0,2">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                                        <StackPanel Spacing="2">
-                                            <WrapPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontSize="14" Margin="0,0,6,0"/><TextBlock Text="{Binding Version}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource AppSecondaryTextBrush}"/><Border Classes="chip" Background="{DynamicResource AppAccentSubtleBrush}" IsVisible="{Binding Official}" Margin="0,0,6,0"><TextBlock Text="官方" FontSize="11"/></Border><Border Classes="chip" Background="#FFF4DF" IsVisible="{Binding Unverified}" Margin="0,0,6,0"><TextBlock Text="第三方未验证" Foreground="#A34B00" FontSize="11"/></Border><Border Classes="chip" IsVisible="{Binding ShowApiChip}"><TextBlock Text="{Binding ApiChip}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"/></Border></WrapPanel>
-                                            <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                                            <TextBlock Text="{Binding Detail}" FontSize="11" TextWrapping="Wrap" Opacity="0.75" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                                            <TextBlock Text="{Binding StateText}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Classes="quiet" Content="卸载" FontSize="12" VerticalAlignment="Center" Tag="{Binding}" Click="Uninstall_Click" IsEnabled="{Binding CanUninstall}"/>
-                                        <ToggleSwitch Grid.Column="2" MinWidth="0" Margin="4,0,0,0" OnContent="" OffContent="" VerticalAlignment="Center" IsChecked="{Binding Enabled, Mode=OneWay}" Tag="{Binding}" Click="PluginToggle_Click" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Name}"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="还没有安装插件" IsVisible="{Binding IsEmpty}" FontSize="13" Margin="0,8" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                    </StackPanel>
-                </Border>
-                <views:PortablePluginsPanel/>
-                <TextBlock Text="点“安装插件…”选择 .mclplug 插件包，安装后打开开关启用。" FontSize="12" TextWrapping="Wrap" Margin="4,0,0,0" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                <TextBlock Text="{Binding Warnings}" IsVisible="{Binding HasWarnings}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                <Border Classes="notice" Classes.error="{Binding IsError}" IsVisible="{Binding HasStatus}"><TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12"/></Border>
-            </StackPanel>
-        </ScrollViewer>
-        <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsRefreshing}" IsHitTestVisible="False"/>
-    </Grid>
-</UserControl>
+        <Style Selector="Button.iconGhost:pointerover"><Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/></Style>
+        <Style Selector="Button.iconGhost:pressed"><Setter Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}"/></Style>
+        <Style Selector="Button.quiet">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+        <Style Selector="Button.primarySolid">
+            <Setter Property="Background" Value="{DynamicResource AppTextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppDialogBackgroundBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
 
+        <!-- 分段筛选：轻量 pill，不引入新的导航层级 -->
+        <Style Selector="Button.scopeTab">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.scopeTab:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+        </Style>
+        <Style Selector="Button.scopeTab.active">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Border.countBadge">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="MinWidth" Value="18"/><Setter Property="Height" Value="16"/>
+            <Setter Property="Padding" Value="5,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.countBadge TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.scopeTab.active Border.countBadge">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/>
+        </Style>
+
+        <Style Selector="TextBox.search">
+            <Setter Property="Width" Value="260"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <!-- 列表行：无表格线，仅悬停提亮；右侧操作区独立于整行点击 -->
+        <Style Selector="Border.pluginRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Transitions">
+                <Transitions><BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.pluginRow:pointerover"><Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/></Style>
+        <Style Selector="Button.rowMain">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.rowMain:pointerover"><Setter Property="Background" Value="Transparent"/></Style>
+        <Style Selector="Button.rowMain:pressed"><Setter Property="Background" Value="Transparent"/></Style>
+        <Style Selector="Border.iconTile">
+            <Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/>
+        </Style>
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="{DynamicResource PluginsChipBrush}"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="6,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.chip.provider">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.chipText">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.chip.provider TextBlock.chipText">
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+        </Style>
+        <!-- 状态 chip：文字自带语义，颜色只做辅助 -->
+        <Style Selector="Border.chip.status.ok"><Setter Property="Background" Value="#141F9D55"/></Style>
+        <Style Selector="Border.chip.status.ok TextBlock.chipText"><Setter Property="Foreground" Value="#1F7A45"/></Style>
+        <Style Selector="Border.chip.status.warn"><Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/></Style>
+        <Style Selector="Border.chip.status.warn TextBlock.chipText"><Setter Property="Foreground" Value="#9A6200"/></Style>
+        <Style Selector="Border.chip.status.error"><Setter Property="Background" Value="#14D92D20"/></Style>
+        <Style Selector="Border.chip.status.error TextBlock.chipText"><Setter Property="Foreground" Value="#D92D20"/></Style>
+        <Style Selector="Border.statusDot">
+            <Setter Property="Width" Value="6"/><Setter Property="Height" Value="6"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Background" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="Opacity" Value="0.45"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.statusDot.ok"><Setter Property="Background" Value="#1F9D55"/><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="Border.statusDot.warn"><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="Border.statusDot.error"><Setter Property="Background" Value="#D92D20"/><Setter Property="Opacity" Value="1"/></Style>
+        <Style Selector="TextBlock.statusText">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.statusText.error"><Setter Property="Foreground" Value="#D92D20"/></Style>
+        <Style Selector="Path.chevron">
+            <Setter Property="Stroke" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.3"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Path.chevron.expanded"><Setter Property="RenderTransform" Value="rotate(180deg)"/></Style>
+        <Style Selector="Border.detailCard">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="16,14"/>
+        </Style>
+        <Style Selector="TextBlock.groupTitle">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.groupCount">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,1,0,0"/>
+        </Style>
+        <Style Selector="TextBlock.detailLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.detailValue">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+
+        <!-- 市场卡片：与列表行同一套表面语言，但用卡片承载发现式浏览 -->
+        <Style Selector="Border.marketCard">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="MinHeight" Value="128"/>
+            <Setter Property="Transitions">
+                <Transitions><BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.marketCard:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardHoverBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.marketDescription">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxLines" Value="2"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+
+        <!-- 骨架屏：只用静态灰块，不做循环呼吸动画 -->
+        <Style Selector="Border.skeletonTile">
+            <Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Background" Value="{DynamicResource PluginsChipBrush}"/>
+            <Setter Property="Opacity" Value="0.7"/>
+        </Style>
+        <Style Selector="Border.skeletonBar">
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="{DynamicResource PluginsChipBrush}"/>
+            <Setter Property="Opacity" Value="0.7"/>
+        </Style>
+        <Style Selector="Border.skeletonBar.thin">
+            <Setter Property="Height" Value="10"/>
+        </Style>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="12,9"/>
+        </Style>
+        <Style Selector="Border.notice.error">
+            <Setter Property="Background" Value="#FFFFE9E4"/>
+            <Setter Property="BorderBrush" Value="#50C43D28"/>
+        </Style>
+
+        <!-- 插件详情：一列居中阅读，不铺满整块面板 -->
+        <Style Selector="Border.detailHero">
+            <Setter Property="Width" Value="64"/><Setter Property="Height" Value="64"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.detailHeading">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.detailSectionTitle">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.detailRow">
+            <Setter Property="Padding" Value="8,8"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style Selector="TextBlock.detailRowTitle">
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.detailRowSub">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.detailInfoLabel">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.detailInfoValue">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- 自绘折叠卡片：整行圆角、悬停反馈，chevron 旋转 + 高度/透明度过渡 -->
+        <Style Selector="Border.advancedCard">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/>
+            <Setter Property="Transitions">
+                <Transitions><BrushTransition Property="Background" Duration="0:0:0.15" Easing="CubicEaseOut"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardHoverBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:checked">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:checked:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardHoverBrush}"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:checked:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource PluginsCardHoverBrush}"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+        <Style Selector="Path.advChevron">
+            <Setter Property="Stroke" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="StrokeThickness" Value="1.4"/>
+            <Setter Property="StrokeLineCap" Value="Round"/>
+            <Setter Property="StrokeJoin" Value="Round"/>
+            <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.advancedToggle:checked Path.advChevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- 右侧整块不透明面板：插件页不再直接透出壁纸 -->
+    <Border Margin="16" Padding="18" CornerRadius="16" ClipToBounds="True"
+            Background="{DynamicResource PluginsPageSurfaceBrush}"
+            BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1">
+        <Grid MaxWidth="1280" HorizontalAlignment="Stretch">
+        <Grid.Transitions>
+            <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/></Transitions>
+        </Grid.Transitions>
+
+        <!-- ═══════════════ 插件列表 ═══════════════ -->
+        <Grid IsVisible="{Binding IsListViewOpen}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                <StackPanel Spacing="16">
+                    <!-- 标题与主行动：一屏一个主行动（浏览插件市场），低频操作降级为轻按钮 -->
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="插件" FontSize="26" FontWeight="Bold"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="安装、启用和管理启动器插件" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <Border Width="14" Height="14" CornerRadius="7" BorderThickness="1" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource AppSecondaryTextBrush}" Opacity="0.65"
+                                        ToolTip.Tip="{Binding MinKernelText}" AutomationProperties.Name="{Binding MinKernelText}">
+                                    <TextBlock Text="i" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="iconGhost" Click="Refresh_Click" IsEnabled="{Binding CanInteract}" ToolTip.Tip="刷新插件列表" AutomationProperties.Name="刷新插件列表">
+                                <TextBlock Text="&#xE918;" FontFamily="{DynamicResource ScIconFont}" FontSize="15"/>
+                            </Button>
+                            <Button Classes="quiet" Click="Install_Click" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="添加插件">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="＋" FontSize="13" VerticalAlignment="Center"/>
+                                    <TextBlock Text="添加插件" FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="primarySolid" Click="OpenMarket_Click" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="浏览插件市场">
+                                <TextBlock Text="浏览插件市场" FontSize="13" VerticalAlignment="Center"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 范围筛选 + 搜索：状态只存在页面内，不额外发起扫描 -->
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,-4,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button Classes="scopeTab" Classes.active="{Binding IsScopeAll}" Tag="all" Click="Scope_Click" AutomationProperties.Name="全部插件">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="全部" VerticalAlignment="Center"/>
+                                    <Border Classes="countBadge"><TextBlock Text="{Binding TotalCount}"/></Border>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="scopeTab" Classes.active="{Binding IsScopeInstalled}" Tag="installed" Click="Scope_Click" AutomationProperties.Name="已安装插件">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="已安装" VerticalAlignment="Center"/>
+                                    <Border Classes="countBadge"><TextBlock Text="{Binding InstalledCount}"/></Border>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="scopeTab" Classes.active="{Binding IsScopeBuiltin}" Tag="builtin" Click="Scope_Click" AutomationProperties.Name="内置插件">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="内置" VerticalAlignment="Center"/>
+                                    <Border Classes="countBadge"><TextBlock Text="{Binding BuiltinCount}"/></Border>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Classes="search" PlaceholderText="搜索插件" Text="{Binding SearchText}"
+                                 IsEnabled="{Binding CanInteract}" AutomationProperties.Name="搜索插件"/>
+                    </Grid>
+
+                    <Border Classes="notice" IsVisible="{Binding HasAvailabilityWarning}">
+                        <TextBlock Text="{Binding AvailabilityWarning}" TextWrapping="Wrap" FontSize="12"/>
+                    </Border>
+
+                    <!-- 首次加载骨架：保留页面结构，避免空白闪烁 -->
+                    <StackPanel IsVisible="{Binding IsInitialLoading}" Spacing="2" AutomationProperties.Name="正在加载插件列表">
+                        <Border Classes="pluginRow">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <Border Classes="skeletonTile"/>
+                                <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                    <Border Classes="skeletonBar" Width="132" HorizontalAlignment="Left"/>
+                                    <Border Classes="skeletonBar thin" Width="300" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Classes="pluginRow">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <Border Classes="skeletonTile"/>
+                                <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                    <Border Classes="skeletonBar" Width="168" HorizontalAlignment="Left"/>
+                                    <Border Classes="skeletonBar thin" Width="360" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Classes="pluginRow">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <Border Classes="skeletonTile"/>
+                                <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                    <Border Classes="skeletonBar" Width="112" HorizontalAlignment="Left"/>
+                                    <Border Classes="skeletonBar thin" Width="264" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 没有第三方插件时，保留“已安装 0”的上下文，并给出唯一入口 -->
+                    <StackPanel IsVisible="{Binding ShowInstalledEmpty}" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0,8,4">
+                            <TextBlock Classes="groupTitle" Text="已安装"/>
+                            <TextBlock Classes="groupCount" Text="0"/>
+                        </StackPanel>
+                        <Border Classes="pluginRow">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="2,2">
+                                <Border Classes="iconTile" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                    <TextBlock Text="＋" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12"
+                                           Text="还没有安装第三方插件。到插件市场看看本机可用的能力，或添加本地插件包。"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1"
+                                           Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <Button Grid.Column="2" Classes="quiet" Content="浏览插件市场" Click="OpenMarket_Click"
+                                        VerticalAlignment="Center" AutomationProperties.Name="浏览插件市场"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 分组列表：已安装（外部）/ 内置（随内核启动） -->
+                    <ItemsControl ItemsSource="{Binding Groups}" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="插件分组">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:PluginsPageGroup">
+                                <StackPanel Margin="0,0,0,12" HorizontalAlignment="Stretch">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0,8,4">
+                                        <TextBlock Classes="groupTitle" Text="{Binding Title}"/>
+                                        <TextBlock Classes="groupCount" Text="{Binding CountText}"/>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Items}" HorizontalAlignment="Stretch">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="local:PluginsPageItem">
+                                                <Border Classes="pluginRow" Margin="0,1" HorizontalAlignment="Stretch">
+                                                    <StackPanel>
+                                                        <Grid ColumnDefinitions="*,Auto" MinHeight="52">
+                                                            <Button Classes="rowMain" Click="Row_Click" Tag="{Binding}"
+                                                                    AutomationProperties.Name="{Binding Row.Name}"
+                                                                    ToolTip.Tip="{Binding Row.StateText}">
+                                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                                    <Border Classes="iconTile">
+                                                                        <TextBlock Text="{Binding Row.IconGlyph}" FontFamily="{DynamicResource ScIconFont}"
+                                                                                   FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                   Foreground="{DynamicResource AppTextBrush}" Opacity="0.85"/>
+                                                                    </Border>
+                                                                    <Grid Grid.Column="1" RowDefinitions="Auto,Auto" RowSpacing="3" VerticalAlignment="Center">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                            <TextBlock Text="{Binding Row.Name}" FontSize="14" FontWeight="SemiBold"
+                                                                                       VerticalAlignment="Center" Foreground="{DynamicResource AppTextBrush}"/>
+                                                                            <Border Classes="chip status"
+                                                                                    Classes.ok="{Binding Row.StateOk}"
+                                                                                    Classes.warn="{Binding Row.StateWarn}"
+                                                                                    Classes.error="{Binding Row.StateError}"
+                                                                                    IsVisible="{Binding Row.ShowStatus}">
+                                                                                <TextBlock Classes="chipText" Text="{Binding Row.StateShortText}"/>
+                                                                            </Border>
+                                                                            <Border Classes="chip" IsVisible="{Binding Row.ShowVerifiedChip}">
+                                                                                <TextBlock Classes="chipText" Text="官方签名"/>
+                                                                            </Border>
+                                                                            <Border Classes="chip" IsVisible="{Binding Row.ShowUntrustedChip}">
+                                                                                <TextBlock Classes="chipText" Text="未签名"/>
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                        <TextBlock Grid.Row="1" Text="{Binding Row.DescriptionText}" FontSize="12" MaxLines="1"
+                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                   Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                                                    </Grid>
+                                                                    <Viewbox Grid.Column="2" Width="12" Height="12" VerticalAlignment="Center" Margin="4,0,2,0">
+                                                                        <Path Classes="chevron" Data="M4.5,2.5 L8.5,6.5 L4.5,10.5"/>
+                                                                    </Viewbox>
+                                                                </Grid>
+                                                            </Button>
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                                <ToggleSwitch MinWidth="0" Margin="4,0,0,0" OnContent="" OffContent=""
+                                                                              VerticalAlignment="Center"
+                                                                              IsEnabled="{Binding Row.CanToggle}"
+                                                                              IsChecked="{Binding Row.ToggleChecked, Mode=OneWay}"
+                                                                              IsVisible="{Binding Row.ShowToggle}"
+                                                                              Tag="{Binding}" Click="PluginToggle_Click"
+                                                                              AutomationProperties.Name="{Binding Row.Name}"/>
+                                                                <Button Classes="iconGhost" Width="30" Height="30"
+                                                                        IsVisible="{Binding Row.ShowMenu}"
+                                                                        ToolTip.Tip="更多" AutomationProperties.Name="更多插件操作">
+                                                                    <TextBlock Text="&#xEAA7;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
+                                                                    <Button.Flyout>
+                                                                        <MenuFlyout>
+                                                                            <MenuItem Header="查看详情" Tag="{Binding}" Click="Details_Click"/>
+                                                                            <MenuItem Header="卸载插件" Tag="{Binding}" Click="Uninstall_Click"
+                                                                                      IsVisible="{Binding Row.CanUninstall}"/>
+                                                                        </MenuFlyout>
+                                                                    </Button.Flyout>
+                                                                </Button>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 空态：没有插件，或筛选后为空 -->
+                    <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" Spacing="10" Margin="0,44">
+                        <Border Width="52" Height="52" CornerRadius="16" HorizontalAlignment="Center"
+                                Background="{DynamicResource AppAccentSubtleBrush}">
+                            <TextBlock Text="&#xEABC;" FontFamily="{DynamicResource ScIconFont}" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7"/>
+                        </Border>
+                        <TextBlock Text="还没有可显示的插件" FontSize="15" HorizontalAlignment="Center"/>
+                        <TextBlock Text="安装第三方插件包后，可在这里启用、配置和查看可信状态。" FontSize="12"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        <Button Classes="quiet" Content="添加插件" Click="Install_Click" HorizontalAlignment="Center"
+                                Margin="0,4,0,0" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="添加插件"/>
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding IsFilteredEmpty}" HorizontalAlignment="Center" Spacing="10" Margin="0,44">
+                        <Border Width="52" Height="52" CornerRadius="16" HorizontalAlignment="Center"
+                                Background="{DynamicResource AppAccentSubtleBrush}">
+                            <TextBlock Text="&#xEABC;" FontFamily="{DynamicResource ScIconFont}" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7"/>
+                        </Border>
+                        <TextBlock Text="{Binding EmptyTitle}" FontSize="15" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding EmptyHint}" FontSize="12" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        <Button Classes="quiet" Content="清除筛选" Click="ResetFilters_Click" HorizontalAlignment="Center"
+                                Margin="0,4,0,0" IsVisible="{Binding HasSearch}" AutomationProperties.Name="清除插件筛选"/>
+                        <Button Classes="quiet" Content="浏览插件市场" Click="OpenMarket_Click" HorizontalAlignment="Center"
+                                Margin="0,4,0,0" IsVisible="{Binding !HasSearch}" AutomationProperties.Name="浏览插件市场"/>
+                    </StackPanel>
+
+                    <!-- 插件面板：声明式视图入口 -->
+                    <StackPanel IsVisible="{Binding HasPanels}" Spacing="4">
+                        <TextBlock Classes="groupTitle" Text="插件面板" Margin="8,0,8,2"/>
+                        <ItemsControl ItemsSource="{Binding Panels}" AutomationProperties.Name="声明式插件面板">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:PluginsPagePanel">
+                                    <Border Classes="pluginRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="2,2">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding PluginId}" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                                <TextBlock Text="{Binding Error}" FontSize="11" Foreground="#D92D20" TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="quiet" Content="查看" Click="ViewPanel_Click" Tag="{Binding}" IsEnabled="{Binding HasRoot}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <Expander Header="依赖计划（激活顺序 / 阻断原因）" IsVisible="{Binding HasPlanText}" HorizontalAlignment="Stretch">
+                        <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <SelectableTextBlock Text="{Binding PlanText}" FontSize="11" FontFamily="Consolas,Menlo,monospace" TextWrapping="NoWrap" AutomationProperties.Name="内核依赖计划"/>
+                        </ScrollViewer>
+                    </Expander>
+
+                    <!-- 第三方插件免责声明：保持可关闭，视觉上收成一条 -->
+                    <Border Classes="notice" IsVisible="{Binding ShowDisclaimer}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="插件由第三方独立开发" FontSize="12"/>
+                                <TextBlock Text="启动器本体不对插件内容、合法性负责；插件无权修改游戏认证、UUID 与登录校验逻辑。加载第三方插件前会再次向你确认。"
+                                           TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="iconGhost" Width="28" Height="28" Content="×"
+                                    Click="DismissDisclaimer_Click" IsEnabled="{Binding CanInteract}" AutomationProperties.Name="关闭插件提示"/>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="{Binding Warnings}" IsVisible="{Binding HasWarnings}" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+
+                    <Border Classes="notice" Classes.error="{Binding IsError}" IsVisible="{Binding HasStatus}">
+                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12"/>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding RefreshFailed}"
+                                ToolTip.Tip="{Binding RefreshError}" Margin="0,2,0,0">
+                        <Ellipse Width="6" Height="6" Fill="#D92D20" VerticalAlignment="Center"/>
+                        <TextBlock Text="刷新失败，请重试" FontSize="12" VerticalAlignment="Center" Foreground="#D92D20"/>
+                        <Button Classes="quiet" Content="重试" Click="Refresh_Click" IsEnabled="{Binding CanInteract}"
+                                AutomationProperties.Name="重试刷新插件列表"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsRefreshing}" IsHitTestVisible="False"/>
+        </Grid>
+
+        <!-- ═══════════════ 插件市场（仅从插件页进入） ═══════════════ -->
+        <Grid IsVisible="{Binding IsMarketOpen}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                <StackPanel Spacing="16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Button Classes="quiet" Click="CloseMarket_Click" Content="← 返回" AutomationProperties.Name="返回插件页"/>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="插件市场" FontSize="26" FontWeight="Bold"/>
+                                <TextBlock Text="云端插件目录。内置插件只在本机插件页显示，不会出现在这里。" FontSize="12"
+                                           Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding MarketStatusText}" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                            <Button Classes="iconGhost" Click="RefreshMarket_Click" IsEnabled="{Binding CanInteract}"
+                                    ToolTip.Tip="重新从云端拉取目录" AutomationProperties.Name="刷新插件市场" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE918;" FontFamily="{DynamicResource ScIconFont}" FontSize="15"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,-4,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button Classes="scopeTab" Classes.active="{Binding IsMarketScopeAll}" Tag="all" Click="MarketScope_Click" AutomationProperties.Name="全部云端插件">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="全部" VerticalAlignment="Center"/>
+                                    <Border Classes="countBadge"><TextBlock Text="{Binding MarketTotalCount}"/></Border>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="scopeTab" Classes.active="{Binding IsMarketScopeOfficial}" Tag="official" Click="MarketScope_Click" AutomationProperties.Name="官方插件">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="官方" VerticalAlignment="Center"/>
+                                    <Border Classes="countBadge"><TextBlock Text="{Binding MarketOfficialCount}"/></Border>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="scopeTab" Classes.active="{Binding IsMarketScopeCommunity}" Tag="community" Click="MarketScope_Click" AutomationProperties.Name="社区插件">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="社区" VerticalAlignment="Center"/>
+                                    <Border Classes="countBadge"><TextBlock Text="{Binding MarketCommunityCount}"/></Border>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Classes="search" PlaceholderText="搜索云端插件" Text="{Binding MarketSearchText}"
+                                 IsEnabled="{Binding CanInteract}" AutomationProperties.Name="搜索插件市场"/>
+                    </Grid>
+
+                    <Border Classes="notice">
+                        <TextBlock Text="目录来自云端服务器；安装时仍会校验插件清单、完整性与签名。内置插件不会出现在市场中。"
+                                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                    </Border>
+
+                    <Border Classes="notice" IsVisible="{Binding HasStatus}">
+                        <TextBlock Classes="statusText" Classes.error="{Binding IsError}" Text="{Binding Status}"
+                                   TextWrapping="Wrap" FontSize="12"/>
+                    </Border>
+
+                    <Border Classes="notice" IsVisible="{Binding HasMarketError}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Ellipse Width="6" Height="6" Fill="#D92D20" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding MarketError}" TextWrapping="Wrap" FontSize="12"
+                                       VerticalAlignment="Center" Foreground="#D92D20"/>
+                            <Button Grid.Column="2" Classes="quiet" Content="重试" Click="RefreshMarket_Click"
+                                    IsEnabled="{Binding CanInteract}" AutomationProperties.Name="重试加载插件市场"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- 首次拉取目录：静态骨架，不做循环动画 -->
+                    <UniformGrid Columns="2" IsVisible="{Binding IsMarketSkeletonVisible}" Margin="0,0,0,4">
+                        <Border Classes="marketCard" Margin="0,0,12,12">
+                            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Border Classes="skeletonTile" Width="36" Height="36"/>
+                                    <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                        <Border Classes="skeletonBar" Width="132" HorizontalAlignment="Left"/>
+                                        <Border Classes="skeletonBar thin" Width="86" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Grid.Row="1" Classes="skeletonBar thin"/>
+                                <Border Grid.Row="2" Classes="skeletonBar" Width="70" HorizontalAlignment="Left"/>
+                            </Grid>
+                        </Border>
+                        <Border Classes="marketCard" Margin="0,0,0,12">
+                            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Border Classes="skeletonTile" Width="36" Height="36"/>
+                                    <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                        <Border Classes="skeletonBar" Width="118" HorizontalAlignment="Left"/>
+                                        <Border Classes="skeletonBar thin" Width="76" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Grid.Row="1" Classes="skeletonBar thin"/>
+                                <Border Grid.Row="2" Classes="skeletonBar" Width="70" HorizontalAlignment="Left"/>
+                            </Grid>
+                        </Border>
+                        <Border Classes="marketCard" Margin="0,0,12,12">
+                            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Border Classes="skeletonTile" Width="36" Height="36"/>
+                                    <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                        <Border Classes="skeletonBar" Width="148" HorizontalAlignment="Left"/>
+                                        <Border Classes="skeletonBar thin" Width="94" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Grid.Row="1" Classes="skeletonBar thin"/>
+                                <Border Grid.Row="2" Classes="skeletonBar" Width="70" HorizontalAlignment="Left"/>
+                            </Grid>
+                        </Border>
+                        <Border Classes="marketCard" Margin="0,0,0,12">
+                            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Border Classes="skeletonTile" Width="36" Height="36"/>
+                                    <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                                        <Border Classes="skeletonBar" Width="126" HorizontalAlignment="Left"/>
+                                        <Border Classes="skeletonBar thin" Width="82" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Grid.Row="1" Classes="skeletonBar thin"/>
+                                <Border Grid.Row="2" Classes="skeletonBar" Width="70" HorizontalAlignment="Left"/>
+                            </Grid>
+                        </Border>
+                    </UniformGrid>
+
+                    <ItemsControl ItemsSource="{Binding MarketGroups}" IsEnabled="{Binding CanInteract}"
+                                  IsVisible="{Binding IsMarketContentVisible}" AutomationProperties.Name="插件市场分组">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:PluginsMarketGroup">
+                                <StackPanel Margin="0,0,0,10" HorizontalAlignment="Stretch">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,0,4,8">
+                                        <TextBlock Classes="groupTitle" Text="{Binding Title}"/>
+                                        <TextBlock Classes="groupCount" Text="{Binding CountText}"/>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Items}" HorizontalAlignment="Stretch">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="2"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="local:PluginsMarketEntry">
+                                                <Border Classes="marketCard" Margin="0,0,12,12" HorizontalAlignment="Stretch">
+                                                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                            <Border Classes="iconTile">
+                                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="{DynamicResource ScIconFont}"
+                                                                           FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource AppTextBrush}" Opacity="0.85"/>
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                                           TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                    <Border Classes="chip" IsVisible="{Binding ShowOfficialChip}">
+                                                                        <TextBlock Classes="chipText" Text="官方"/>
+                                                                    </Border>
+                                                                    <Border Classes="chip" IsVisible="{Binding ShowCommunityChip}">
+                                                                        <TextBlock Classes="chipText" Text="社区"/>
+                                                                    </Border>
+                                                                    <Border Classes="chip" IsVisible="{Binding ShowVersionChip}">
+                                                                        <TextBlock Classes="chipText" Text="{Binding VersionText}"/>
+                                                                    </Border>
+                                                                    <Border Classes="chip" IsVisible="{Binding ShowApiChip}">
+                                                                        <TextBlock Classes="chipText" Text="{Binding ApiText}"/>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                        <TextBlock Grid.Row="1" Classes="marketDescription" Text="{Binding DescriptionText}"/>
+                                                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                                                <TextBlock Classes="statusText" Text="{Binding StatusText}"/>
+                                                                <TextBlock Classes="detailLabel" Text="{Binding MetaText}"/>
+                                                            </StackPanel>
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                                <Button Classes="quiet" Content="安装" IsVisible="{Binding ShowInstall}"
+                                                                        Click="InstallMarket_Click" Tag="{Binding}"
+                                                                        Padding="10,3" FontSize="12" AutomationProperties.Name="安装插件"/>
+                                                                <Button Classes="quiet" Content="管理" IsVisible="{Binding ShowManage}"
+                                                                        Click="MarketManage_Click" Tag="{Binding}"
+                                                                        Padding="10,3" FontSize="12" AutomationProperties.Name="管理已安装插件"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel IsVisible="{Binding IsMarketEmpty}" HorizontalAlignment="Center" Spacing="10" Margin="0,40">
+                        <Border Width="52" Height="52" CornerRadius="16" HorizontalAlignment="Center"
+                                Background="{DynamicResource AppAccentSubtleBrush}">
+                            <TextBlock Text="&#xEABC;" FontFamily="{DynamicResource ScIconFont}" FontSize="22"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7"/>
+                        </Border>
+                        <TextBlock Text="{Binding MarketEmptyTitle}" FontSize="15" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding MarketEmptyHint}" FontSize="12" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                        <Button Classes="quiet" Content="清除筛选" Click="ResetMarketFilters_Click" HorizontalAlignment="Center"
+                                IsVisible="{Binding MarketHasFilter}" AutomationProperties.Name="清除市场筛选"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsMarketLoading}" IsHitTestVisible="False"/>
+        </Grid>
+
+        <!-- ═══════════════ 插件详情 ═══════════════ -->
+        <ContentControl IsVisible="{Binding IsDetailOpen}" Content="{Binding Detail}"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="local:PluginsPageDetail">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
+                        <StackPanel MaxWidth="880" HorizontalAlignment="Stretch" Spacing="0">
+                            <Button Classes="quiet" Click="CloseDetail_Click" HorizontalAlignment="Left"
+                                    Padding="8,3" FontSize="12" AutomationProperties.Name="返回插件列表">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock Text="←" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock Text="上一步" FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- 头部：图标、名称、运行态；右侧只保留启用/停用和更多 -->
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,18,0,20">
+                                <Border Classes="detailHero">
+                                    <TextBlock Text="{Binding IconGlyph}" FontFamily="{DynamicResource ScIconFont}" FontSize="26"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="detailHeading" Text="{Binding Name}"/>
+                                        <Border Classes="chip status" IsVisible="{Binding ShowStateChip}"
+                                                Classes.ok="{Binding Row.StateOk}"
+                                                Classes.warn="{Binding Row.StateWarn}"
+                                                Classes.error="{Binding Row.StateError}" VerticalAlignment="Center">
+                                            <TextBlock Classes="chipText" Text="{Binding StateText}" MaxWidth="180"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </Border>
+                                        <Border Classes="chip provider" IsVisible="{Binding ShowVerifiedChip}" VerticalAlignment="Center">
+                                            <TextBlock Classes="chipText" Text="官方签名"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding HeaderDescription}" FontSize="12" MaxLines="2"
+                                               TextTrimming="CharacterEllipsis" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Button Classes="iconGhost" Width="32" Height="32" IsVisible="{Binding ShowUninstall}"
+                                            ToolTip.Tip="更多" AutomationProperties.Name="更多插件操作">
+                                        <TextBlock Text="&#xEAA7;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuItem Header="卸载插件" Tag="{Binding Item}" Click="Uninstall_Click"/>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                    <Button Classes="primarySolid" Content="{Binding ToggleText}" IsVisible="{Binding ShowToggle}"
+                                            Tag="{Binding Item}" Click="DetailToggle_Click"
+                                            MinWidth="84" AutomationProperties.Name="启用或停用插件"/>
+                                    <Border Classes="chip" IsVisible="{Binding ShowBuiltinHint}" VerticalAlignment="Center">
+                                        <TextBlock Classes="chipText" Text="内置 · 随内核启动"/>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Classes="notice error" IsVisible="{Binding HasError}" Margin="0,0,0,16">
+                                <TextBlock Text="{Binding ErrorText}" FontSize="11" TextWrapping="Wrap" Foreground="#D92D20"/>
+                            </Border>
+
+                            <!-- 能力：面板、导航、挂载点、注册领域，按声明分组 -->
+                            <ItemsControl ItemsSource="{Binding Sections}" Margin="0,0,0,6">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:PluginsDetailSection">
+                                        <StackPanel Spacing="4" Margin="0,0,0,20">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Classes="detailSectionTitle" Text="{Binding Title}"/>
+                                                <Border Classes="countBadge">
+                                                    <TextBlock Text="{Binding CountText}"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="local:PluginsDetailEntry">
+                                                        <Border Classes="detailRow">
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                                <Border Width="4" Height="4" CornerRadius="2" Margin="6,7,0,0"
+                                                                        VerticalAlignment="Top" Opacity="0.45"
+                                                                        Background="{DynamicResource AppSecondaryTextBrush}"/>
+                                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                                    <TextBlock Classes="detailRowTitle" Text="{Binding Title}"/>
+                                                                    <TextBlock Classes="detailRowSub" Text="{Binding Subtitle}"
+                                                                               IsVisible="{Binding HasSubtitle}"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 基本信息 -->
+                            <StackPanel Spacing="10" Margin="0,6,0,20">
+                                <TextBlock Classes="detailSectionTitle" Text="信息"/>
+                                <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="9">
+                                    <TextBlock Classes="detailInfoLabel" Text="开发者"/>
+                                    <TextBlock Grid.Column="1" Classes="detailInfoValue" Text="{Binding AuthorText}"/>
+                                    <TextBlock Grid.Row="1" Classes="detailInfoLabel" Text="类别"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="detailInfoValue" Text="{Binding CategoryText}"/>
+                                    <TextBlock Grid.Row="2" Classes="detailInfoLabel" Text="版本"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="detailInfoValue" Text="{Binding VersionText}"/>
+                                    <TextBlock Grid.Row="3" Classes="detailInfoLabel" Text="API 版本"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Classes="detailInfoValue" Text="{Binding ApiVersionText}"/>
+                                    <TextBlock Grid.Row="4" Classes="detailInfoLabel" Text="来源"/>
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Classes="detailInfoValue" Text="{Binding SourceText}"/>
+                                    <TextBlock Grid.Row="5" Classes="detailInfoLabel" Text="可信状态"/>
+                                    <TextBlock Grid.Row="5" Grid.Column="1" Classes="detailInfoValue" Text="{Binding TrustText}"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6" Margin="0,0,0,18" IsVisible="{Binding HasDescription}">
+                                <TextBlock Classes="detailSectionTitle" Text="描述"/>
+                                <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" LineHeight="20"
+                                           Foreground="{DynamicResource AppTextBrush}" Opacity="0.85"/>
+                            </StackPanel>
+
+                            <!-- 高级信息默认收起；自绘折叠行，避免默认 Expander 的方角与生硬展开 -->
+                            <Border Classes="advancedCard" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <ToggleButton Classes="advancedToggle" IsChecked="{Binding IsAdvancedOpen, Mode=TwoWay}"
+                                                  AutomationProperties.Name="展开高级信息">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Classes="detailSectionTitle" Text="高级信息"/>
+                                            <Path Grid.Column="1" Classes="advChevron" Data="M0,0 L4,4 L8,0"
+                                                  Width="10" Height="6" Stretch="None" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </ToggleButton>
+                                    <Border MaxHeight="{Binding AdvancedMaxHeight}" Opacity="{Binding AdvancedOpacity}"
+                                            ClipToBounds="True" Padding="14,0,14,14" CornerRadius="0,0,12,12">
+                                        <Border.Transitions>
+                                            <Transitions>
+                                                <DoubleTransition Property="MaxHeight" Duration="0:0:0.22" Easing="CubicEaseOut"/>
+                                                <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                                            </Transitions>
+                                        </Border.Transitions>
+                                        <StackPanel Spacing="9" Margin="0,6,0,0">
+                                            <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="9">
+                                                <TextBlock Classes="detailInfoLabel" Text="插件 ID"/>
+                                                <TextBlock Grid.Column="1" Classes="detailInfoValue" Text="{Binding Id}"/>
+                                                <TextBlock Grid.Row="1" Classes="detailInfoLabel" Text="安装目录"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Classes="detailInfoValue" Text="{Binding DirectoryText}"/>
+                                                <TextBlock Grid.Row="2" Classes="detailInfoLabel" Text="权限"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="1" Classes="detailInfoValue" Text="{Binding PermissionsText}"/>
+                                                <TextBlock Grid.Row="3" Classes="detailInfoLabel" Text="依赖"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="1" Classes="detailInfoValue" Text="{Binding DependenciesText}"/>
+                                                <TextBlock Grid.Row="4" Classes="detailInfoLabel" Text="平台"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="1" Classes="detailInfoValue" Text="{Binding PlatformsText}"/>
+                                            </Grid>
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Classes="detailInfoLabel" Text="注册领域"/>
+                                                <TextBlock Text="{Binding DomainsText}" FontSize="12" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+        </Grid>
+    </Border>
+</UserControl>

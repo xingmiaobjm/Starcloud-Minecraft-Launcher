@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:stl="https://stellaria.dev/ui"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
              x:Class="Starcloud.App.App"
              RequestedThemeVariant="Light">
     <Application.Styles>
@@ -23,6 +24,49 @@
         </Style>
         <Style Selector="ListBox.segmented > ListBoxItem:selected">
             <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <!-- 卡片悬浮：单层中性灰光晕，深色/浅色主题都只有一层阴影。 -->
+        <Style Selector="Border.card:pointerover">
+            <Setter Property="BoxShadow" Value="0 0 18 0 #44808080" />
+        </Style>
+        <!-- 导航面板是按钮：悬浮用整块底色变化反馈，不叠光晕。 -->
+        <Style Selector="Border.card.navPanel:pointerover">
+            <Setter Property="BoxShadow" Value="none" />
+        </Style>
+        <!-- 导航面板本身是“按钮”：悬浮时由这条单层光晕反馈，条目内部不再铺任何底色。 -->
+        <Style Selector="ListBox.category-nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="ListBox.category-nav > ListBoxItem">
+            <Setter Property="Theme" Value="{DynamicResource CategoryNavItemTheme}" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+        </Style>
+        <Style Selector="ListBox.category-nav > ListBoxItem:selected">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+        </Style>
+        <!-- 兜底压掉主题模板自带的选中/悬浮整行高光。 -->
+        <Style Selector="ListBox.category-nav > ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.category-nav > ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.category-nav > ListBoxItem:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+        </Style>
+        <!-- 悬停由条目内的跟手光斑负责，这里不再铺整行底色。 -->
+        <Style Selector="ListBox.category-nav TextBlock">
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
         <Style Selector="Button">
             <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
@@ -62,6 +106,36 @@
     </Application.Styles>
     <Application.Resources>
       <ResourceDictionary>
+        <!-- 页内二级导航条目：与主导航一致，只在左侧显示选中标志条，条目本身不铺底色。 -->
+        <ControlTheme x:Key="CategoryNavItemTheme" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="ItemBack" Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid>
+                            <!-- 与主页版本行一致的跟手光斑。 -->
+                            <s:HoverSurface x:Name="Glow" CornerRadius="{TemplateBinding CornerRadius}"
+                                            GlowRadius="0" GlowIntensity="0.65"
+                                            PointerSource="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                            IsHitTestVisible="False" />
+                            <Grid ColumnDefinitions="3,*">
+                                <Border Name="Bar" Width="3" Height="16" CornerRadius="2"
+                                        Background="Transparent" VerticalAlignment="Center" />
+                                <ContentPresenter Grid.Column="1" Margin="7,0,0,0"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:selected /template/ Border#Bar">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}" />
+            </Style>
+        </ControlTheme>
         <!-- ═══ ComboBox 全量模板：Stellaria 主题的选中项/弹层条目文字对齐偏移，这里整模板接管 ═══ -->
         <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
@@ -186,6 +260,8 @@
             <ResourceDictionary x:Key="Light">
                 <SolidColorBrush x:Key="AppPaneBackgroundBrush" Color="#F6F6F6" />
                 <SolidColorBrush x:Key="AppSurfaceBrush" Color="#B8FFFFFF" />
+                <!-- 不透明表面：用于需要压住壁纸光斑、保证文字对比度的整块卡片（如账户列表）。 -->
+                <SolidColorBrush x:Key="AppOpaqueSurfaceBrush" Color="#FFFAFAFA" />
                 <sys:Double x:Key="AppAcrylicTintOpacity">0.35</sys:Double>
                 <SolidColorBrush x:Key="AppBorderBrush" Color="#14000000" />
                 <SolidColorBrush x:Key="AppTextBrush" Color="#1B1B1B" />
@@ -200,6 +276,8 @@
             <ResourceDictionary x:Key="Dark">
                 <SolidColorBrush x:Key="AppPaneBackgroundBrush" Color="#161616" />
                 <SolidColorBrush x:Key="AppSurfaceBrush" Color="#BF2B2B2B" />
+                <!-- 不透明表面：用于需要压住壁纸光斑、保证文字对比度的整块卡片（如账户列表）。 -->
+                <SolidColorBrush x:Key="AppOpaqueSurfaceBrush" Color="#FF1F1F1F" />
                 <sys:Double x:Key="AppAcrylicTintOpacity">1</sys:Double>
                 <SolidColorBrush x:Key="AppBorderBrush" Color="#18FFFFFF" />
                 <SolidColorBrush x:Key="AppTextBrush" Color="#F2FFFFFF" />

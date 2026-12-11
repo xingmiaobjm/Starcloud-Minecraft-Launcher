@@ -54,6 +54,46 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <Style Selector="Button.titleAction">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <sc:HoverSurface Width="36" Height="32" CornerRadius="8"
+                             Background="{DynamicResource AppPaneBackgroundBrush}"
+                             PointerSource="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </sc:HoverSurface>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- 账户头像只用背景高亮，不加光晕/阴影，避免阴影落到头像上。 -->
+    <Style Selector="Button.avatarAction">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <Border Name="AvatarHover" Width="36" Height="36" CornerRadius="18" Background="Transparent">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.avatarAction:pointerover /template/ Border#AvatarHover">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+    </Style>
     <Style Selector="TextBlock.navigation-label">
       <Setter Property="IsVisible" Value="False" />
     </Style>
@@ -108,10 +148,10 @@
         <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Nova" Click="Shortcut_Click" ToolTip.Tip="Nova">
           <Border Width="32" Height="32" CornerRadius="8" Background="#40FFFFFF" BorderBrush="#A0FFFFFF" BorderThickness="1"><ctrl:BrandMark Small="True" Width="15" Height="15" /></Border>
         </Button>
-        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Tasks" Click="Shortcut_Click" ToolTip.Tip="调度中心" VerticalContentAlignment="Center">
+        <Button Classes="titleAction" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Tasks" Click="Shortcut_Click" ToolTip.Tip="调度中心" VerticalContentAlignment="Center">
           <Border Width="32" Height="32" CornerRadius="8" Background="#40FFFFFF" BorderBrush="#14000000" BorderThickness="1"><TextBlock FontFamily="{StaticResource ScIconFont}" Text="&#xEC89;" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
         </Button>
-        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,8,0" Tag="Accounts" Click="Shortcut_Click" ToolTip.Tip="账户" VerticalContentAlignment="Center">
+        <Button Classes="avatarAction" Width="44" Height="36" Padding="0" Margin="0,0,8,0" Tag="Accounts" Click="Shortcut_Click" ToolTip.Tip="账户" VerticalContentAlignment="Center">
           <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
             <Grid x:Name="ShellAccount" x:DataType="vm:ShellAccountViewModel">
               <TextBlock FontFamily="{StaticResource ScIconFont}" Text="&#xEB8F;" FontSize="15" IsVisible="{Binding !HasSession}" HorizontalAlignment="Center" VerticalAlignment="Center"/>

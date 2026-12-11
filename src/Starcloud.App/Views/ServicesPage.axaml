@@ -3,10 +3,9 @@
              xmlns:local="using:Starcloud.App.Views"
              x:Class="Starcloud.App.Views.ServicesPage"
              x:DataType="local:ServicesPageModel">
-  <ScrollViewer Padding="24" VerticalScrollBarVisibility="Auto">
-    <StackPanel Spacing="12" MaxWidth="860" HorizontalAlignment="Left">
+  <StackPanel Spacing="12" MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Text="服务与后端" FontSize="22" FontWeight="SemiBold"/>
-      <TextBlock Text="内核能力契约的提供者选择。多个实现时在这里切换；选择对新启动的插件生效，当前正在运行的服务重启后才会替换。"
+      <TextBlock Text="插件领域的提供者选择：同一领域（渲染器、版本管理、云数据等）有多个实现时在这里切换。选择对新启动的插件生效，当前正在运行的服务重启后才会替换。仅限官方签名的领域不会列出未验签的第三方实现。"
                  FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
       <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" FontSize="12"
                  Foreground="{DynamicResource AppSecondaryTextBrush}" TextWrapping="Wrap"/>
@@ -34,6 +33,5 @@
       </ItemsControl>
       <TextBlock Text="还没有可切换的服务（需要至少两个提供者）。" FontSize="12"
                  Foreground="{DynamicResource AppSecondaryTextBrush}" IsVisible="{Binding IsEmpty}"/>
-    </StackPanel>
-  </ScrollViewer>
+  </StackPanel>
 </UserControl>

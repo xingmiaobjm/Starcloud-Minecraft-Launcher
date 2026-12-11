@@ -1,5 +1,6 @@
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
+using Starcloud.App.Shell;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -15,6 +16,7 @@ public partial class SettingsPage : UserControl
     private readonly Dictionary<string, Action<Starcloud.Core.Services.LauncherSettings>> _sliderChanges = [];
     private bool _ready, _hooked, _xamlLoaded;
     private int _loadRevision;
+    private string _category = "General";
     private T Control<T>(string name) where T : Avalonia.Controls.Control => this.FindControl<T>(name)!;
 
     public SettingsPage() : this(AppServices.Instance.SettingsStore,
@@ -27,8 +29,8 @@ public partial class SettingsPage : UserControl
         _effects = effects ?? throw new ArgumentNullException(nameof(effects));
         InitializeComponent();
         _xamlLoaded = true;
-        Loaded += async (_, _) => await LoadAsync();
-        Unloaded += async (_, _) => { _ready = false; _loadRevision++; await FlushSlidersAsync(); };
+        Loaded += async (_, _) => { await LoadAsync(); if (_category == "Services") EnsureServices(); };
+        Unloaded += async (_, _) => { _ready = false; _loadRevision++; ReleaseServices(); await FlushSlidersAsync(); };
         _sliderTimer.Tick += async (_, _) => await FlushSlidersAsync();
     }
 
@@ -190,13 +192,49 @@ public partial class SettingsPage : UserControl
             throw new ArgumentException(proxy ? "请输入有效的 HTTP/HTTPS/SOCKS 代理地址。" : "请输入有效的 HTTP/HTTPS 镜像地址。");
     }
     private void ShowError(string? message) { Control<TextBlock>("SettingsError").Text = message; Control<TextBlock>("SettingsError").IsVisible = !string.IsNullOrEmpty(message); }
-    private void Category_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private static readonly string[] CategoryOrder = ["General", "Game", "Java", "Download", "Cross", "Services"];
+
+    private async void Category_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!_xamlLoaded) return;
         if (sender is not ListBox { SelectedItem: ListBoxItem item }) return;
-        foreach (var category in new[] { "General", "Game", "Java", "Download", "Cross" })
-            if (this.FindControl<StackPanel>("Section" + category) is { } section) section.IsVisible = item.Tag?.ToString() == category;
+        var category = item.Tag?.ToString() ?? "General";
+        var previous = _category;
+        if (category == previous) return;
+        _category = category;
+
         if (this.FindControl<ScrollViewer>("SectionScroll") is { } scroll) scroll.Offset = default;
+        if (category == "Services") EnsureServices();
+
+        var leaving = this.FindControl<StackPanel>("Section" + previous);
+        var entering = this.FindControl<StackPanel>("Section" + category);
+        if (leaving is null || entering is null)
+        {
+            foreach (var name in CategoryOrder)
+                if (this.FindControl<StackPanel>("Section" + name) is { } section) section.IsVisible = name == category;
+            if (category != "Services") ReleaseServices();
+            return;
+        }
+
+        foreach (var name in CategoryOrder)
+            if (name != category && name != previous && this.FindControl<StackPanel>("Section" + name) is { } section)
+                section.IsVisible = false;
+
+        var forward = Array.IndexOf(CategoryOrder, category) > Array.IndexOf(CategoryOrder, previous);
+        await SectionTransition.PlayAsync(leaving, entering, forward);
+        if (previous == "Services" && category != "Services") ReleaseServices();
+    }
+
+    /// <summary>服务与后端只在选中分类时创建并挂载，切走或离开设置页即释放。</summary>
+    private void EnsureServices()
+    {
+        if (this.FindControl<ContentControl>("ServicesHost") is { } host && host.Content is null)
+            host.Content = new ServicesPage();
+    }
+
+    private void ReleaseServices()
+    {
+        if (this.FindControl<ContentControl>("ServicesHost") is { } host) host.Content = null;
     }
     private void UpdateBackgroundVisibility()
     {

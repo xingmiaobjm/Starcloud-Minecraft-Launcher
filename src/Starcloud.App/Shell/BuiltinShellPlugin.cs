@@ -1,4 +1,5 @@
-// 内置外壳插件：把 15 个页面与左侧导航登记成贡献点（联机板块已并入好友页）。
+// 内置外壳插件：把 13 个页面与左侧导航登记成贡献点（联机板块已并入好友页；
+// 种子地图并入实验室，服务与后端并入设置，均不再占一级导航）。
 //
 // 以前外壳里写死两处：MainWindow.xaml 的 NavigationViewItem 列表、
 // MainWindow.xaml.cs 里 tag → Page 类型的 switch。两处都不认识插件，
@@ -15,7 +16,7 @@ using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.App.Shell;
 
-/// <summary>内置外壳插件：15 个页面的导航与页面登记</summary>
+/// <summary>内置外壳插件：13 个页面的导航与页面登记</summary>
 public sealed class BuiltinShellPlugin : PluginBase
 {
     public const string PluginId = "starcloud.shell";
@@ -47,7 +48,6 @@ public sealed class BuiltinShellPlugin : PluginBase
         new("Versions",    "版本",     typeof(VersionsPage),           20, "\uEA94"),
         new("Download",    "下载",     typeof(DownloadPage),           30, "\uE90C"),
         new("Saves",       "存档",     typeof(SavesPage),              40, "\uEA90"),
-        new("SeedMap",     "种子地图", typeof(SeedMapPage),            44, ""),
         new("Friends",     "好友",     typeof(FriendsPage),            45, "\uEB91"),
         new("Lab",         "实验室",   typeof(LabPage),                60,
             IconUri: "ms-appx:///Assets/Brand/lab-nav.svg"),
@@ -57,7 +57,6 @@ public sealed class BuiltinShellPlugin : PluginBase
         new("",            "",         typeof(ProjectionManagerPage),  90, Separator: true),
         new("Accounts",    "账户",     typeof(AccountsPage),          100, "\uEB8F"),
         new("Plugins",     "插件",     typeof(PluginsPage),           110, "\uEABC"),
-        new("services",    "服务与后端", typeof(ServicesPage),         115, ""),
         new("Nova",          "Nova",     typeof(NovaPage),              120,
             IconUri: "ms-appx:///Assets/Brand/starcloud-mark-small.svg"),
         new("Logs",        "启动器日志", typeof(LogsPage),             200, "\uEC64", Footer: true),

@@ -15,6 +15,8 @@ using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Controls;
+using Starcloud.App.Views.Plugins;
+using Starcloud.Core.Plugins;
 using Starcloud.Core.Services;
 using global::Stellaria.Controls.Animations;
 using global::Stellaria.Controls.Controls;
@@ -28,10 +30,16 @@ public partial class HomePage : UserControl
     private double _expandedCardHeight;
     private double _expandedAccountWidth;
     private double _expandedAccountHeight;
+    // 折叠前两张卡在网格里的槽位：折叠会把槽位临时拉成整行贴右，展开时要原样还原。
+    private (int Column, int ColumnSpan) _expandedVersionCell = (0, 8);
+    private (int Column, int ColumnSpan) _expandedAccountCell = (8, 4);
+    private const double CollapsedCardWidth = 280;
+    private const double CollapsedCardHeight = 88;
     private TimeSpan _cardAnimationDuration = TimeSpan.FromMilliseconds(300);
     private bool _accountCollapsed;
     private HomeLayoutConfig _layout = HomeLayoutConfig.Default();
     private ToolboxWindow? _toolbox;
+    private PluginHost? _pluginCardHost;
     // 账户类型切换：点击前拍旧头像/ID 快照，切换后旧快照与新徽章按方向羽化交替。
     private Avalonia.Media.Imaging.RenderTargetBitmap? _accountModeSnapshot;
     private Rect _accountModeSnapshotBounds;
@@ -71,6 +79,8 @@ public partial class HomePage : UserControl
             _layout = new HomeLayoutStore().Load();
             await State.InitializeAsync();
             ApplySavedLayout();
+            PluginsPageRuntimeBinding.Changed += OnPluginRuntimeChanged;
+            RefreshPluginHomeCards();
             PlayCardEntrance();
             // 首次布局完成后把选中滑动块摆到当前项（不做动画）。
             Avalonia.Threading.Dispatcher.UIThread.Post(() => SyncAccountPill(animate: false),
@@ -94,6 +104,9 @@ public partial class HomePage : UserControl
             _accountModeSnapshot = null;
             if (this.FindControl<Panel>("AccountBadgeOverlay") is { } overlay) overlay.Children.Clear();
             if (this.FindControl<StackPanel>("AccountBadge") is { } badge) badge.Opacity = 1;
+            PluginsPageRuntimeBinding.Changed -= OnPluginRuntimeChanged;
+            if (_pluginCardHost is not null) _pluginCardHost.ContributionsChanged -= OnPluginContributionsChanged;
+            _pluginCardHost = null;
             CloseToolbox();
         };
     }
@@ -377,6 +390,63 @@ public partial class HomePage : UserControl
             grid.Children.Add(card);
         }
     }
+
+    /// <summary>插件宿主重新绑定（启动完成/关闭）时刷新首页卡片。</summary>
+    private void OnPluginRuntimeChanged() => Dispatcher.UIThread.Post(RefreshPluginHomeCards);
+
+    private void OnPluginContributionsChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        if (IsLoaded) RefreshPluginHomeCards();
+    });
+
+    /// <summary>
+    /// 渲染插件声明的首页卡片（规范 2.0 §6.2 contributes.homeCards）：一张卡片一个带边框容器，
+    /// 内容走声明式视图；插件加载完成或停用后由 ContributionsChanged 触发重建。
+    /// </summary>
+    private void RefreshPluginHomeCards()
+    {
+        if (this.FindControl<ScrollViewer>("PluginHomeCardsHost") is not { } hostHost ||
+            this.FindControl<WrapPanel>("PluginHomeCards") is not { } panel) return;
+        var pluginHost = PluginsPageRuntimeBinding.Current?.Host;
+        if (!ReferenceEquals(pluginHost, _pluginCardHost))
+        {
+            if (_pluginCardHost is not null) _pluginCardHost.ContributionsChanged -= OnPluginContributionsChanged;
+            _pluginCardHost = pluginHost;
+            if (_pluginCardHost is not null) _pluginCardHost.ContributionsChanged += OnPluginContributionsChanged;
+        }
+
+        panel.Children.Clear();
+        if (pluginHost is not null)
+        {
+            foreach (var card in pluginHost.GetHomeCards())
+            {
+                var content = new StackPanel { Spacing = 8, MinWidth = 220, MaxWidth = 420 };
+                content.Children.Add(new TextBlock
+                {
+                    Text = card.Title,
+                    FontSize = 14,
+                    FontWeight = FontWeight.Medium,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                });
+                content.Children.Add(PluginContributedView.Create(pluginHost, card.PluginId, card.EntryPath));
+                var border = new Border
+                {
+                    CornerRadius = new CornerRadius(14),
+                    Padding = new Thickness(14),
+                    Child = content,
+                };
+                if (this.TryFindResource("AppSurfaceBrush", out var background) && background is IBrush backgroundBrush)
+                    border.Background = backgroundBrush;
+                if (this.TryFindResource("AppBorderBrush", out var borderStroke) && borderStroke is IBrush stroke)
+                {
+                    border.BorderBrush = stroke;
+                    border.BorderThickness = new Thickness(1);
+                }
+                panel.Children.Add(border);
+            }
+        }
+        hostHost.IsVisible = panel.Children.Count > 0;
+    }
     private void Download_Click(object? sender, RoutedEventArgs e) => State.RequestNavigation("download");
     private bool _cardsEntered;
 
@@ -497,20 +567,20 @@ public partial class HomePage : UserControl
         {
             _expandedCardWidth = fromWidth;
             _expandedCardHeight = fromHeight;
-            card.HorizontalAlignment = HorizontalAlignment.Right;
-            card.VerticalAlignment = VerticalAlignment.Bottom;
+            _expandedVersionCell = (CardGridPanel.GetColumn(card), CardGridPanel.GetColumnSpan(card));
         }
 
         this.FindControl<Grid>("VersionHeader")!.IsVisible = !_versionsCollapsed;
         this.FindControl<Grid>("VersionListArea")!.IsVisible = !_versionsCollapsed;
         this.FindControl<Grid>("CompactVersionArea")!.IsVisible = _versionsCollapsed;
 
+        ApplyCollapsedPlacement();
         _ = AnimateCardAsync(
             card,
             fromWidth,
             fromHeight,
-            _versionsCollapsed ? 280 : _expandedCardWidth,
-            _versionsCollapsed ? 88 : _expandedCardHeight,
+            _versionsCollapsed ? CollapsedCardWidth : _expandedCardWidth,
+            _versionsCollapsed ? CollapsedCardHeight : _expandedCardHeight,
             _versionsCollapsed);
     }
 
@@ -589,22 +659,68 @@ public partial class HomePage : UserControl
         {
             _expandedAccountWidth = fromWidth;
             _expandedAccountHeight = fromHeight;
-            // 左对齐：折叠后紧挨着左边的版本卡片。
-            card.HorizontalAlignment = HorizontalAlignment.Left;
-            card.VerticalAlignment = VerticalAlignment.Bottom;
+            _expandedAccountCell = (CardGridPanel.GetColumn(card), CardGridPanel.GetColumnSpan(card));
         }
 
         this.FindControl<ListBox>("AccountModeBar")!.IsVisible = !_accountCollapsed;
         this.FindControl<Grid>("AccountArea")!.IsVisible = !_accountCollapsed;
         this.FindControl<StackPanel>("LaunchStatusArea")!.MaxHeight = _accountCollapsed ? 0 : double.PositiveInfinity;
 
-        // 折叠尺寸与版本卡片一致：280 × 88。
+        ApplyCollapsedPlacement();
+        // 折叠尺寸与版本卡片一致。
         _ = AnimateCardAsync(
             card,
             fromWidth,
             fromHeight,
-            _accountCollapsed ? 280 : _expandedAccountWidth,
-            _accountCollapsed ? 88 : _expandedAccountHeight,
+            _accountCollapsed ? CollapsedCardWidth : _expandedAccountWidth,
+            _accountCollapsed ? CollapsedCardHeight : _expandedAccountHeight,
             _accountCollapsed);
+    }
+
+    /// <summary>
+    /// 折叠后的贴边位置：折叠条不停在自己原来的列里，而是靠到面板最右侧。
+    /// 两张都折叠时，版本条让出账户条的宽度与间距，紧贴在它左边。
+    /// 展开时把槽位还原成折叠前记录的位置，布局编辑器改过列位也不会被覆盖。
+    /// </summary>
+    private void ApplyCollapsedPlacement()
+    {
+        if (this.FindControl<CardGridPanel>("HomeCards") is not { } grid) return;
+        var versions = this.FindControl<Border>("VersionCard");
+        var account = this.FindControl<Border>("AccountCard");
+        if (versions is null || account is null) return;
+
+        if (_accountCollapsed)
+        {
+            CardGridPanel.SetColumn(account, 0);
+            CardGridPanel.SetColumnSpan(account, grid.Columns);
+            account.HorizontalAlignment = HorizontalAlignment.Right;
+            account.VerticalAlignment = VerticalAlignment.Bottom;
+        }
+        else
+        {
+            CardGridPanel.SetColumn(account, _expandedAccountCell.Column);
+            CardGridPanel.SetColumnSpan(account, _expandedAccountCell.ColumnSpan);
+            account.Margin = default;
+        }
+
+        if (_versionsCollapsed)
+        {
+            // 账户卡展开时它占着右侧，版本条只在自己原来的列里靠右，避免压过去。
+            CardGridPanel.SetColumn(versions, _accountCollapsed ? 0 : _expandedVersionCell.Column);
+            CardGridPanel.SetColumnSpan(versions, _accountCollapsed ? grid.Columns : _expandedVersionCell.ColumnSpan);
+            versions.HorizontalAlignment = HorizontalAlignment.Right;
+            versions.VerticalAlignment = VerticalAlignment.Bottom;
+            versions.Margin = _accountCollapsed
+                ? new Thickness(0, 0, CollapsedCardWidth + grid.ColumnGap, 0)
+                : default;
+        }
+        else
+        {
+            CardGridPanel.SetColumn(versions, _expandedVersionCell.Column);
+            CardGridPanel.SetColumnSpan(versions, _expandedVersionCell.ColumnSpan);
+            versions.Margin = default;
+        }
+
+        grid.InvalidateMeasure();
     }
 }

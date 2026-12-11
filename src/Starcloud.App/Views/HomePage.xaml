@@ -78,7 +78,7 @@
             </Setter>
         </Style>
     </UserControl.Styles>
-    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*">
+    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,*,Auto">
         <Grid.Transitions>
             <Transitions>
                 <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
@@ -207,7 +207,12 @@
                 </Grid>
             </s:AcrylicBorder>
         </ctrl:CardGridPanel>
-        <Border Grid.RowSpan="2" Background="#55000000" IsVisible="{Binding HasPendingDeletion}" CornerRadius="16">
+        <!-- 插件首页卡片（规范 2.0 §6.2 contributes.homeCards）：插件声明多少渲染多少，位于主卡片下方。 -->
+        <ScrollViewer x:Name="PluginHomeCardsHost" Grid.Row="2" Margin="0,16,0,0" MaxHeight="280"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsVisible="False">
+            <WrapPanel x:Name="PluginHomeCards" Orientation="Horizontal" ItemSpacing="16" LineSpacing="16"/>
+        </ScrollViewer>
+        <Border Grid.RowSpan="3" Background="#55000000" IsVisible="{Binding HasPendingDeletion}" CornerRadius="16">
             <Border Classes="surface" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="16" Padding="24" MaxWidth="480" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel Spacing="16">
                     <TextBlock Text="删除此版本？" FontSize="20" FontWeight="SemiBold"/>
