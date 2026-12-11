@@ -38,7 +38,39 @@ internal sealed class AppAccountWorkspaceService(AppServices services) : IAccoun
         await services.StarcloudId.LoginAsync(id, password, ct).ConfigureAwait(false);
     }
 
+    // 设备码登录：与密码登录产出的会话同构，只是 api_key 由服务端在授权后直接下发。
+    private readonly StarcloudDeviceLoginService _deviceLogin = new();
+
+    public async Task<DeviceCodeTicket> RequestStarcloudDeviceCodeAsync(
+        string? clientVersion, CancellationToken ct = default)
+    {
+        await EnsureInitializedAsync().ConfigureAwait(false);
+        return await _deviceLogin.RequestCodeAsync(clientVersion, ct).ConfigureAwait(false);
+    }
+
+    public async Task<StarcloudSession> PollStarcloudDeviceLoginAsync(
+        DeviceCodeTicket ticket, CancellationToken ct = default)
+    {
+        await EnsureInitializedAsync().ConfigureAwait(false);
+        var result = await _deviceLogin.PollAsync(ticket, ct).ConfigureAwait(false);
+        return services.StarcloudId.SaveSession(
+            result.ApiKey, result.UserId, result.DisplayName, result.AvatarUrl);
+    }
+
     public void LogoutStarcloud() => services.StarcloudId?.Logout();
+
+    public async Task<int> SendStarcloudEmailCodeAsync(string email, CancellationToken ct = default)
+    {
+        await EnsureInitializedAsync().ConfigureAwait(false);
+        return await services.StarcloudId.SendEmailCodeAsync(email, ct).ConfigureAwait(false);
+    }
+
+    public async Task RegisterStarcloudAsync(string id, string password, string email, string code,
+        CancellationToken ct = default)
+    {
+        await EnsureInitializedAsync().ConfigureAwait(false);
+        await services.StarcloudId.RegisterAsync(id, password, email, code, ct).ConfigureAwait(false);
+    }
 
     public StoredAccount? Find(string uuid) => Accounts.FirstOrDefault(a => a.Uuid == uuid);
     public AccountSession? GetSession(string uuid) => services.Accounts?.GetSession(uuid);

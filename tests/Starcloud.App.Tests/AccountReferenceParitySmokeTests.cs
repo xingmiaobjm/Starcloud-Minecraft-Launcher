@@ -1,11 +1,15 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views;
+using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
+using Stellaria.Controls.Controls;
 using Xunit;
 
 namespace Starcloud.App.Tests;
@@ -62,8 +66,10 @@ public sealed class AccountReferenceParitySmokeTests
         try
         {
             window.Show();
-            await WaitForAsync(() => page.FindControl<Image>("PlayerPreview")!.Source is not null);
+            await WaitForAsync(() => page.FindControl<Skin3DView>("PlayerPreview")?.Skin is not null);
             Assert.False(page.FindControl<Border>("ErrorPanel")!.IsVisible);
+            // 「我的皮肤」卡片必须接受文件拖入（PNG 导入）。
+            Assert.True(DragDrop.GetAllowDrop(page.FindControl<Border>("MySkinDropZone")!));
             var defaults = page.FindControl<ListBox>("DefaultSkinList")!;
             Assert.Equal(9, defaults.ItemCount);
             Assert.Null(account.SkinId);
@@ -74,8 +80,28 @@ public sealed class AccountReferenceParitySmokeTests
             await WaitForAsync(() => account.SkinId is not null && page.FindControl<StackPanel>("SkinActions")!.IsEnabled);
             Assert.Equal("Alex", new SkinLibraryService().Find(account.SkinId!)!.Name);
             Assert.Equal("slim", account.SkinModel);
-            Assert.NotNull(page.FindControl<ListBox>("SkinList")!.SelectedItem);
-            Assert.Null(defaults.SelectedItem);
+            // 默认皮肤只作为账户皮肤的载体存在，不得混进「我的皮肤」列表。
+            var skinList = page.FindControl<ListBox>("SkinList")!;
+            Assert.DoesNotContain(skinList.ItemsSource!.Cast<object>(), o => o.ToString()?.Contains("Alex") == true);
+            Assert.Null(skinList.SelectedItem);
+            Assert.Equal(1, defaults.SelectedIndex);   // 仍是 Alex
+            // 已选中（默认皮肤 Alex）的卡片不显示跟手光斑，未选中的仍有光斑。
+            window.UpdateLayout();
+            var selectedItem = (ListBoxItem)defaults.ContainerFromIndex(defaults.SelectedIndex)!;
+            Assert.False(selectedItem.GetVisualDescendants().OfType<HoverSurface>().Single().IsVisible);
+            var idleItem = (ListBoxItem)defaults.ContainerFromIndex(0)!;
+            Assert.True(idleItem.GetVisualDescendants().OfType<HoverSurface>().Single().IsVisible);
+            // 选中切换动效：选中卡片显示标志条与光晕，未选中的收缩到 8px 且透明（等过渡跑完再看终态）。
+            await Task.Delay(400);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(34d, Bar(selectedItem).Width);
+            Assert.Equal(1d, Bar(selectedItem).Opacity);
+            Assert.Equal(8d, Bar(idleItem).Width);
+            Assert.Equal(0d, Bar(idleItem).Opacity);
+            Assert.Equal(2, Glows(selectedItem).Count);
+            Assert.All(Glows(selectedItem), g => Assert.Equal(1d, g.Opacity));
+            Assert.All(Glows(idleItem), g => Assert.Equal(0d, g.Opacity));
         }
         finally
         {
@@ -83,6 +109,12 @@ public sealed class AccountReferenceParitySmokeTests
             await StarcloudAccountWorkspaceViewModel.RemoveAsync(account.Uuid);
         }
     }
+
+    private static Border Bar(Avalonia.Visual item) =>
+        item.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("selBar"));
+
+    private static List<Border> Glows(Avalonia.Visual item) =>
+        [.. item.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("selGlow"))];
 
     private static async Task WaitForAsync(Func<bool> condition)
     {

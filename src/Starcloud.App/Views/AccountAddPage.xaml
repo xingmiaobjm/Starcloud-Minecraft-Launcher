@@ -3,14 +3,13 @@
     <UserControl.Styles>
         <Style Selector="Border.form"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="20"/></Style>
         <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="12"/></Style>
-        <Style Selector="ListBox#KindList ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,*">
         <Button Click="Back_Click" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="8,4" Margin="-8,0,0,16"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="&#xE908;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/><TextBlock Text="返回账户列表"/></StackPanel></Button>
         <Border Grid.Row="1" x:Name="ErrorPanel" IsVisible="False" Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,16"><TextBlock x:Name="ErrorText" Foreground="#9B2618" TextWrapping="Wrap"/></Border>
         <Grid Grid.Row="2" ColumnDefinitions="200,16,*">
             <Border Classes="form" Background="{DynamicResource AppPaneBackgroundBrush}" Padding="8" CornerRadius="8" VerticalAlignment="Top">
-                <ListBox x:Name="KindList" SelectionChanged="Kind_SelectionChanged" Background="Transparent" BorderThickness="0">
+                <ListBox x:Name="KindList" Classes="category-nav" SelectionChanged="Kind_SelectionChanged" Background="Transparent" BorderThickness="0">
                     <ListBoxItem Tag="microsoft"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEB8F;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="微软账户"/></StackPanel></ListBoxItem>
                     <ListBoxItem Tag="external"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEB91;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="第三方账户"/></StackPanel></ListBoxItem>
                     <ListBoxItem Tag="offline"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEC62;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="离线账户"/></StackPanel></ListBoxItem>

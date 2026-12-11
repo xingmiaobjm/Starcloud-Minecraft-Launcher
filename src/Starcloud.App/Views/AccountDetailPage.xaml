@@ -1,14 +1,54 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Starcloud.App.Views.Controls"
+             xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
              x:Class="Starcloud.App.Views.AccountDetailPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
     <UserControl.Styles>
         <Style Selector="Border.card"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="20"/></Style>
         <Style Selector="TextBlock.hint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
         <Style Selector="ListBox.skinChoices ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="2"/><Setter Property="CornerRadius" Value="8"/></Style>
-        <Style Selector="ListBox.skinChoices ListBoxItem"><Setter Property="Width" Value="112"/><Setter Property="Background" Value="#08000000"/></Style>
-        <Style Selector="ListBox#SectionList ListBoxItem"><Setter Property="MinHeight" Value="40"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+        <Style Selector="ListBox.skinChoices ListBoxItem"><Setter Property="Width" Value="112"/><Setter Property="Background" Value="{DynamicResource AppDialogBackgroundBrush}"/></Style>
+        <!-- 悬停只留跟手光斑：压掉主题自带的浅色高亮。 -->
+        <Style Selector="ListBox.skinChoices ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+        <!-- 选中态也不许主题再叠一层高亮：选中标识完全由 ItemTemplate 里的「顶部标志条 + 光晕」表达。 -->
+        <Style Selector="ListBox.skinChoices ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+        <Style Selector="ListBox.skinChoices ListBoxItem /template/ Border#SelectionIndicator"><Setter Property="IsVisible" Value="False"/></Style>
+        <!-- 选中切换动效：标志条「缩窄 + 淡出」，光晕与顶部光照「向上收起 + 淡出」。
+             取消选中时反向播放（条缩短、光上移并消失），切换皮肤时状态变化是同一个过渡。 -->
+        <Style Selector="Border.selBar">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.skinChoices ListBoxItem:selected Border.selBar">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.selGlow">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="RenderTransform" Value="translate(0px,-5px)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.24" Easing="CubicEaseOut" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.skinChoices ListBoxItem:selected Border.selGlow">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="RenderTransform" Value="translate(0px,0px)" />
+        </Style>
+            <!-- 拖入 PNG 时的高亮：只改描边色，不加阴影，避免和选中光晕混淆。 -->
+        <Style Selector="Border#MySkinDropZone.dropActive">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
     </UserControl.Styles>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
-    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,Auto,Auto">
+    <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,Auto,*">
         <Button Click="Back_Click" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="8,4" Margin="-8,0,0,12"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="&#xE908;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/><TextBlock Text="返回账户列表"/></StackPanel></Button>
         <Grid Grid.Row="1" ColumnDefinitions="52,16,*,Auto" Margin="0,0,0,16">
             <Border Width="52" Height="52" CornerRadius="12" Background="{DynamicResource AppAccentBrush}" ClipToBounds="True"><Grid>
@@ -23,52 +63,61 @@
         </Grid>
         <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
             <Border x:Name="ErrorPanel" IsVisible="False" Background="#FFFFE9E4" CornerRadius="9" Padding="12"><TextBlock x:Name="ErrorText" Foreground="#9B2618" TextWrapping="Wrap"/></Border>
-            <Border x:Name="StatusPanel" IsVisible="False" Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="9" Padding="12"><TextBlock x:Name="StatusText" TextWrapping="Wrap"/></Border>
         </StackPanel>
         <Grid Grid.Row="3" ColumnDefinitions="180,16,*">
-            <Border Classes="card" Background="{DynamicResource AppPaneBackgroundBrush}" Padding="8" CornerRadius="8" VerticalAlignment="Top">
-                <ListBox x:Name="SectionList" SelectionChanged="Section_SelectionChanged" Background="Transparent" BorderThickness="0">
+            <Border Classes="card navPanel" Padding="8" CornerRadius="8" VerticalAlignment="Top">
+                <ListBox x:Name="SectionList" Classes="category-nav" SelectionChanged="Section_SelectionChanged" Background="Transparent" BorderThickness="0">
                     <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEAA3;" FontSize="14" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="形象与皮肤"/></StackPanel></ListBoxItem>
                     <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEB8F;" FontSize="14" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="账户信息"/></StackPanel></ListBoxItem>
                 </ListBox>
             </Border>
             <Grid Grid.Column="2">
                 <Grid>
-                    <StackPanel x:Name="SkinPanel" Spacing="16">
+                    <Grid x:Name="SkinPanel">
                         <Grid ColumnDefinitions="300,20,*" MinHeight="460">
                             <Border Classes="card" Padding="14,16" VerticalAlignment="Top">
                                 <StackPanel Spacing="10">
-                                    <Image x:Name="PlayerPreview" Height="310" Stretch="Uniform" AutomationProperties.Name="Minecraft 皮肤预览"/>
+                                    <controls:Skin3DView x:Name="PlayerPreview" Height="310" AutomationProperties.Name="Minecraft 皮肤预览" ToolTip.Tip="按住拖动可旋转预览"/>
                                     <Border Height="1" Margin="2,4" Background="{DynamicResource AppBorderBrush}"/>
                                     <TextBlock x:Name="SkinNameText" FontSize="16" FontWeight="Medium" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="SkinMetaText" Classes="hint" FontSize="11"/>
-                                    <TextBlock x:Name="SkinUsageText" Classes="hint"/>
                                     <StackPanel x:Name="SkinActions" Spacing="10">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"><TextBlock Text="型号" Classes="hint" VerticalAlignment="Center"/><ComboBox Grid.Column="1" x:Name="ModelBox" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="Model_SelectionChanged"><ComboBoxItem Content="自动识别" Tag="auto"/><ComboBoxItem Content="经典（4 像素）" Tag="classic"/><ComboBoxItem Content="纤细（3 像素）" Tag="slim"/></ComboBox></Grid>
                                         <Button x:Name="ApplyBtn" Content="应用到该账户" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ApplySkin_Click"/>
                                         <WrapPanel HorizontalAlignment="Center"><Button Content="导入皮肤…" Background="Transparent" BorderThickness="0" Padding="8,4" Click="ImportSkin_Click"/><Button Content="取消使用" Background="Transparent" BorderThickness="0" Padding="8,4" Click="ClearSkin_Click"/></WrapPanel>
                                     </StackPanel>
+                                    <!-- 第三方账号：皮肤由认证服务器/皮肤站托管，走 SkinStationService 衣柜。 -->
+                                    <Button x:Name="RemoteSkinBtn" Content="从皮肤站选择…" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" Click="RemoteSkin_Click"/>
                                     <TextBlock x:Name="SkinNote" Classes="hint"/>
                                 </StackPanel>
                             </Border>
-                        <Border Grid.Column="2" x:Name="LocalSkinLibrary">
-                            <StackPanel Spacing="12">
-                                <Grid ColumnDefinitions="3,Auto,*,Auto" ColumnSpacing="8"><Border Height="14" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/><TextBlock Grid.Column="1" Text="我的皮肤"/><Button Grid.Column="3" Content="添加皮肤" Click="ImportSkin_Click" Padding="8,4"/></Grid>
-                                <TextBlock x:Name="SavedSkinCount" Classes="hint"/>
-                                <ListBox x:Name="SkinList" Classes="skinChoices" SelectionChanged="Skin_SelectionChanged" Background="Transparent" BorderThickness="0">
-                                    <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                                    <ListBox.ItemTemplate><DataTemplate><StackPanel Spacing="6"><Image Source="{Binding Figure}" Width="88" Height="116" Stretch="Uniform"/><TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12"/><TextBlock Text="{Binding Description}" Classes="hint" FontSize="10" TextAlignment="Center"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
-                                </ListBox>
-                                <Expander Header="默认皮肤" IsExpanded="True" HorizontalContentAlignment="Stretch">
+                        <!-- 只让右侧皮肤库独立滚动：外层页面不再整体滚动，左侧分区导航保持固定，切换分区不会因滚动条/偏移变化而位移。 -->
+                        <ScrollViewer Grid.Column="2" x:Name="LocalSkinLibrary" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="16" Margin="6,4,6,10">
+                            <Border x:Name="MySkinDropZone" Classes="card" Background="{DynamicResource AppDialogBackgroundBrush}" Padding="16" DragDrop.AllowDrop="True" DragDrop.DragOver="SkinDrop_DragOver" DragDrop.DragLeave="SkinDrop_DragLeave" DragDrop.Drop="SkinDrop_Drop">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="3,Auto,*,Auto" ColumnSpacing="8"><Border Height="14" VerticalAlignment="Center" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/><TextBlock Grid.Column="1" Text="我的皮肤" VerticalAlignment="Center"/><Button Grid.Column="3" Content="添加皮肤" Click="ImportSkin_Click" Padding="8,4"/></Grid>
+                                    <TextBlock x:Name="SavedSkinCount" Classes="hint"/>
+                                    <ListBox x:Name="SkinList" Classes="skinChoices" SelectionChanged="Skin_SelectionChanged" Background="Transparent" BorderThickness="0">
+                                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                                        <!-- GlowRadius 显式给值：0 会按卡片短边 ×2.5 铺满整张卡，羽化过大；90 只留指针周围的局部光斑。已选中的卡片不再显示光斑。 -->
+                                        <ListBox.ItemTemplate><DataTemplate><Grid RowDefinitions="5,*"><Grid.ContextMenu><ContextMenu><MenuItem Header="打开文件所在位置" Click="OpenSkinLocation_Click"/><MenuItem Header="复制皮肤文件" Click="CopySkinFile_Click"/><MenuItem Header="删除…" Click="DeleteSkin_Click"/></ContextMenu></Grid.ContextMenu><Border Grid.Row="0" Classes="selBar" Height="3" HorizontalAlignment="Center" VerticalAlignment="Top" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/><Grid Grid.Row="1"><Border Classes="selGlow" Margin="-4" CornerRadius="12" IsHitTestVisible="False"><Border.Effect><BlurEffect Radius="7"/></Border.Effect><Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#40FFB900"/><GradientStop Offset="0.667" Color="#00FFB900"/></LinearGradientBrush></Border.Background></Border><s:HoverSurface PointerSource="{Binding $parent[ListBoxItem]}" CornerRadius="8" GlowRadius="90" GlowIntensity="0.65" IsHitTestVisible="False" IsVisible="{Binding !$parent[ListBoxItem].IsSelected}"/><StackPanel Spacing="6"><Image Source="{Binding Figure}" Width="88" Height="116" Stretch="Uniform"/><TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12"/><TextBlock Text="{Binding Description}" Classes="hint" FontSize="10" TextAlignment="Center"/></StackPanel><Border Classes="selGlow" CornerRadius="8" IsHitTestVisible="False"><Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2EFFB900"/><GradientStop Offset="0.5" Color="#00FFB900"/></LinearGradientBrush></Border.Background></Border></Grid></Grid></DataTemplate></ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="card" Background="{DynamicResource AppDialogBackgroundBrush}" Padding="16">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="3,Auto,*,Auto" ColumnSpacing="8"><Border Height="14" VerticalAlignment="Center" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/><TextBlock Grid.Column="1" Text="默认皮肤" VerticalAlignment="Center"/></Grid>
                                     <ListBox x:Name="DefaultSkinList" Classes="skinChoices" SelectionChanged="Skin_SelectionChanged" Background="Transparent" BorderThickness="0">
                                         <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                                        <ListBox.ItemTemplate><DataTemplate><StackPanel Spacing="6"><Image Source="{Binding Figure}" Width="88" Height="116" Stretch="Uniform"/><TextBlock Text="{Binding Name}" TextAlignment="Center" FontSize="12"/><TextBlock Text="{Binding Description}" Classes="hint" FontSize="10" TextAlignment="Center"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+                                        <ListBox.ItemTemplate><DataTemplate><Grid RowDefinitions="5,*"><Border Grid.Row="0" Classes="selBar" Height="3" HorizontalAlignment="Center" VerticalAlignment="Top" CornerRadius="2" Background="{DynamicResource AppAccentBrush}"/><Grid Grid.Row="1"><Border Classes="selGlow" Margin="-4" CornerRadius="12" IsHitTestVisible="False"><Border.Effect><BlurEffect Radius="7"/></Border.Effect><Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#40FFB900"/><GradientStop Offset="0.667" Color="#00FFB900"/></LinearGradientBrush></Border.Background></Border><s:HoverSurface PointerSource="{Binding $parent[ListBoxItem]}" CornerRadius="8" GlowRadius="90" GlowIntensity="0.65" IsHitTestVisible="False" IsVisible="{Binding !$parent[ListBoxItem].IsSelected}"/><StackPanel Spacing="6"><Image Source="{Binding Figure}" Width="88" Height="116" Stretch="Uniform"/><TextBlock Text="{Binding Name}" TextAlignment="Center" FontSize="12"/><TextBlock Text="{Binding Description}" Classes="hint" FontSize="10" TextAlignment="Center"/></StackPanel><Border Classes="selGlow" CornerRadius="8" IsHitTestVisible="False"><Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Offset="0" Color="#2EFFB900"/><GradientStop Offset="0.5" Color="#00FFB900"/></LinearGradientBrush></Border.Background></Border></Grid></Grid></DataTemplate></ListBox.ItemTemplate>
                                     </ListBox>
-                                </Expander>
-                            </StackPanel>
-                        </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        </ScrollViewer>
                         </Grid>
-                    </StackPanel>
+                    </Grid>
                     <Border x:Name="InfoPanel" Classes="card" IsVisible="False" VerticalAlignment="Top">
                         <StackPanel Spacing="16">
                             <TextBlock Text="账户信息" FontSize="18" FontWeight="Medium"/>
@@ -82,12 +131,10 @@
                             <TextBlock Text="删除账户" FontSize="15" FontWeight="Medium"/>
                             <TextBlock Text="从启动器移除身份及其已保存的登录凭据。游戏存档与皮肤库文件会保留。" Classes="hint"/>
                             <Button x:Name="DeleteBtn" Content="删除账户…" Click="Delete_Click" HorizontalAlignment="Left"/>
-                            <Border x:Name="DeleteConfirmation" IsVisible="False" Background="#FFFFE9E4" CornerRadius="9" Padding="12"><StackPanel Spacing="10"><TextBlock x:Name="DeletePrompt" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="ConfirmDeleteBtn" Content="确认删除" Click="ConfirmDelete_Click"/><Button Content="取消" Click="CancelDelete_Click"/></StackPanel></StackPanel></Border>
                         </StackPanel>
                     </Border>
                 </Grid>
             </Grid>
         </Grid>
     </Grid>
-    </ScrollViewer>
 </UserControl>

@@ -4,6 +4,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
+using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Services;
 
@@ -47,14 +48,33 @@ public partial class AccountAddPage : UserControl
         Find<TextBox>("ExtNameBox").IsEnabled = !busy;
         Find<TextBox>("ExtPwdBox").IsEnabled = !busy;
     }
-    private void Kind_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private Border? _kindPanel;
+    private async void Kind_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (this.FindControl<Border>("MsPanel") is not { } microsoft) return;
+        if (this.FindControl<Border>("ExternalPanel") is not { } external) return;
+        if (this.FindControl<Border>("OfflinePanel") is not { } offline) return;
         var kind = (Find<ListBox>("KindList").SelectedItem as ListBoxItem)?.Tag as string ?? _initialKind;
-        microsoft.IsVisible = kind == "microsoft";
-        Find<Border>("ExternalPanel").IsVisible = kind == "external";
-        Find<Border>("OfflinePanel").IsVisible = kind == "offline";
+        var target = kind switch { "external" => external, "offline" => offline, _ => microsoft };
+        var previous = _kindPanel;
+        _kindPanel = target;
         Error(null);
+        if (ReferenceEquals(target, previous)) return;
+
+        if (previous is null)
+        {
+            microsoft.IsVisible = ReferenceEquals(target, microsoft);
+            external.IsVisible = ReferenceEquals(target, external);
+            offline.IsVisible = ReferenceEquals(target, offline);
+            return;
+        }
+
+        foreach (var panel in new[] { microsoft, external, offline })
+            if (!ReferenceEquals(panel, previous) && !ReferenceEquals(panel, target))
+                panel.IsVisible = false;
+
+        var order = new Border[] { microsoft, external, offline };
+        await SectionTransition.PlayAsync(previous, target, forward: Array.IndexOf(order, target) > Array.IndexOf(order, previous));
     }
     private void Back_Click(object? sender, RoutedEventArgs e) { CancelLogin(); BackRequested?.Invoke(this, EventArgs.Empty); }
     private void CancelLogin_Click(object? sender, RoutedEventArgs e) => CancelLogin();

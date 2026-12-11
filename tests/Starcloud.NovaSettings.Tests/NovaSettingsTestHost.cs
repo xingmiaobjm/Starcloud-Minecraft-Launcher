@@ -90,6 +90,10 @@ namespace Starcloud.App.Services
             remove => _starcloudId.SessionChanged -= value;
         }
         public Task LoginStarcloudAsync(string id, string password, CancellationToken ct) => throw new NotSupportedException();
+        public Task<DeviceCodeTicket> RequestStarcloudDeviceCodeAsync(string? clientVersion, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<StarcloudSession> PollStarcloudDeviceLoginAsync(DeviceCodeTicket ticket, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> SendStarcloudEmailCodeAsync(string email, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task RegisterStarcloudAsync(string id, string password, string email, string code, CancellationToken ct = default) => throw new NotSupportedException();
         public void LogoutStarcloud() => throw new NotSupportedException();
         public Task<StoredAccount> AddOfflineAsync(string username) => throw new NotSupportedException();
         public Task<StoredAccount> SaveMicrosoftLoginAsync(MicrosoftAuthService.LoginResult login) => throw new NotSupportedException();
