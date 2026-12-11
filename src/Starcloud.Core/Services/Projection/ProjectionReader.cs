@@ -5,7 +5,7 @@
 //   · .schem      —— Sponge V2（Palette + varint BlockData）
 //
 // 能做的事（M1）：读信息（尺寸 / 区域 / 总方块 / 调色板与方块统计）、改元数据（名称/作者/描述）、
-// 在 litematic 与结构 nbt 之间互转（两者调色板都是 blockstate 字符串，转换可靠）。
+// 在现代格式之间互转（litematic / 结构 nbt / Sponge .schem；调色板都是 blockstate 字符串，转换可靠）。
 //
 // 位打包（BlockStates）：1.16（DataVersion ≥ 2529）起为"连续打包"（一个条目不跨 long）；
 // 更早为"跨长分割"。两种解包都实现，按 DataVersion 选择；写出统一用连续打包（现代格式）。
@@ -239,13 +239,16 @@ public static class ProjectionReader
     private static ProjectionInfo ReadSpongeSchem(string path, FileInfo file)
     {
         var root = Nbt.ReadFile(path);
-        var w = root.GetInt("Width");
-        var h = root.GetInt("Height");
-        var l = root.GetInt("Length");
+        // V3 把尺寸与 Blocks 放进 Schematic 子标签；V2 直接在根上。
+        var schematic = root.GetCompound("Schematic") ?? root;
+        var blocks = schematic.GetCompound("Blocks") ?? schematic;
+        var w = schematic.GetInt("Width");
+        var h = schematic.GetInt("Height");
+        var l = schematic.GetInt("Length");
 
         // Palette：blockstate 字符串 → 索引；BlockData 是 varint 编码的索引序列
         var indexToName = new Dictionary<int, string>();
-        if (root.Get("Palette") is NbtCompound palette)
+        if (blocks.Get("Palette") is NbtCompound palette)
         {
             foreach (var item in palette.Items)
             {
@@ -255,7 +258,7 @@ public static class ProjectionReader
 
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         var total = 0;
-        if (root.Get("BlockData") is NbtByteArray data && indexToName.Count > 0)
+        if ((blocks.Get("Data") ?? blocks.Get("BlockData")) is NbtByteArray data && indexToName.Count > 0)
         {
             var i = 0;
             var expected = w * h * l;
@@ -271,8 +274,11 @@ public static class ProjectionReader
                     shift += 7;
                 }
                 var id = indexToName.TryGetValue(value, out var n) ? n : $"#{value}";
-                counts[id] = counts.TryGetValue(id, out var c) ? c + 1 : 1;
-                total++;
+                if (!IsAir(id))
+                {
+                    counts[id] = counts.TryGetValue(id, out var c) ? c + 1 : 1;
+                    total++;
+                }
             }
         }
 
@@ -281,12 +287,12 @@ public static class ProjectionReader
             FilePath = path,
             Format = ProjectionFormat.SpongeSchem,
             Name = Path.GetFileNameWithoutExtension(path),
-            Author = root.GetString("author"),
+            Author = schematic.GetString("author", root.GetString("author")),
             Description = "",
             Size = (w, h, l),
             RegionCount = 1,
             TotalBlocks = total,
-            DataVersion = root.GetInt("DataVersion", 0),
+            DataVersion = schematic.GetInt("DataVersion", root.GetInt("DataVersion", 0)),
             FileSizeBytes = file.Length,
             ModifiedAt = file.LastWriteTime,
             TopBlocks = TopBlocks(counts),

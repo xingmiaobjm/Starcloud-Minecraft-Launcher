@@ -183,11 +183,18 @@ public sealed class ProjectionPageWorkspace
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
-    public static void Export(ProjectionInfo source, string destination, bool toLitematic, bool overwrite)
+    public static void Export(ProjectionInfo source, string destination, bool toLitematic, bool overwrite) =>
+        Export(source, destination, toLitematic ? ProjectionFormat.Litematic : ProjectionFormat.StructureNbt, overwrite);
+
+    public static void Export(ProjectionInfo source, string destination, ProjectionFormat target, bool overwrite)
     {
+        if (!ProjectionService.CanConvert(target))
+            throw new InvalidOperationException("目标格式不支持转换");
         var sourceFile = new FileInfo(source.FilePath);
         if (!sourceFile.Exists || sourceFile.Length != source.FileSizeBytes || sourceFile.LastWriteTime != source.ModifiedAt)
             throw new IOException("源投影自选中后已改变，请重新选择文件。");
+        if (!ProjectionService.CanConvert(source.Format))
+            throw new InvalidOperationException("源格式只读，不能转换");
         var path = Path.GetFullPath(destination);
         if (PlatformInfo.PathComparer.Equals(path, Path.GetFullPath(source.FilePath))) throw new IOException("转换结果不能覆盖源投影。");
         if (File.Exists(path) && !overwrite) throw new IOException("目标文件已经存在，请选择新名称或确认覆盖。");
@@ -195,8 +202,13 @@ public sealed class ProjectionPageWorkspace
         try
         {
             var service = new ProjectionService(() => new LauncherSettings());
-            if (toLitematic) service.ConvertToLitematic(source.FilePath, temporary);
-            else service.ConvertToStructureNbt(source.FilePath, temporary);
+            switch (target)
+            {
+                case ProjectionFormat.Litematic: service.ConvertToLitematic(source.FilePath, temporary); break;
+                case ProjectionFormat.StructureNbt: service.ConvertToStructureNbt(source.FilePath, temporary); break;
+                case ProjectionFormat.SpongeSchem: service.ConvertToSpongeSchem(source.FilePath, temporary); break;
+                default: throw new InvalidOperationException("目标格式不支持转换");
+            }
             File.Move(temporary, path, overwrite);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }

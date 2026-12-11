@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.LabTextTool" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.labCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+        <Style Selector="TextBlock.labHint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="Border.labSpine"><Setter Property="Width" Value="3"/><Setter Property="Height" Value="14"/><Setter Property="CornerRadius" Value="2"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1280">
+            <Border Classes="labCard"><StackPanel Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="labSpine"/><TextBlock Text="彩色文字生成器" FontWeight="SemiBold"/></StackPanel>
+                <WrapPanel Orientation="Horizontal"><Button Content="粗体" Tag="bold" Click="Format_Click"/><Button Content="斜体" Tag="italic" Click="Format_Click"/><Button Content="下划线" Tag="underline" Click="Format_Click"/><Button Content="删除线" Tag="strike" Click="Format_Click"/><Button Content="清除格式" Tag="clear" Click="Format_Click"/><ComboBox x:Name="PrecisionCombo" MinWidth="200" SelectedIndex="0" SelectionChanged="Precision_Changed"><ComboBoxItem Content="逐字符精确色（1.16+）"/><ComboBoxItem Content="16 原版色（兼容旧版本）"/></ComboBox></WrapPanel>
+                <StackPanel x:Name="ColorPalette" Orientation="Horizontal" Spacing="6"/>
+                <WrapPanel Orientation="Horizontal"><TextBlock Text="渐变　" VerticalAlignment="Center"/><TextBox x:Name="FromColorBox" Text="#55FFFF" Width="104"/><TextBox x:Name="ToColorBox" Text="#FF55FF" Width="104"/><Button Content="应用渐变" Click="Gradient_Click"/><Button Content="应用彩虹" Click="Rainbow_Click"/></WrapPanel>
+                <TextBlock Text="选中一段文字再点色块或格式按钮；修改会保留选区外的颜色和格式。" Classes="labHint"/>
+                <Grid ColumnDefinitions="*,16,360">
+                    <StackPanel Spacing="8"><TextBox x:Name="TextEditor" AcceptsReturn="True" TextWrapping="Wrap" Height="220" FontSize="16" TextChanged="TextEditor_Changed" Watermark="输入要生成的文字，然后选择一段进行着色"/><Border Background="#191D25" CornerRadius="8" Padding="12" MinHeight="100"><SelectableTextBlock x:Name="TextPreview" TextWrapping="Wrap" FontSize="18" Foreground="White"/></Border></StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="8"><TextBlock Text="输出（直接粘贴到游戏）" FontSize="12"/><TextBox x:Name="TextOutput" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Height="280" FontFamily="Consolas,monospace" FontSize="12"/><Button Content="复制输出" Click="CopyText_Click"/><TextBlock x:Name="TextHint" Classes="labHint"/></StackPanel>
+                </Grid>
+            </StackPanel></Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

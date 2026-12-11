@@ -64,15 +64,37 @@ public sealed class ProjectionService(Func<LauncherSettings> settings)
     public void UpdateMetadata(string path, string name, string author, string description) =>
         ProjectionWriter.UpdateLitematicMetadata(path, name, author, description);
 
-    /// <summary>litematic → 结构 nbt（目标路径由调用方从保存对话框取得）</summary>
+    /// <summary>现代格式互转：litematic / 结构 nbt / Sponge .schem（.schematic 数字 ID 旧格式只读）</summary>
     public string ConvertToStructureNbt(string source, string dest) =>
-        ProjectionWriter.LitematicToStructureNbt(source, dest);
+        ProjectionReader.DetectFormat(source) switch
+        {
+            ProjectionFormat.Litematic => ProjectionWriter.LitematicToStructureNbt(source, dest),
+            ProjectionFormat.SpongeSchem => ProjectionWriter.SpongeSchemToStructureNbt(source, dest),
+            ProjectionFormat.StructureNbt => throw new InvalidOperationException("源文件已经是结构 .nbt"),
+            _ => throw new InvalidOperationException("该格式不支持转换为结构 .nbt"),
+        };
 
-    /// <summary>结构 nbt → litematic</summary>
+    /// <summary>现代格式互转：litematic / 结构 nbt / Sponge .schem（.schematic 数字 ID 旧格式只读）</summary>
     public string ConvertToLitematic(string source, string dest) =>
-        ProjectionWriter.StructureNbtToLitematic(source, dest);
+        ProjectionReader.DetectFormat(source) switch
+        {
+            ProjectionFormat.StructureNbt => ProjectionWriter.StructureNbtToLitematic(source, dest),
+            ProjectionFormat.SpongeSchem => ProjectionWriter.SpongeSchemToLitematic(source, dest),
+            ProjectionFormat.Litematic => throw new InvalidOperationException("源文件已经是 .litematic"),
+            _ => throw new InvalidOperationException("该格式不支持转换为 .litematic"),
+        };
 
-    /// <summary>该格式是否支持转换（.schematic 数字 ID 旧格式只读）</summary>
+    /// <summary>现代格式互转：litematic / 结构 nbt → Sponge V2 .schem</summary>
+    public string ConvertToSpongeSchem(string source, string dest) =>
+        ProjectionReader.DetectFormat(source) switch
+        {
+            ProjectionFormat.Litematic => ProjectionWriter.LitematicToSpongeSchem(source, dest),
+            ProjectionFormat.StructureNbt => ProjectionWriter.StructureNbtToSpongeSchem(source, dest),
+            ProjectionFormat.SpongeSchem => throw new InvalidOperationException("源文件已经是 .schem"),
+            _ => throw new InvalidOperationException("该格式不支持转换为 .schem"),
+        };
+
+    /// <summary>该格式是否支持互转（.schematic 数字 ID 旧格式只读）</summary>
     public static bool CanConvert(ProjectionFormat format) =>
-        format is ProjectionFormat.Litematic or ProjectionFormat.StructureNbt;
+        format is ProjectionFormat.Litematic or ProjectionFormat.StructureNbt or ProjectionFormat.SpongeSchem;
 }
