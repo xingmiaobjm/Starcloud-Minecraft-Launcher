@@ -65,25 +65,24 @@ public static class SkinRenderer
         var depth = target.Depth;
         var output = target.Output;
         Array.Clear(color);
-        Array.Fill(depth, float.MinValue);   // 深度存 1/z：越大越近
-        Array.Clear(output);
+        // 深度存 1/z，恒为正，所以清成 0 就等价于"无穷远"。
+        // Array.Clear 是 memset，比原来 Array.Fill(float.MinValue) 的逐元素循环快一个数量级。
+        Array.Clear(depth);
 
         // 按扫描带并行：每条带只写自己的 y 区间，深度/颜色缓冲互不争用，不用加锁。
         // 单线程下这台机器实测 630×1020 要 58ms（约 17fps，走路动画会发跳）；
         // 这台机器的单核算力地板就在 50ns 量级（同密度空循环实测 51ns/次），
         // 所以把并行度用起来比继续抠算法有效。
         // 披风面片用披风纹理采样（UV 指向披风图），与其余面片分开光栅化
-        var bodyFaces = new List<ScreenQuad>();
-        var capeFaces = new List<ScreenQuad>();
-        foreach (var f in faces)
-            (f.Source.Part == "cape" ? capeFaces : bodyFaces).Add(f);
-
         var bands = Math.Max(1, Math.Min(Environment.ProcessorCount, (height + 127) / 128));
+        // 小图（拖动预览的半分辨率是 120×168）单线程更快：Parallel.For 的任务派发开销
+        // 比省下的像素还多，而且还要 UI 线程等着收尾。
+        if (width * height < 64 * 1024) bands = 1;
         var capeTexture = skin.CapeTexture ?? skin.Texture;
         if (bands == 1)
         {
-            RasterizeAll(bodyFaces, color, depth, width, height, 0, height, skin.Texture);
-            RasterizeAll(capeFaces, color, depth, width, height, 0, height, capeTexture);
+            RasterizeAll(faces, color, depth, width, height, 0, height, skin.Texture, capePass: false);
+            RasterizeAll(faces, color, depth, width, height, 0, height, capeTexture, capePass: true);
         }
         else
         {
@@ -91,8 +90,8 @@ public static class SkinRenderer
             {
                 var y0 = band * height / bands;
                 var y1 = (band + 1) * height / bands;
-                RasterizeAll(bodyFaces, color, depth, width, height, y0, y1, skin.Texture);
-                RasterizeAll(capeFaces, color, depth, width, height, y0, y1, capeTexture);
+                RasterizeAll(faces, color, depth, width, height, y0, y1, skin.Texture, capePass: false);
+                RasterizeAll(faces, color, depth, width, height, y0, y1, capeTexture, capePass: true);
             });
         }
 
@@ -102,11 +101,14 @@ public static class SkinRenderer
 
     /// <summary>把全部面片画进 [clipY0, clipY1) 这一段扫描带</summary>
     private static void RasterizeAll(IReadOnlyList<ScreenQuad> faces, float[] color, float[] depth,
-        int width, int height, int clipY0, int clipY1, SkinBitmap texture)
+        int width, int height, int clipY0, int clipY1, SkinBitmap texture, bool capePass)
     {
         Span<Vertex> v = stackalloc Vertex[4];
-        foreach (var face in faces)
+        for (var i = 0; i < faces.Count; i++)
         {
+            var face = faces[i];
+            // 披风走第二遍：每帧只扫两遍面片表，不再分配两个中间 List（原来 30fps 下每秒 60 个）。
+            if ((face.Source.Part == "cape") != capePass) continue;
             v[0] = ToVertex(face.A);
             v[1] = ToVertex(face.B);
             v[2] = ToVertex(face.C);
@@ -158,6 +160,7 @@ public static class SkinRenderer
 
         var area = (b.Sx - a.Sx) * (c.Sy - a.Sy) - (c.Sx - a.Sx) * (b.Sy - a.Sy);
         if (MathF.Abs(area) < 1e-6f) return;
+        var invArea = 1f / area;   // 内循环里两次除法换成一次乘法
         Span<byte> texel = stackalloc byte[4];
 
         // 三条边预计算成 (起点 x/y、斜率)：逐行求交只做一次乘法，不再每行做除法
@@ -204,8 +207,8 @@ public static class SkinRenderer
             for (var x = fromX; x <= toX; x++)
             {
                 var px = x + 0.5f;
-                var w0 = ((b.Sx - px) * (c.Sy - py) - (c.Sx - px) * (b.Sy - py)) / area;
-                var w1 = ((c.Sx - px) * (a.Sy - py) - (a.Sx - px) * (c.Sy - py)) / area;
+                var w0 = ((b.Sx - px) * (c.Sy - py) - (c.Sx - px) * (b.Sy - py)) * invArea;
+                var w1 = ((c.Sx - px) * (a.Sy - py) - (a.Sx - px) * (c.Sy - py)) * invArea;
                 var w2 = 1f - w0 - w1;
 
                 var iz = w0 * a.Iz + w1 * b.Iz + w2 * c.Iz;
@@ -245,7 +248,16 @@ public static class SkinRenderer
         {
             var o = i * 4;
             var a = Math.Clamp(color[o + 3], 0f, 1f);
-            if (a <= 0) continue;    // 未覆盖的像素输出缓冲本来就是 0，跳过省一遍写
+            if (a <= 0)
+            {
+                // 未覆盖的像素在这里显式清零：输出缓冲跨帧复用，
+                // 这样就不必在每帧开头再 memset 一遍整张图（322KB）。
+                bgra[o] = 0;
+                bgra[o + 1] = 0;
+                bgra[o + 2] = 0;
+                bgra[o + 3] = 0;
+                continue;
+            }
             bgra[o] = ToByte(Math.Clamp(color[o + 2], 0, 1) * a);
             bgra[o + 1] = ToByte(Math.Clamp(color[o + 1], 0, 1) * a);
             bgra[o + 2] = ToByte(Math.Clamp(color[o], 0, 1) * a);

@@ -47,6 +47,11 @@ public sealed class SkinEntry
     [JsonPropertyName("height")] public int Height { get; set; }
     [JsonPropertyName("added_at")] public DateTime AddedAt { get; set; } = DateTime.Now;
 
+    /// <summary>
+    /// 手动排序位置（用户长按拖拽调整）。旧索引没有这个字段 → 全部为 0，回落到「加入时间倒序」。
+    /// </summary>
+    [JsonPropertyName("sort")] public int Sort { get; set; }
+
     public string SizeText => $"{Width}×{Height}";
 }
 
@@ -129,12 +134,47 @@ public sealed class SkinLibraryService : Starcloud.Stellaria.Kernel.Contracts.IS
 
     private string IndexFile => Path.Combine(Dir, "library.json");
 
-    /// <summary>库内全部皮肤（按加入时间倒序）</summary>
+    /// <summary>库内全部皮肤（按手动排序，未排过的按加入时间倒序）</summary>
     public IReadOnlyList<SkinEntry> List()
     {
         lock (_gate)
         {
-            return Load().OrderByDescending(e => e.AddedAt).ToList();
+            return Ordered(Load());
+        }
+    }
+
+    /// <summary>索引的展示顺序：<see cref="SkinEntry.Sort"/> 升序；同值时新加入的在前。</summary>
+    private static List<SkinEntry> Ordered(List<SkinEntry> list) =>
+        list.OrderBy(e => e.Sort).ThenByDescending(e => e.AddedAt).ToList();
+
+    /// <summary>
+    /// 调整顺序：把 <paramref name="id"/> 移动到 <paramref name="targetIndex"/>（按 <paramref name="include"/> 过滤后的可见序号）。
+    /// <para>隐藏的条目（如默认皮肤载体）在索引里保持原有相对位置，只重排可见条目的槽位，
+    /// 这样「我的皮肤」里看到的序号和落盘顺序一致，也不会因为隐藏条目而错位。</para>
+    /// </summary>
+    public bool Move(string id, int targetIndex, Func<SkinEntry, bool>? include = null)
+    {
+        lock (_gate)
+        {
+            var list = TryLoad(out _);
+            if (list is null) return false;
+            var ordered = Ordered(list);
+            var visible = include is null ? ordered : ordered.Where(include).ToList();
+            var from = visible.FindIndex(e => e.Id == id);
+            if (from < 0) return false;
+            var to = Math.Clamp(targetIndex, 0, visible.Count - 1);
+            if (from == to) return true;
+            var moved = visible[from];
+            visible.RemoveAt(from);
+            visible.Insert(to, moved);
+            // 把重排后的可见条目按槽位放回完整索引（槽位 = 原本可见条目占据的下标）。
+            var slots = new List<int>();
+            for (var i = 0; i < ordered.Count; i++)
+                if (include is null || include(ordered[i])) slots.Add(i);
+            for (var k = 0; k < slots.Count; k++) ordered[slots[k]] = visible[k];
+            for (var i = 0; i < ordered.Count; i++) ordered[i].Sort = i;
+            Save(ordered);
+            return true;
         }
     }
 
@@ -266,6 +306,8 @@ public sealed class SkinLibraryService : Starcloud.Stellaria.Kernel.Contracts.IS
                 return (null, $"皮肤库索引读不出来（{readError}），这次没有写入，避免覆盖已有的皮肤");
             Directory.CreateDirectory(Dir);
             File.WriteAllBytes(Path.Combine(Dir, entry.FileName), png);
+            // 新导入的排最前（与旧的「加入时间倒序」观感一致）。
+            entry.Sort = list.Count == 0 ? 0 : list.Min(e => e.Sort) - 1;
             list.Add(entry);
             Save(list);
         }
