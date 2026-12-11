@@ -22,6 +22,7 @@ public sealed class BuiltinLlmGatewayPlugin(Func<LauncherSettings> settings) : P
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.AiGateway],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ILlmGateway)],

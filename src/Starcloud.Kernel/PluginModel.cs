@@ -84,6 +84,16 @@ public sealed record PluginDescriptor
     /// </summary>
     public PluginTrust Trust { get; init; } = PluginTrust.Unsigned;
 
+    /// <summary>插件来源（官方内置 / .mclplug / .scplug），仅用于展示与默认策略。</summary>
+    public PluginOrigin Origin { get; init; } = PluginOrigin.Builtin;
+
+    /// <summary>
+    /// 插件声明的领域 id（如 <c>game.renderer</c> / <c>version.management</c>）。
+    /// 宿主把领域映射成 <see cref="Provides"/> 里的契约；官方限定领域在信任不足时
+    /// 会被内核从 <see cref="Provides"/> 中剔除，不能成为提供者。
+    /// </summary>
+    public string[] Domains { get; init; } = [];
+
     /// <summary>本插件对外提供的契约类型（懒激活靠它找"谁能提供"）</summary>
     public Type[] Provides { get; init; } = [];
 
@@ -113,6 +123,19 @@ public sealed record PluginDescriptor
 
     /// <summary>选中本插件时顶替的插件 id。</summary>
     public string[] Replaces { get; init; } = [];
+}
+
+/// <summary>插件来源：只影响展示与默认策略，不改变权限（权限只看 <see cref="PluginDescriptor.Trust"/>）。</summary>
+public enum PluginOrigin
+{
+    /// <summary>随内核分发的官方内置插件</summary>
+    Builtin,
+
+    /// <summary>外部 .mclplug 代码插件</summary>
+    Mcplug,
+
+    /// <summary>跨端声明式 .scplug 插件</summary>
+    Scplug,
 }
 
 /// <summary>插件运行态（插件页展示 / 诊断用）</summary>

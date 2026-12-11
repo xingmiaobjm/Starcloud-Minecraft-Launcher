@@ -24,6 +24,7 @@ public sealed class BuiltinVersionPlugin : PluginBase
         Kind = PluginKind.Feature,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.VersionManagement],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IVersionCatalog)],
@@ -70,6 +71,7 @@ public sealed class BuiltinTranslatePlugin : PluginBase
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.SearchTranslate],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ITranslationEngine)],
@@ -108,6 +110,7 @@ public sealed class BuiltinIconCachePlugin(Func<LauncherSettings> settings) : Pl
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.IconCache],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IIconCache)],

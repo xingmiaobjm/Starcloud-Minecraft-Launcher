@@ -4,6 +4,7 @@
 // 需要真正运行的宿主（桌面 App）自己再 StartAsync。
 
 using Starcloud.Core.Services;
+using Starcloud.Stellaria.Kernel.Plugins;
 
 namespace Starcloud.Stellaria.Kernel;
 
@@ -26,12 +27,7 @@ public static class KernelComposition
             DataRoot = options.DataRoot,
             Platform = options.Platform,
             Log = options.Log,
-            ContractAliases = new Dictionary<string, Type>(StringComparer.Ordinal)
-            {
-                ["host.fs"] = typeof(Contracts.IHostFileSystem),
-                ["host.process"] = typeof(Contracts.IHostProcess),
-                ["host.shell"] = typeof(Contracts.IHostShell),
-            },
+            ContractAliases = BuildContractAliases(),
             // 宿主信任级契约：未签名插件不得注册 / 取用（需官方签名）。
             TrustedContracts = new HashSet<Type>
             {
@@ -39,6 +35,8 @@ public static class KernelComposition
                 typeof(Contracts.IHostProcess),
                 typeof(Contracts.IHostShell),
             },
+            // 仅限官方签名的领域：未验签插件登记时会被内核剔除对应契约。
+            OfficialOnlyContracts = PluginDomains.OfficialOnlyContracts,
             // 随包分发的官方插件带签名，可获得最高执行权限。
             AllowTrustedHostPlugins = true,
         });
@@ -64,5 +62,17 @@ public static class KernelComposition
         kernel.Register(Plugins.BuiltinLlmGatewayPlugin.Descriptor, _ => new Plugins.BuiltinLlmGatewayPlugin(settings));
         kernel.Register(Plugins.BuiltinSkinPlugin.Descriptor, _ => new Plugins.BuiltinSkinPlugin(new SkinLibraryService()));
         return kernel;
+    }
+
+    private static Dictionary<string, Type> BuildContractAliases()
+    {
+        var aliases = new Dictionary<string, Type>(StringComparer.Ordinal)
+        {
+            ["host.fs"] = typeof(Contracts.IHostFileSystem),
+            ["host.process"] = typeof(Contracts.IHostProcess),
+            ["host.shell"] = typeof(Contracts.IHostShell),
+        };
+        foreach (var (id, contract) in PluginDomains.Aliases) aliases[id] = contract;
+        return aliases;
     }
 }

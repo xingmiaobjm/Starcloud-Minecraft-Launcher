@@ -94,15 +94,16 @@ public sealed class LauncherKernelServiceGraphTests
     }
 
     [Fact]
-    public async Task Startup_does_not_execute_persisted_enabled_third_party_scripts()
+    public async Task Startup_registers_and_restores_persisted_enabled_third_party_plugins()
     {
         var app = AppServices.Instance; await app.InitializeCoreAsync();
-        Assert.Equal(0, app.PluginHost.LoadedCount); Assert.False(app.PluginHost.IsLoaded("com.test.unreviewed"));
+        // 插件页的统一启停状态是权威来源：重启后已启用插件应恢复运行。
+        Assert.True(app.PluginHost.IsLoaded("com.test.unreviewed"));
         Assert.Equal(KernelScopeData.OriginalPluginState, File.ReadAllText(LauncherPaths.PluginStateFile));
         var snapshot = new PluginsPageBackend(LauncherPaths.DataDir, "0.4.0", PluginsPageRuntimeBinding.Current).Scan();
         Assert.Equal(app.Kernel.Plugins.Count, snapshot.KernelRows.Count);
         var plugin = Assert.Single(snapshot.Plugins, p => p.Id == "com.test.unreviewed");
-        Assert.True(plugin.ConfiguredEnabled); Assert.False(plugin.Running); Assert.True(plugin.CanToggle);
+        Assert.True(plugin.ConfiguredEnabled); Assert.True(plugin.Running); Assert.True(plugin.CanToggle);
     }
 
     [Fact]
