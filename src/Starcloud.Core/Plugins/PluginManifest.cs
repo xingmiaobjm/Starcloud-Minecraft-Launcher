@@ -19,6 +19,9 @@ public sealed class PluginManifest
     [JsonPropertyName("permissions")] public string[] Permissions { get; init; } = [];
     [JsonPropertyName("optionalPermissions")] public string[] OptionalPermissions { get; init; } = [];
 
+    /// <summary>插件注册的领域 id（如 game.renderer / device.sync）。未知领域会被忽略。</summary>
+    [JsonPropertyName("domains")] public string[] Domains { get; init; } = [];
+
     [JsonPropertyName("compatibility")]
     public PluginCompatibility Compatibility { get; init; } = new();
 

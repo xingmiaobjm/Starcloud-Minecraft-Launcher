@@ -113,6 +113,9 @@ public sealed class PortablePluginManifest
     public string? MinLauncherVersion { get; init; }
     public IReadOnlyList<string> Platforms { get; init; } = [];
     public IReadOnlyList<string> Permissions { get; init; } = [];
+
+    /// <summary>跨端插件注册的领域 id（如 game.renderer / device.sync）。</summary>
+    public IReadOnlyList<string> Domains { get; init; } = [];
     public IReadOnlyList<PortablePluginEntry> Entries { get; init; } = [];
 
     public bool HasPermission(string permission) => Permissions.Contains(permission, StringComparer.Ordinal);
@@ -168,6 +171,7 @@ public sealed class PortablePluginManifest
             MinLauncherVersion = ReadString(root, ["minLauncherVersion", "min_launcher_version"]),
             Platforms = ReadStringArray(root, "platforms"),
             Permissions = ReadStringArray(root, "permissions"),
+            Domains = ReadStringArray(root, "domains"),
             Entries = entries,
         };
     }

@@ -7,14 +7,38 @@
 // 平台/版本/权限都在描述里体现，依赖解析与插件页用同一张表。
 
 using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Plugins;
 using Starcloud.Core.Plugins.Portable;
 
 namespace Starcloud.Core.Plugins.Adapters;
 
 public static class ExternalPluginAdapters
 {
+    /// <summary>
+    /// 宿主验签：2.0 走整包 integrity，1.x 走 manifest 签名。
+    /// 与加载路径共用同一口径，避免「安装时验过、登记时没验」。
+    /// </summary>
+    public static PluginTrust EvaluateTrust(PluginManifest manifest, string directory)
+    {
+        if (manifest.IsApi2)
+        {
+            var integrity = PluginIntegrity.ParseFile(Path.Combine(directory, PluginIntegrity.FileName));
+            return integrity is null
+                ? PluginTrust.Invalid
+                : integrity.Evaluate(directory, manifest).ToKernelTrust();
+        }
+        var manifestPath = Path.Combine(directory, "manifest.json");
+        return File.Exists(manifestPath) && manifest.VerifyOfficialSignature(manifestPath)
+            ? PluginTrust.Verified
+            : PluginTrust.Unsigned;
+    }
+
     /// <summary>.mclplug → 内核描述（Ui 类、懒激活、平台不限）。</summary>
-    public static PluginDescriptor ToDescriptor(PluginManifest manifest) => new()
+    public static PluginDescriptor ToDescriptor(PluginManifest manifest) =>
+        ToDescriptor(manifest, PluginTrust.Unsigned);
+
+    /// <summary>.mclplug → 内核描述，领域声明映射到 <see cref="PluginDescriptor.Provides"/>。</summary>
+    public static PluginDescriptor ToDescriptor(PluginManifest manifest, PluginTrust trust) => new()
     {
         Id = manifest.Id,
         Name = manifest.Name,
@@ -27,13 +51,20 @@ public static class ExternalPluginAdapters
         Kind = PluginKind.Ui,
         Activation = PluginActivation.Lazy,
         Builtin = false,
-        Provides = [],
+        Origin = PluginOrigin.Mcplug,
+        Trust = trust,
+        Domains = [.. manifest.Domains],
+        Provides = ResolveProvides(manifest.Domains, trust),
         Platforms = [PluginPlatforms.Any],
         Permissions = [.. manifest.Permissions],
     };
 
     /// <summary>.scplug → 内核描述（声明式页面/面板，平台取自 manifest）。</summary>
-    public static PluginDescriptor ToDescriptor(PortablePluginManifest manifest) => new()
+    public static PluginDescriptor ToDescriptor(PortablePluginManifest manifest) =>
+        ToDescriptor(manifest, PluginTrust.Unsigned);
+
+    /// <summary>.scplug → 内核描述，领域声明映射到 <see cref="PluginDescriptor.Provides"/>。</summary>
+    public static PluginDescriptor ToDescriptor(PortablePluginManifest manifest, PluginTrust trust) => new()
     {
         Id = manifest.Id,
         Name = manifest.Name,
@@ -46,10 +77,30 @@ public static class ExternalPluginAdapters
         Kind = PluginKind.Ui,
         Activation = PluginActivation.Lazy,
         Builtin = false,
-        Provides = [],
+        Origin = PluginOrigin.Scplug,
+        Trust = trust,
+        Domains = [.. manifest.Domains],
+        Provides = ResolveProvides(manifest.Domains, trust),
         Platforms = manifest.Platforms.Count == 0 ? [PluginPlatforms.Any] : [.. manifest.Platforms],
         Permissions = [.. manifest.Permissions],
     };
+
+    /// <summary>
+    /// 领域 → 契约。仅限官方签名的领域在信任不足时直接跳过，
+    /// 内核登记时还会再剔除一次（双保险）。
+    /// </summary>
+    private static Type[] ResolveProvides(IEnumerable<string>? domains, PluginTrust trust)
+    {
+        var provides = new List<Type>();
+        foreach (var id in domains ?? [])
+        {
+            var domain = PluginDomains.Find(id);
+            if (domain is null) continue;
+            if (domain.OfficialSignatureOnly && trust != PluginTrust.Verified) continue;
+            if (!provides.Contains(domain.Contract)) provides.Add(domain.Contract);
+        }
+        return [.. provides];
+    }
 
     private static string NormalizeVersion(string? version) =>
         Starcloud.Stellaria.Kernel.PluginVersionRange.TryParse(version, out var parsed)
