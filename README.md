@@ -52,13 +52,13 @@ Starcloud.App        Starcloud.Bridge       安卓宿主（独立仓库）
 - **版本管理**：Mojang 官方清单本地缓存；原版一键安装（客户端 jar / 库 / 资源 / natives，全程 SHA1 校验）
 - **ModLoader**：Fabric / Quilt（profile 合并、`inheritsFrom` 继承链）、Forge / NeoForge（官方安装器）
 - **版本隔离**：默认隔离 mods / 存档 / 配置 / 资源包 / 光影，可按版本覆盖
-- **内容管理**：版本详情页按 Mod / 资源包 / 光影 / 存档浏览，拖入即安装；停用只改名不删文件；Mod 支持检查更新与冲突扫描
+- **内容管理**：版本详情页按 Mod / 资源包 / 光影 / 存档浏览；停用只改名不删文件；Mod 支持检查更新与冲突扫描
 - **整合包**：导入 Modrinth `.mrpack`、CurseForge `manifest.json`、MultiMC / Prism 实例包，也可反向导出
 - **资源下载**：Modrinth / CurseForge 双源搜索、依赖提示、图标与中文译文缓存；CurseForge 接口分层回退（官方 API → MCIM → curse.tools），密钥构建期注入、不入库
 - **账户**：微软设备码登录（OAuth 2.0 device code → XBL → XSTS → Minecraft），以及 authlib-injector / Yggdrasil 第三方登录
-- **启动**：新旧参数格式兼容、G1GC 优化、Java 自动检测与补全、防双开；启动档案契约已就位（Starcloud / ZL2 / FCL 语义预设由插件提供，实现进行中）
-- **运行状态**：CPU / 内存 / GPU 实时曲线、启动配置与 JVM 参数、日志尾吸底，可结束 / 重启 / 复制启动命令
-- **联机与好友**：内置房间与 Terracotta 联机；同一 Starcloud ID 的设备局域网互发现，存档 / 版本配置推送与网内 P2P 下载（SHA1 校验失败回退公网）
+- **启动**：新旧参数格式兼容、G1GC 优化、Java 自动检测与补全、同版本多开；启动档案契约已就位（Starcloud / ZL2 / FCL 语义预设由插件提供，实现进行中）
+- **运行状态**：CPU / 内存 / GPU 实时曲线、启动配置与 JVM 参数、日志尾吸底，可切换实例、打开日志、结束进程
+- **联机与好友**：Terracotta 联机；同一 Starcloud ID 的设备局域网互发现，存档 / 版本配置推送与网内 P2P 下载（SHA1 校验失败回退公网）
 - **存档**：世界备份 / 恢复 / 清理，跨版本运行态提示
 - **SC 实验室**：投影工坊（litematic / nbt / schematic 解析、3D 模型预览、空间模式）、投影社区、彩色文字生成器、指令助手
 - **Nova 助手**：可配置多套第三方 LLM，生成启动配置计划并确认执行，对话与操作留痕
