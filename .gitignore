@@ -32,3 +32,6 @@ TestResults/
 publish/
 AppBundle/
 wwwroot/
+
+# 文档目录（已移出版本库，保留本地文件）
+docs/
