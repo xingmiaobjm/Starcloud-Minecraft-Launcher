@@ -4,6 +4,7 @@
 // 插件把它按 IDownloadEngine 契约注册进内核。后续把调用点从 AppServices.Download
 // 改成 kernel.Get<IDownloadEngine>() 之后，换实现就只是"注册一个优先级更高的插件"。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
@@ -27,6 +28,7 @@ public sealed class BuiltinDownloadPlugin(Func<LauncherSettings> settings) : Plu
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IDownloadEngine)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = ["net.http", "fs.write:launcher"],
     };
 

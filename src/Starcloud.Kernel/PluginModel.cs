@@ -84,7 +84,7 @@ public sealed record PluginDescriptor
     /// </summary>
     public PluginTrust Trust { get; init; } = PluginTrust.Unsigned;
 
-    /// <summary>插件来源（官方内置 / .mclplug / .scplug），仅用于展示与默认策略。</summary>
+    /// <summary>插件来源（官方内置 / .mclplug / .scplug / .netplug），仅用于展示与默认策略。</summary>
     public PluginOrigin Origin { get; init; } = PluginOrigin.Builtin;
 
     /// <summary>
@@ -136,6 +136,9 @@ public enum PluginOrigin
 
     /// <summary>跨端声明式 .scplug 插件</summary>
     Scplug,
+
+    /// <summary>外部 .netplug 程序集插件（在独立 AssemblyLoadContext 中执行本机代码）</summary>
+    Dotnet,
 }
 
 /// <summary>插件运行态（插件页展示 / 诊断用）</summary>

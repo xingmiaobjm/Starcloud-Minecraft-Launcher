@@ -95,16 +95,19 @@ public partial class MainWindow
             if (_shellClosePending || _windowLifetime.IsCancellationRequested) return;
 
             if (route?.Id == "Logs" && context == "game") LogsPage.OpenGameSourceOnNextLoad = true;
-            // 版本详情等非侧栏页面属于"内容页"，用横向展开过渡；回到侧栏页面则反向收起。
-            var transitionKind = route is null
+            // 内容页（版本详情、侧栏之外的快捷页如任务中心）用横向展开过渡：新页从右侧滑入；
+            // 从内容页回到侧栏页面则反向收起；其余一级页面维持纵向。
+            var leavingContent = oldDetail is not null ||
+                _routes.FirstOrDefault(r => r.Id.Equals(CurrentPage, StringComparison.OrdinalIgnoreCase)) is { InNav: false };
+            var transitionKind = route is null || !route.InNav
                 ? PageTransitionKind.ContentIn
-                : oldDetail is not null ? PageTransitionKind.ContentOut : PageTransitionKind.Vertical;
+                : leavingContent ? PageTransitionKind.ContentOut : PageTransitionKind.Vertical;
             AnimatePageTransition(target, IsForwardNavigation(route?.Id), transitionKind);
             CurrentPage = route?.Id ?? "VersionDetail";
             if (route is not null)
             {
-                _committedNavigation = _routes[..^2].Contains(route) ? route : null;
-                _committedFooter = _routes[^2..].Contains(route) ? route : null;
+                _committedNavigation = IsNavRoute(route) ? route : null;
+                _committedFooter = IsFooterRoute(route.Id) ? route : null;
                 RestoreCommittedSelection();
             }
             if (!ReferenceEquals(oldDetail, target)) oldDetail?.CancelAutoSave();

@@ -5,6 +5,7 @@ using Starcloud.Stellaria.Kernel;
 using Starcloud.Stellaria.Kernel.Plugins;
 using Starcloud.Core.Plugins;
 using Starcloud.Core.Plugins.Adapters;
+using Starcloud.Core.Plugins.Dotnet;
 using Starcloud.Core.Plugins.Portable;
 
 namespace Starcloud.App.Views;
@@ -179,12 +180,13 @@ public sealed class PluginsPageBackend
         PluginStateFile? state = null;
         try { state = ReadState(); } catch (Exception ex) { warnings.Add($"插件状态文件无法读取，管理操作已禁用：{ex.Message}"); }
 
-        // 外部插件（.mclplug / .scplug）统一扫描；启动时这些描述已经登记进内核。
+        // 外部插件（.mclplug / .netplug / .scplug）统一扫描；启动时这些描述已经登记进内核。
         var candidates = ExternalPluginCatalog.Scan(_pluginsRoot, _launcherVersion);
         var rows = new List<PluginsPageInstalled>();
         foreach (var candidate in candidates)
         {
-            if (candidate.Origin != PluginOrigin.Mcplug || candidate.CodeManifest is not { } manifest) continue;
+            if (candidate.Origin is not (PluginOrigin.Mcplug or PluginOrigin.Dotnet)
+                || candidate.CodeManifest is not { } manifest) continue;
             try
             {
                 bool? configured = state is null ? null : (state.Plugins.GetValueOrDefault(candidate.Id)?.Enabled ?? false);
@@ -263,7 +265,7 @@ public sealed class PluginsPageBackend
             KindText = KindText(d.Kind),
             SourceText = SourceText(d),
             StateText = StateText(runtime),
-            TrustText = TrustText(d.Trust),
+            TrustText = TrustText(d.Trust, d.Origin),
             PermissionsText = PermissionsText(d),
             DomainsText = DomainsText(d),
             AuthorText = d.Author ?? "",
@@ -301,7 +303,7 @@ public sealed class PluginsPageBackend
             StateText = !runnable
                 ? $"不可用：{candidate.ValidationError ?? (candidate.Trust == PluginTrust.Invalid ? "签名无效" : "平台或版本不兼容")}"
                 : "未登记进内核",
-            TrustText = TrustText(candidate.Trust),
+            TrustText = TrustText(candidate.Trust, candidate.Origin),
             PermissionsText = PermissionsText(d),
             DomainsText = DomainsText(d),
             AuthorText = d.Author ?? "",
@@ -335,7 +337,7 @@ public sealed class PluginsPageBackend
             : state is null ? null : (state.Plugins.GetValueOrDefault(candidate.Id)?.Enabled ?? false);
 
     private bool ApiRunnable(ExternalPluginCandidate candidate) =>
-        candidate.Origin != PluginOrigin.Mcplug || candidate.CodeManifest is null
+        candidate.CodeManifest is null
         || PluginEnvironment.CanRunApi(candidate.CodeManifest.ApiVersion);
 
     private bool IsSelected(PluginDescriptor descriptor)
@@ -354,6 +356,7 @@ public sealed class PluginsPageBackend
     {
         PluginOrigin.Scplug => "跨端包",
         PluginOrigin.Mcplug => "第三方",
+        PluginOrigin.Dotnet => "第三方（.NET）",
         _ => "官方内置",
     };
 
@@ -377,10 +380,11 @@ public sealed class PluginsPageBackend
         _ => "待激活",
     };
 
-    private static string TrustText(PluginTrust trust) => trust switch
+    private static string TrustText(PluginTrust trust, PluginOrigin origin) => trust switch
     {
         PluginTrust.Verified => "官方签名",
         PluginTrust.Invalid => "签名无效",
+        _ when origin == PluginOrigin.Dotnet => "未签名（将执行本机代码）",
         _ => "未签名",
     };
 
@@ -646,6 +650,10 @@ public sealed class PluginsPageBackend
                 var manifest = PluginManifest.ParseFile(manifestPath) ?? throw new InvalidDataException("插件包缺少有效的根目录 manifest.json。");
                 var errors = manifest.Validate(_launcherVersion);
                 if (errors.Count > 0) throw new InvalidDataException(string.Join("；", errors));
+                // .netplug：入口程序集必须真实存在于包内，安装时就拒绝残包。
+                if (DotnetPluginPackage.IsDotnet(manifest) &&
+                    !DotnetPluginPackage.TryOpen(staging, manifest, out _, out var entryError))
+                    throw new InvalidDataException(entryError ?? "dotnet 插件包缺少入口程序集。");
                 if (manifest.IsApi2)
                 {
                     var integrity = PluginIntegrity.ParseFile(Path.Combine(staging, PluginIntegrity.FileName)) ?? throw new InvalidDataException("2.0 插件缺少 integrity.json。");
@@ -659,7 +667,10 @@ public sealed class PluginsPageBackend
                 ct.ThrowIfCancellationRequested();
                 System.IO.Directory.CreateDirectory(_unpackedRoot);
                 var packs = Path.Combine(_pluginsRoot, "packs"); EnsureNoLink(packs); System.IO.Directory.CreateDirectory(packs);
-                File.Copy(packagePath, Path.Combine(packs, manifest.Id + "-" + Guid.NewGuid().ToString("N") + ".mclplug"));
+                var packExtension = DotnetPluginPackage.IsDotnet(manifest)
+                    ? DotnetPluginPackage.Extension
+                    : ".mclplug";
+                File.Copy(packagePath, Path.Combine(packs, manifest.Id + "-" + Guid.NewGuid().ToString("N") + packExtension));
                 System.IO.Directory.Move(staging, target);
                 state.Plugins[manifest.Id] = new PluginEntryState { Version = manifest.Version };
                 try { SaveState(state); } catch { System.IO.Directory.Move(target, staging); throw; }

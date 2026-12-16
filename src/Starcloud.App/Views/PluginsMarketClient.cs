@@ -1,8 +1,7 @@
 using System.Net.Http;
 using System.Security.Cryptography;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Starcloud.Core.Plugins;
+using Starcloud.Core.Plugins.Market;
 
 namespace Starcloud.App.Views;
 
@@ -25,6 +24,10 @@ public sealed class PluginsMarketEntry : ObservableObject
     public bool Official { get; init; }
     public string ApiVersion { get; init; } = "";
     public IReadOnlyList<string> Permissions { get; init; } = [];
+    /// <summary>来源仓库 id（用于仓库筛选）</summary>
+    public string SourceId { get; init; } = "";
+    /// <summary>来源仓库显示名（用户可自定义）</summary>
+    public string SourceName { get; init; } = "";
 
     public bool IsInstalled => _installedVersion.Length > 0;
     public bool CanInstall => !IsInstalled && !string.IsNullOrWhiteSpace(DownloadUrl);
@@ -42,6 +45,8 @@ public sealed class PluginsMarketEntry : ObservableObject
     public string TrustText => Official ? "官方" : "社区";
     public bool ShowOfficialChip => Official;
     public bool ShowCommunityChip => !Official;
+    public bool ShowSourceChip => !string.IsNullOrWhiteSpace(SourceName)
+        && !string.Equals(SourceName, PluginMarketSourceDefaults.OfficialName, StringComparison.Ordinal);
     public string PermissionsText => Permissions.Count == 0 ? "无特殊权限" : string.Join("、", Permissions);
     public string SizeText => Size <= 0 ? "大小未知"
         : Size >= 1024L * 1024 ? $"{Size / 1024d / 1024d:F1} MB"
@@ -70,67 +75,55 @@ public sealed class PluginsMarketEntry : ObservableObject
     }
 }
 
+/// <summary>多仓库拉取结果（App 视角）：目录条目已统一为 PluginsMarketEntry。</summary>
+public sealed record PluginsMarketFetchResult(
+    IReadOnlyList<PluginsMarketEntry> Entries,
+    IReadOnlyList<MarketSourceFailure> Failures,
+    IReadOnlyList<PluginMarketSource> Sources);
+
 public interface IPluginMarketSource
 {
-    Task<IReadOnlyList<PluginsMarketEntry>> ListAsync(CancellationToken ct = default);
+    Task<PluginsMarketFetchResult> FetchAsync(IReadOnlyList<PluginMarketSource> sources, CancellationToken ct = default);
     Task<string> DownloadAsync(PluginsMarketEntry entry, CancellationToken ct = default);
 }
 
 /// <summary>
-/// 插件市场目录：GET https://starcloudfur.cn/v1/plugins。
-/// 服务端返回数组，或 { "plugins": [...] } / { "items": [...] } / { "data": ... } 包装。
+/// 插件市场目录：按仓库并发拉取（解析与去重逻辑在 Core 的 <see cref="MarketSourceClient"/>）。
 /// 本地调试可用 STARCLOUD_PLUGIN_MARKET_URL 指向其他地址。
 /// </summary>
 public sealed class HttpPluginMarketSource : IPluginMarketSource
 {
     private const long MaxPackageBytes = 256L * 1024 * 1024;
-    private const string DefaultEndpoint = "https://starcloudfur.cn/v1/plugins";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private readonly MarketSourceClient _client;
 
-    public static string Endpoint =>
-        Environment.GetEnvironmentVariable("STARCLOUD_PLUGIN_MARKET_URL") is { Length: > 0 } url
-            ? url.Trim()
-            : DefaultEndpoint;
+    public HttpPluginMarketSource(MarketSourceClient? client = null) => _client = client ?? new MarketSourceClient();
 
-    public async Task<IReadOnlyList<PluginsMarketEntry>> ListAsync(CancellationToken ct = default)
+    public static string Endpoint => PluginMarketSourceDefaults.OfficialUrl;
+
+    public async Task<PluginsMarketFetchResult> FetchAsync(
+        IReadOnlyList<PluginMarketSource> sources,
+        CancellationToken ct = default)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
-        req.Headers.UserAgent.ParseAdd("Starcloud/PluginMarket");
-        using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException($"市场服务返回 HTTP {(int)resp.StatusCode}。");
-        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-        if (!TryFindArray(doc.RootElement, out var array))
-            throw new InvalidDataException("市场返回的数据里没有插件列表。");
-
-        var entries = new List<PluginsMarketEntry>();
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in array.EnumerateArray())
+        var result = await _client.FetchAsync(sources, ct).ConfigureAwait(false);
+        var entries = result.Entries.Select(e => new PluginsMarketEntry
         {
-            if (item.ValueKind != JsonValueKind.Object) continue;
-            var id = ReadString(item, "id", "plugin_id", "pluginId");
-            var name = ReadString(item, "name", "title", "display_name", "displayName");
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) continue;
-            if (!PluginManifest.IsValidPluginId(id) || !ids.Add(id)) continue;
-            entries.Add(new PluginsMarketEntry
-            {
-                Id = id,
-                Name = name,
-                Version = ReadString(item, "version", "latest_version", "latestVersion") ?? "",
-                Description = ReadString(item, "description", "summary", "intro") ?? "",
-                Author = ReadString(item, "author", "publisher", "developer") ?? "",
-                Category = NormalizeCategory(ReadString(item, "category", "kind", "type")),
-                DownloadUrl = ReadString(item, "download_url", "downloadUrl", "package_url", "packageUrl", "url"),
-                Sha256 = ReadString(item, "sha256", "checksum", "package_sha256", "packageSha256"),
-                Size = ReadLong(item, "size", "package_size", "packageSize", "file_size", "fileSize"),
-                Official = ReadBool(item, "official", "verified", "is_official", "isOfficial"),
-                ApiVersion = ReadString(item, "api_version", "apiVersion", "api") ?? "",
-                Permissions = ReadList(item, "permissions", "permission"),
-            });
-        }
-        return entries;
+            Id = e.Id,
+            Name = e.Name,
+            Version = e.Version,
+            Description = e.Description,
+            Author = e.Author,
+            Category = e.Category,
+            DownloadUrl = e.DownloadUrl,
+            Sha256 = e.Sha256,
+            Size = e.Size,
+            Official = e.Official,
+            ApiVersion = e.ApiVersion,
+            Permissions = e.Permissions,
+            SourceId = e.SourceId,
+            SourceName = e.SourceName,
+        }).ToList();
+        return new PluginsMarketFetchResult(entries, result.Failures, result.Sources);
     }
 
     public async Task<string> DownloadAsync(PluginsMarketEntry entry, CancellationToken ct = default)
@@ -187,92 +180,5 @@ public sealed class HttpPluginMarketSource : IPluginMarketSource
     {
         var ext = Path.GetExtension(uri.AbsolutePath).ToLowerInvariant();
         return ext is ".mclplug" or ".scplug" or ".hmplug" or ".zip" ? ext : ".mclplug";
-    }
-
-    private static bool TryFindArray(JsonElement element, out JsonElement array)
-    {
-        if (element.ValueKind == JsonValueKind.Array) { array = element; return true; }
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var key in new[] { "plugins", "items", "data" })
-            {
-                if (!TryGetProperty(element, key, out var child)) continue;
-                if (TryFindArray(child, out array)) return true;
-            }
-        }
-        array = default;
-        return false;
-    }
-
-    private static string NormalizeCategory(string? raw) => raw?.Trim().ToLowerInvariant() switch
-    {
-        "application" or "app" or "应用" or "应用插件" => "应用插件",
-        "developer" or "dev" or "developer_tools" or "developertools" or "开发者工具" => "开发者工具",
-        _ => "实用工具",
-    };
-
-    private static string? ReadString(JsonElement obj, params string[] names)
-    {
-        if (!TryGetAny(obj, out var value, names)) return null;
-        return value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString()?.Trim(),
-            JsonValueKind.Number => value.GetRawText(),
-            _ => null,
-        };
-    }
-
-    private static long ReadLong(JsonElement obj, params string[] names)
-    {
-        if (!TryGetAny(obj, out var value, names)) return 0;
-        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number)) return number;
-        return value.ValueKind == JsonValueKind.String && long.TryParse(value.GetString(), out number) ? number : 0;
-    }
-
-    private static bool ReadBool(JsonElement obj, params string[] names)
-    {
-        if (!TryGetAny(obj, out var value, names)) return false;
-        return value.ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.String => bool.TryParse(value.GetString(), out var parsed) && parsed,
-            _ => false,
-        };
-    }
-
-    private static IReadOnlyList<string> ReadList(JsonElement obj, params string[] names)
-    {
-        if (!TryGetAny(obj, out var value, names)) return [];
-        if (value.ValueKind == JsonValueKind.Array)
-            return value.EnumerateArray()
-                .Where(v => v.ValueKind == JsonValueKind.String)
-                .Select(v => v.GetString()?.Trim())
-                .Where(v => !string.IsNullOrWhiteSpace(v))
-                .Cast<string>()
-                .ToArray();
-        if (value.ValueKind == JsonValueKind.String)
-            return (value.GetString() ?? "").Split([',', ';', '、'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return [];
-    }
-
-    private static bool TryGetAny(JsonElement obj, out JsonElement value, params string[] names)
-    {
-        foreach (var name in names)
-            if (TryGetProperty(obj, name, out value)) return true;
-        value = default;
-        return false;
-    }
-
-    private static bool TryGetProperty(JsonElement obj, string name, out JsonElement value)
-    {
-        if (obj.TryGetProperty(name, out value)) return true;
-        foreach (var property in obj.EnumerateObject())
-        {
-            if (!string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
-            value = property.Value;
-            return true;
-        }
-        value = default;
-        return false;
     }
 }

@@ -1,5 +1,6 @@
 using Starcloud.App.Shell;
 using Starcloud.App.Views;
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
@@ -65,13 +66,18 @@ public sealed class LauncherKernelServices : IAsyncDisposable
         });
         var skins = new SkinLibraryService();
         var deferred = new Dictionary<string, string>(StringComparer.Ordinal);
+        // 启动器契约插件：所有启动器插件的前置依赖，最先登记。
+        kernel.Register(LauncherContractsPlugin.Descriptor, _ => new LauncherContractsPlugin());
         // 宿主能力最先激活（Kind=Host 在计划里排在 engine 前）
         kernel.Register(BuiltinHostPlugin.Descriptor, _ => new BuiltinHostPlugin());
         kernel.Register(BuiltinDownloadPlugin.Descriptor, _ => new BuiltinDownloadPlugin(settings));
         kernel.Register(BuiltinLoaderDetectionPlugin.Descriptor, _ => new BuiltinLoaderDetectionPlugin());
         kernel.Register(BuiltinVersionInstallPlugin.Descriptor, _ => new BuiltinVersionInstallPlugin(settings));
+        // Java 运行时领域：内置 Temurin 提供者，第三方可用 .netplug 覆盖
+        kernel.Register(BuiltinJavaRuntimePlugin.Descriptor, _ => new BuiltinJavaRuntimePlugin());
         // 启动后端：依赖 host.process，提供 IGameLaunchBackend（可被 PCL/HMCL 等后端插件顶替）
         kernel.Register(BuiltinLaunchProcessPlugin.Descriptor, _ => new BuiltinLaunchProcessPlugin());
+        kernel.Register(BuiltinSidecarLaunchPlugin.Descriptor, _ => new BuiltinSidecarLaunchPlugin(settings));
         kernel.Register(BuiltinVersionPlugin.Descriptor, _ => new BuiltinVersionPlugin());
         kernel.Register(BuiltinTranslatePlugin.Descriptor, _ => new BuiltinTranslatePlugin());
         kernel.Register(BuiltinIconCachePlugin.Descriptor, _ => new BuiltinIconCachePlugin(settings));

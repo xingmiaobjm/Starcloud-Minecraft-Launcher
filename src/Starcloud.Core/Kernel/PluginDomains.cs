@@ -4,6 +4,7 @@
 // 「设置 → 服务与后端」按领域列出提供者并切换。
 // 仅限官方签名的领域由内核在登记时强制门控（未验签插件的契约会被剔除）。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Stellaria.Kernel.Plugins;
@@ -35,6 +36,7 @@ public static class PluginDomains
     public const string SearchTranslate = "search.translate";
     public const string IconCache = "icon.cache";
     public const string AiGateway = "ai.gateway";
+    public const string JavaRuntime = "java.runtime";
 
     public static IReadOnlyList<PluginDomain> All { get; } =
     [
@@ -51,6 +53,7 @@ public static class PluginDomains
         new(SearchTranslate, "搜索翻译", typeof(ITranslationEngine)),
         new(IconCache, "图标缓存", typeof(IIconCache)),
         new(AiGateway, "AI 网关", typeof(ILlmGateway)),
+        new(JavaRuntime, "Java 运行时", typeof(IJavaRuntimeProvider)),
     ];
 
     private static readonly Dictionary<string, PluginDomain> ById =

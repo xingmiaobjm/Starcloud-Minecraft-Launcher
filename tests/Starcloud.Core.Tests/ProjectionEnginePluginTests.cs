@@ -3,6 +3,7 @@
 // 为什么单独测：引擎与管理是两条契约（IProjectionEngine / IProjectionLibrary），
 // 都在内置插件里注册；如果只测了注册不测能力，"换实现"时会以为换掉了其实还在跑旧代码。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
@@ -28,6 +29,7 @@ public sealed class ProjectionEnginePluginTests : IDisposable
     {
         var kernel = new KernelHost(new KernelOptions { DataRoot = _root });
         var settings = new LauncherSettings { DotMinecraft = Path.Combine(_root, ".minecraft") };
+        kernel.Register(LauncherContractsPlugin.Descriptor, _ => new LauncherContractsPlugin());
         kernel.Register(BuiltinProjectionEnginePlugin.Descriptor,
             _ => new BuiltinProjectionEnginePlugin(() => settings));
         kernel.Register(BuiltinProjectionPlugin.Descriptor,

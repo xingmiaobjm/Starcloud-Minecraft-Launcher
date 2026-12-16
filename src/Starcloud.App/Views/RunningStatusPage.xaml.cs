@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
+using Starcloud.App.Ui.Controls;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;
@@ -17,6 +18,8 @@ public partial class RunningStatusPage : UserControl
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _active, _filling, _readingLog;
     private int _pendingKillPid, _lastPid;
+    /// <summary>上一条已提示的错误：日志轮询每秒跑一次，同一错误只提示一遍，避免刷屏。</summary>
+    private string? _lastError;
     private int[] _pids = [];
     private sealed record SessionChoice(int Pid, string Version) { public override string ToString() => $"{Version} · PID {Pid}"; }
 
@@ -129,6 +132,7 @@ public partial class RunningStatusPage : UserControl
         {
             var lines = await Task.Run(() => _monitor.TailLog(200));
             if (!_active || _monitor.Current?.Pid != current.Pid) return;
+            _lastError = null; // 读成功即视为恢复，下次再失败还能提示
             var text = string.Join(Environment.NewLine, lines);
             var block = this.FindControl<SelectableTextBlock>("LiveLogText")!;
             if (block.Text == text) return;
@@ -141,7 +145,12 @@ public partial class RunningStatusPage : UserControl
         finally { _readingLog = false; }
     }
     private void SetText(string name, string value) => this.FindControl<TextBlock>(name)!.Text = value;
-    private void ShowError(string message) { SetText("RuntimeError", message); this.FindControl<TextBlock>("RuntimeError")!.IsVisible = true; }
+    private void ShowError(string message)
+    {
+        if (string.Equals(_lastError, message, StringComparison.Ordinal)) return;
+        _lastError = message;
+        Toast.Show(message, ToastKind.Error);
+    }
     private void Spark_SizeChanged(object? sender, SizeChangedEventArgs e) { if (_active) DrawSparks(); }
     private void Instance_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     { if (!_filling && (sender as ComboBox)?.SelectedItem is SessionChoice choice) _monitor.Select(choice.Pid); }

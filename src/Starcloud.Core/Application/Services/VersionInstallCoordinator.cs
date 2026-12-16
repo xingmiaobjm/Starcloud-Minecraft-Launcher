@@ -6,7 +6,7 @@ namespace Starcloud.Core.Application.Services;
 /// <summary>
 /// 下载详情页的安装用例适配器：原版 → Java 判定 → 加载器 → 实例挂接。
 /// 页面只提交 VersionInstallRequest，不再直接调用具体安装服务。
-/// 每次安装都登记到调度中心（可在任务面板看到阶段/进度，并支持取消）。
+/// 每次安装都登记到任务中心（可在任务页面看到阶段/进度，并支持取消）。
 /// </summary>
 public sealed class VersionInstallCoordinator(
     Func<LauncherSettings> settings,

@@ -25,7 +25,6 @@
                     </ContextMenu></Button.ContextMenu>
                 </Button>
             </StackPanel>
-            <TextBlock x:Name="RuntimeError" IsVisible="False" Foreground="#BD392E" TextWrapping="Wrap"/>
             <Border x:Name="EmptyCard" Classes="runtimeCard" MinHeight="150">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
                     <TextBlock Text="☰" FontSize="26" Opacity="0.45" HorizontalAlignment="Center"/>

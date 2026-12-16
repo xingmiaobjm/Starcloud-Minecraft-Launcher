@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.TaskCenterPage"
+             Foreground="{DynamicResource AppTextBrush}">
+    <!-- 任务中心：左侧三块实时统计（总进度 / 下载速度 / 运行中），右侧任务卡片列表，
+         底部失败横幅。数据全部来自 TaskCenterService 快照，没有占位数据。 -->
+    <UserControl.Styles>
+        <Style Selector="Border.statCard">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style Selector="Border.taskCard">
+            <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.meta">
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="TextBlock.metric">
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontFamily" Value="Cascadia Code,Consolas,monospace"/>
+        </Style>
+        <Style Selector="Border.countBadge">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSubtleBrush}"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+    <Grid Margin="24" MaxWidth="1280">
+        <!-- 内容层：左侧竖排三块实时统计，右侧任务卡片列表，底部失败横幅 -->
+        <Grid ColumnDefinitions="264,20,*" RowDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="12">
+                <Border Classes="statCard">
+                    <StackPanel Spacing="10">
+                        <Border Height="3" Width="36" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{DynamicResource AppAccentBrush}"/>
+                        <TextBlock Text="总进度" Classes="meta"/>
+                        <TextBlock x:Name="ProgressValue" Text="—" Classes="metric"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="statCard">
+                    <StackPanel Spacing="10">
+                        <Border Height="3" Width="36" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{DynamicResource AppAccentBrush}"/>
+                        <TextBlock Text="下载速度" Classes="meta"/>
+                        <TextBlock x:Name="SpeedValue" Text="0 B/s" Classes="metric"/>
+                    </StackPanel>
+                </Border>
+                <Border Classes="statCard">
+                    <StackPanel Spacing="10">
+                        <Border Height="3" Width="36" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{DynamicResource AppAccentBrush}"/>
+                        <TextBlock Text="运行中任务" Classes="meta"/>
+                        <TextBlock x:Name="RunningValue" Text="0" Classes="metric"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- 任务区：整块都是卡片 -->
+            <Border Grid.Column="2" Classes="statCard" Padding="18">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="任务" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="countBadge">
+                            <TextBlock x:Name="TaskCountText" Text="0 条记录" FontSize="12"/>
+                        </Border>
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,12,0,0">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="TaskRows" Spacing="10"/>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 底部：最近一条失败任务的横幅（没有失败就隐藏） -->
+            <Border x:Name="FailureBanner" Grid.Row="1" Grid.ColumnSpan="3" IsVisible="False" Margin="0,16,0,0"
+                    Background="#14BD392E" BorderBrush="#40BD392E" BorderThickness="1"
+                    CornerRadius="10" Padding="12,10">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="!" Foreground="#BD392E" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="FailureText" Foreground="#BD392E" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 空状态：没有任务时盖住整个页面（含左侧三块统计） -->
+        <Border x:Name="EmptyOverlay" Classes="statCard" IsVisible="False">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <TextBlock Text="☰" FontSize="26" Opacity="0.45" HorizontalAlignment="Center"/>
+                <TextBlock Text="当前没有任务" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="下载、安装或启动游戏时会在这里出现" Classes="meta"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -17,8 +17,9 @@ public interface ILaunchBackend
     Task<string> LaunchAsync(LaunchBackendRequest request, CancellationToken ct = default);
 }
 
-/// <summary>Java 运行时提供者：桌面=自动下载 JDK，Android=组件包 JRE。</summary>
-public interface IJavaRuntimeProvider
+/// <summary>平台侧 Java 运行时定位（桌面=自动下载 JDK，Android=组件包 JRE）。
+/// 注意与插件领域契约 <c>Starcloud.Stellaria.Kernel.Contracts.IJavaRuntimeProvider</c>（运行时下载/安装）区分。</summary>
+public interface IPlatformJavaRuntimeProvider
 {
     string ComponentsRoot { get; }
 
@@ -42,6 +43,6 @@ public interface IComponentProvider
 public static class PlatformServices
 {
     public static ILaunchBackend? Launch { get; set; }
-    public static IJavaRuntimeProvider? Java { get; set; }
+    public static IPlatformJavaRuntimeProvider? Java { get; set; }
     public static IComponentProvider? Components { get; set; }
 }

@@ -668,7 +668,7 @@ public sealed class ChunkedFileDownloader
                     offset += read;
                     remaining -= read;
                     pending += read;
-                    // 10 Hz 聚合：进度条要平顺，但不必每 512 KiB 就锁一次调度中心
+                    // 10 Hz 聚合：进度条要平顺，但不必每 512 KiB 就锁一次任务中心
                     if (Environment.TickCount64 - lastFlush >= TelemetryWindowMs) FlushTelemetry();
                 }
                 FlushTelemetry();

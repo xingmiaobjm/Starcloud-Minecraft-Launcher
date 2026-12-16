@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:stl="https://stellaria.dev/ui"
+             xmlns:shell="clr-namespace:Starcloud.App.Shell"
              xmlns:s="clr-namespace:Stellaria.Controls.Controls;assembly=Stellaria.Controls"
              x:Class="Starcloud.App.App"
              RequestedThemeVariant="Light">
@@ -72,6 +73,9 @@
             <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
             <Setter Property="CornerRadius" Value="8" />
+            <!-- Stellaria 的 Button 主题把内容对齐留成了 Stretch，纯文字按钮会贴着左边显示；
+                 这里统一成居中。需要左对齐的按钮（目录项、分类导航）在自己的样式里显式覆盖。 -->
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Transitions">
                 <Transitions>
@@ -97,11 +101,24 @@
         </Style>
         <!-- 无边框弹窗的自绘卡片：透明窗口里唯一可见的表面。 -->
         <Style Selector="Border.dialogFrame">
-            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AppDialogBackgroundBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="BoxShadow" Value="0 8 24 0 #40000000" />
+        </Style>
+        <!-- 独立弹层（右键菜单 / Flyout / 提示）：统一用应用自己的不透明表面，
+             禁止落到 Fluent 的 SolidBackgroundFillColorBaseBrush（浅色下是 #F3F3F3）。 -->
+        <Style Selector="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource AppDialogBackgroundBrush}" />
+            <!-- 打开动画：整块从上往下羽化滑入；是否播放由动效等级门控（「极少」不播）。 -->
+            <Setter Property="shell:ContextMenuMotion.Animate" Value="True" />
+        </Style>
+        <Style Selector="FlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppDialogBackgroundBrush}" />
+        </Style>
+        <Style Selector="ToolTip">
+            <Setter Property="Background" Value="{DynamicResource AppDialogBackgroundBrush}" />
         </Style>
     </Application.Styles>
     <Application.Resources>
@@ -270,7 +287,7 @@
                     <GradientStop Color="#14FFFFFF" Offset="0.9"/><GradientStop Color="#66000000" Offset="1"/>
                 </LinearGradientBrush>
                 <SolidColorBrush x:Key="AppDialogBackgroundBrush" Color="#FFFFFF" />
-                <SolidColorBrush x:Key="AppDialogFooterBrush" Color="#F3F3F3" />
+                <SolidColorBrush x:Key="AppDialogFooterBrush" Color="#FAFAFA" />
                 <SolidColorBrush x:Key="AppDialogSecondaryTextBrush" Color="#797979" />
             </ResourceDictionary>
             <ResourceDictionary x:Key="Dark">

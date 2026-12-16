@@ -42,9 +42,31 @@ public sealed class FriendsPageWorkspace : ObservableObject, IDisposable
     public bool IsReading { get => _isReading; private set { SetProperty(ref _isReading, value); OnPropertyChanged(nameof(CanLoadOlder)); } }
     public bool IsWriting { get => _isWriting; private set { SetProperty(ref _isWriting, value); OnPropertyChanged(nameof(CanSend)); } }
     public bool IsSearching { get => _isSearching; private set => SetProperty(ref _isSearching, value); }
-    public string? Error { get => _error; private set { SetProperty(ref _error, value); OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(HasNoFriends)); } }
+    public string? Error
+    {
+        get => _error;
+        private set
+        {
+            SetProperty(ref _error, value);
+            OnPropertyChanged(nameof(HasError));
+            OnPropertyChanged(nameof(HasNoFriends));
+            // 错误统一走框架层 Toast（左上角），页面里不再挂红色横幅。
+            if (!string.IsNullOrWhiteSpace(value))
+                Starcloud.App.Ui.Controls.Toast.Show(value, Starcloud.App.Ui.Controls.ToastKind.Error);
+        }
+    }
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
-    public string? Status { get => _status; private set { SetProperty(ref _status, value); OnPropertyChanged(nameof(HasStatus)); } }
+    public string? Status
+    {
+        get => _status;
+        private set
+        {
+            SetProperty(ref _status, value);
+            OnPropertyChanged(nameof(HasStatus));
+            if (!string.IsNullOrWhiteSpace(value))
+                Starcloud.App.Ui.Controls.Toast.Show(value);
+        }
+    }
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
     public IReadOnlyList<FriendsConversationRow> Rows { get => _rows; private set => SetProperty(ref _rows, value); }
     public IReadOnlyList<FriendsChatRow> Messages { get => _messages; private set { SetProperty(ref _messages, value); OnPropertyChanged(nameof(HasMessages)); } }
@@ -209,7 +231,8 @@ public sealed class FriendsPageWorkspace : ObservableObject, IDisposable
         if (!IsSignedIn || _activeSession is not { } session) return;
         _search?.Cancel();
         query = query.Trim();
-        if (query.Length == 0) { SearchResults = []; Status = "输入对方的 Starcloud ID 或昵称。"; Error = null; IsSearching = false; return; }
+        // 空查询不再回写提示文案：搜索框的 Watermark 已经表达了同一件事，走 Toast 只会变成噪音。
+        if (query.Length == 0) { SearchResults = []; Status = null; Error = null; IsSearching = false; return; }
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _search = cancellation;
         IsSearching = true; Error = null; SearchResults = [];

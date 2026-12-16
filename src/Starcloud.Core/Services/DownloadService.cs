@@ -39,6 +39,15 @@ public sealed class DownloadService
     /// </summary>
     internal static TimeSpan MetadataTimeout = TimeSpan.FromSeconds(12);
 
+    /// <summary>
+    /// 元数据多源「对冲」延迟：首选源起跑后这么久还没返回，就让下一个源并行出发，先成功者胜出。
+    /// <para>为什么需要：逐源串行在冷启动/慢 DNS 下会被坏源拖死 —— 实测（2026-12）Ubuntu 上
+    /// FastMinecraftMirror TLS 证书失效（约 6.5s 才失败）+ BMCLAPI 302 到假死 P2P 节点（12s 超时），
+    /// 最后才轮到官方源，一次版本清单要 23 秒。对冲后官方源最迟在 2×延迟内并行发出，
+    /// 只要通路可用就能在几秒内拿到版本列表。</para>
+    /// </summary>
+    internal static TimeSpan MetadataHedgeDelay = TimeSpan.FromMilliseconds(900);
+
     private readonly HttpClient _http;
     /// <summary>直连客户端（绕开系统代理）：CurseForge 的 Forge CDN 在部分代理链路上会被回 403，见 FetchWholeAsync</summary>
     private readonly HttpClient _directHttp;
@@ -270,7 +279,7 @@ public sealed class DownloadService
         {
             try
             {
-                // 字节增量同时送调度中心聚合（onBytes 是调用方的原始回调，保持兼容）
+                // 字节增量同时送任务中心聚合（onBytes 是调用方的原始回调，保持兼容）
                 await _chunked.DownloadAsync(url, destFile, sha1, size, maxRetries, b =>
                 {
                     onBytes?.Invoke(b);
@@ -675,7 +684,7 @@ public sealed class DownloadService
     private static bool IsForgeCdn(string url) =>
         url.Contains("forgecdn.net", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>单次整文件请求：流式写 .sc-tmp（字节增量同时送调度中心与调用方回调）→ SHA1 校验 → 落盘。
+    /// <summary>单次整文件请求：流式写 .sc-tmp（字节增量同时送任务中心与调用方回调）→ SHA1 校验 → 落盘。
     /// 空闲 15 秒无数据即判定连接卡死抛异常（外层换源重试）；重试时对 .sc-tmp 做 Range 断点续传，
     /// 避免「下载到一半卡 60 秒超时后进度归零重来」。</summary>
     private async Task FetchWholeOnceAsync(
@@ -757,7 +766,7 @@ public sealed class DownloadService
 
                     await fs.WriteAsync(buf.AsMemory(0, read), ct);
                     pending += read;
-                    // 10 Hz 聚合上报：调度中心不需要每条 512KB 都算一次速度
+                    // 10 Hz 聚合上报：任务中心不需要每条 512KB 都算一次速度
                     if (Environment.TickCount64 - lastFlush >= TelemetryWindowMs)
                     {
                         TaskCenterService.Instance.ReportDownloadBytes(pending);
@@ -889,6 +898,12 @@ public sealed class DownloadService
         // 第三方接口（Fabric/Modrinth/CurseForge…）与 Mojang 镜像健康度无关，不能记进去，
         // 否则一次第三方超时会把原版下载的源排序带偏。
         var recordHealth = trackSourceHealth && mojang;
+
+        // Mojang 元数据有多个候选源：对冲并发（先成功者胜出），不再逐个干等超时。
+        // 单源（用户指定 / 第三方接口）仍然走下面的有界顺序路径。
+        if (mojang && pool.Count > 1)
+            return await FetchHedgedMetadataAsync(url, headers, pool, recordHealth, ct).ConfigureAwait(false);
+
         Exception? last = null;
         // 池里只有一项 = 第三方元数据（Fabric/Quilt/Modrinth…），跨境链路偶发超时/526 很常见，
         // 多给一次机会；Mojang 镜像池本身有多个源，保持一次即换源，避免拖慢失败切换。
@@ -965,6 +980,147 @@ public sealed class DownloadService
         throw new IOException(
             $"元数据下载失败（{Math.Max(pool.Count, 1)} 个源都没拿到响应）：{DisplayUrl(url)}" +
             (last?.Message is { Length: > 0 } why ? $"（{why}）" : ""), last);
+    }
+
+    /// <summary>
+    /// Mojang 元数据的对冲竞速：把各源改写后的请求交给 <see cref="RaceSourcesAsync"/>，
+    /// 成功/失败照常记进源健康度，HTML 站点页面按硬失败处理。
+    /// </summary>
+    private async Task<string> FetchHedgedMetadataAsync(string url,
+        IReadOnlyDictionary<string, string>? headers,
+        IReadOnlyList<SourceKind> pool, bool recordHealth, CancellationToken ct)
+    {
+        try
+        {
+            return await RaceSourcesAsync(
+                pool,
+                MetadataHedgeDelay,
+                async (kind, token) =>
+                {
+                    string text;
+                    try
+                    {
+                        text = await FetchStringAsync(
+                            _http, _sources.Rewrite(url, kind), headers, MetadataTimeout, token)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                    {
+                        throw new TimeoutException($"{MetadataTimeout.TotalSeconds:F0} 秒无响应");
+                    }
+                    if (kind != SourceKind.Official && LooksLikeHtml(text))
+                        throw new InvalidDataException("返回的是站点页面（HTML），不是数据");
+                    if (recordHealth) _sources.RecordSuccess(kind);
+                    return text;
+                },
+                (kind, failure) =>
+                {
+                    if (recordHealth)
+                    {
+                        _sources.RecordFailure(kind);
+                        if (IsHardSourceFailure(failure)) _sources.MarkDegraded(kind);
+                    }
+                    Log?.Invoke($"{DownloadSourceRegistry.Name(kind)} 元数据请求失败" +
+                                $"（{failure.Message}）→ 换下一个源：{ShortName(url)}");
+                },
+                ct).ConfigureAwait(false);
+        }
+        catch (IOException ex)
+        {
+            // 与顺序路径的报错口径保持一致：带主机/路径和最后一条失败原因。
+            throw new IOException(
+                $"{ex.Message}：{DisplayUrl(url)}" +
+                (ex.InnerException?.Message is { Length: > 0 } why ? $"（{why}）" : ""),
+                ex.InnerException);
+        }
+    }
+
+    /// <summary>
+    /// 源对冲竞速：池内源按 <paramref name="hedgeDelay"/> 错峰并发，先成功者胜出并取消其余请求；
+    /// 前一源明确失败时立即启动下一个源，不必再等定时器。取消不算源故障。
+    /// 全部失败时抛出 <see cref="IOException"/>（InnerException 为最后一个错误）。
+    /// </summary>
+    internal static async Task<string> RaceSourcesAsync(
+        IReadOnlyList<SourceKind> pool,
+        TimeSpan hedgeDelay,
+        Func<SourceKind, CancellationToken, Task<string>> fetch,
+        Action<SourceKind, Exception>? onFailure = null,
+        CancellationToken ct = default)
+    {
+        if (pool.Count == 0) throw new IOException("没有可用的下载源");
+
+        using var race = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var winner = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var start = new TaskCompletionSource[pool.Count];
+        for (var i = 0; i < pool.Count; i++)
+            start[i] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        start[0].TrySetResult();
+
+        var errors = new Exception?[pool.Count];
+        var tasks = new Task[pool.Count];
+        for (var i = 0; i < pool.Count; i++)
+        {
+            var index = i;
+            tasks[i] = RunOneAsync(index);
+        }
+
+        async Task RunOneAsync(int index)
+        {
+            try
+            {
+                await start[index].Task.WaitAsync(race.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            var kind = pool[index];
+            // 下一源的对冲计时从「本源开始请求」起算（若本源很快失败，会提前放行下一源）
+            if (index + 1 < pool.Count)
+                _ = StartNextAfterAsync(start[index + 1], hedgeDelay, race.Token);
+
+            try
+            {
+                var text = await fetch(kind, race.Token).ConfigureAwait(false);
+                winner.TrySetResult(text);
+                race.Cancel();
+            }
+            catch (OperationCanceledException) when (race.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                // 已有源胜出而被取消：不算源故障
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                var failure = ex is OperationCanceledException
+                    ? new TimeoutException("请求超时")
+                    : ex;
+                errors[index] = failure;
+                onFailure?.Invoke(kind, failure);
+                if (index + 1 < pool.Count) start[index + 1].TrySetResult();
+            }
+        }
+
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (winner.Task.IsCompletedSuccessfully) return winner.Task.Result;
+
+        var last = errors.LastOrDefault(e => e is not null);
+        throw new IOException($"元数据下载失败（{pool.Count} 个源都没拿到响应）", last);
+    }
+
+    private static async Task StartNextAfterAsync(
+        TaskCompletionSource next, TimeSpan delay, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(delay, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        next.TrySetResult();
     }
 
     /// <summary>单次 GET 文本；超时用连接级 CTS（大文件下载不走这里）。</summary>
@@ -1345,13 +1501,22 @@ public sealed class DownloadService
 
     /// <summary>获取 Java 主版本要求的 Adoptium 下载地址（os/arch 取当前平台；记忆约束：解析 binary 字段）</summary>
     public Task<string> GetAdoptiumDownloadUrlAsync(int majorVersion, CancellationToken ct = default) =>
-        GetAdoptiumDownloadUrlAsync(majorVersion, PlatformInfo.AdoptiumOs, PlatformInfo.AdoptiumArch, ct);
+        GetAdoptiumDownloadUrlAsync(majorVersion, PlatformInfo.AdoptiumOs, PlatformInfo.AdoptiumArch, "jdk", ct);
 
     /// <summary>os/arch 显式传入的重载（跨平台单测用）；Windows 只发 .zip，unix 只发 .tar.gz</summary>
+    public Task<string> GetAdoptiumDownloadUrlAsync(int majorVersion, string os, string architecture,
+        CancellationToken ct = default) =>
+        GetAdoptiumDownloadUrlAsync(majorVersion, os, architecture, "jdk", ct);
+
+    /// <summary>
+    /// 指定镜像类型（jdk / jre）的 Adoptium 下载地址；JRE 用于 macOS 优先安装（体积更小、启动更快）。
+    /// </summary>
     public async Task<string> GetAdoptiumDownloadUrlAsync(int majorVersion, string os, string architecture,
-        CancellationToken ct = default)
+        string imageType, CancellationToken ct = default)
     {
-        var url = $"https://api.adoptium.net/v3/assets/latest/{majorVersion}/hotspot?architecture={architecture}&image_type=jdk&os={os}&vendor=eclipse";
+        if (imageType is not ("jdk" or "jre"))
+            throw new ArgumentOutOfRangeException(nameof(imageType), imageType, "imageType 只能是 jdk 或 jre");
+        var url = $"https://api.adoptium.net/v3/assets/latest/{majorVersion}/hotspot?architecture={architecture}&image_type={imageType}&os={os}&vendor=eclipse";
         var json = await GetStringAsync(url, ct);
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         var expectedExt = os == "windows" ? ".zip" : ".tar.gz";

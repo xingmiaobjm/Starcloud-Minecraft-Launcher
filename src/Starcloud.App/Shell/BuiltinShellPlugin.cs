@@ -12,6 +12,7 @@
 
 using Avalonia.Controls;
 using Starcloud.App.Views;
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.App.Shell;
@@ -33,13 +34,17 @@ public sealed class BuiltinShellPlugin : PluginBase
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = [],
     };
 
-    /// <summary>一条页面 + 一条导航项；图标要么是字体字形，要么是图片 URI</summary>
+    /// <summary>一条页面 + 一条导航项；图标要么是字体字形，要么是图片 URI。
+    /// <para><c>InNav=false</c>：页面可从标题栏/代码按 Tag 打开（有路由），但侧栏不出条目、也不出选中条
+    /// —— 任务中心属于这类「快捷页」，入口是标题栏按钮。</para></summary>
     private sealed record Entry(
         string Tag, string Title, Type Page, int Order,
-        string? Glyph = null, string? IconUri = null, bool Footer = false, bool Separator = false);
+        string? Glyph = null, string? IconUri = null, bool Footer = false, bool Separator = false,
+        bool InNav = true);
 
     // 顺序与图标沿用改造前 MainWindow.xaml 里的排布，一个不少
     private static readonly Entry[] Entries =
@@ -49,6 +54,7 @@ public sealed class BuiltinShellPlugin : PluginBase
         new("Download",    "下载",     typeof(DownloadPage),           30, "\uE90C"),
         new("Saves",       "存档",     typeof(SavesPage),              40, "\uEA90"),
         new("Friends",     "好友",     typeof(FriendsPage),            45, "\uEB91"),
+        new("Tasks",       "任务中心", typeof(TaskCenterPage),         55, "\uEC89", InNav: false),
         new("Lab",         "实验室",   typeof(LabPage),                60,
             IconUri: "ms-appx:///Assets/Brand/lab-nav.svg"),
         new("Projections", "投影管理", typeof(ProjectionManagerPage),  70,
@@ -69,13 +75,13 @@ public sealed class BuiltinShellPlugin : PluginBase
     /// </summary>
     internal sealed record PageDefinition(
         string Tag, string Title, Func<Control> CreatePage,
-        string? Glyph, string? IconUri, bool Footer, bool Separator);
+        string? Glyph, string? IconUri, bool Footer, bool Separator, bool InNav);
 
     internal static IReadOnlyList<PageDefinition> PageDefinitions { get; } =
         [.. Entries.Select(e => new PageDefinition(
             e.Tag, e.Title,
             () => (Control)Activator.CreateInstance(e.Page)!,
-            e.Glyph, e.IconUri, e.Footer, e.Separator))];
+            e.Glyph, e.IconUri, e.Footer, e.Separator, e.InNav))];
 
     public override Task InitializeAsync(IPluginContext context, CancellationToken ct = default)
     {
@@ -96,11 +102,12 @@ public sealed class BuiltinShellPlugin : PluginBase
                 ContributionKind.Page, PluginId, $"shell.page.{e.Tag}",
                 Title: e.Title, PageId: e.Tag, Order: e.Order, Payload: e.Page));
 
+            // 快捷页（InNav=false）仍登记 NavItem，但 Target="shortcut"：外壳据此建路由、却不放进侧栏。
             context.Contributions.Add(new Contribution(
                 ContributionKind.NavItem, PluginId, $"shell.nav.{e.Tag}",
                 Title: e.Title, PageId: e.Tag, Order: e.Order,
                 Glyph: e.Glyph, IconUri: e.IconUri,
-                Target: e.Footer ? "footer" : null));
+                Target: e.Footer ? "footer" : e.InNav ? null : "shortcut"));
         }
         return Task.CompletedTask;
     }

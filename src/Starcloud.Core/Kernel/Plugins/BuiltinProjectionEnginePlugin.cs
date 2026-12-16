@@ -3,6 +3,7 @@
 // 与 BuiltinProjectionPlugin（投影管理，管文件放哪个版本）分开注册：
 // 引擎是「文件里是什么」，管理是「文件放哪里」，两块可以各自替换。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
@@ -26,6 +27,7 @@ public sealed class BuiltinProjectionEnginePlugin(Func<LauncherSettings> setting
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IProjectionEngine)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = ["fs.read:minecraft"],
     };
 

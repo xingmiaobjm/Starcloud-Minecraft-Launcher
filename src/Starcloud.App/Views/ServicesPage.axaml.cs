@@ -54,7 +54,19 @@ public sealed class ServicesPageModel : INotifyPropertyChanged
     private string _status = "";
     public ObservableCollection<ServicesRow> Rows { get; } = [];
     public bool IsEmpty => Rows.Count == 0;
-    public string Status { get => _status; private set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasStatus)); } }
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            _status = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasStatus));
+            // 选择结果统一走左上角 Toast，不在设置页里留一行会挤动布局的文本。
+            if (!string.IsNullOrWhiteSpace(value))
+                Starcloud.App.Ui.Controls.Toast.Show(value);
+        }
+    }
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
 
     public void Reload(IKernel? kernel)
@@ -147,6 +159,7 @@ public sealed class ServicesPageModel : INotifyPropertyChanged
         "IProjectionLibrary" => "投影库",
         "ISkinLibrary" => "皮肤来源",
         "ISaveSync" => "存档同步",
+        "IJavaRuntimeProvider" => "Java 运行时",
         _ => contract.Name,
     };
 

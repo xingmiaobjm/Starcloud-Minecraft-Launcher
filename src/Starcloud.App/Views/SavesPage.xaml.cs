@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
+using Starcloud.App.Views.Shared;
 using Starcloud.Core.Services;
 using global::Stellaria.Controls.Controls;
 
@@ -21,6 +22,7 @@ public partial class SavesPage : UserControl
     public SavesPage()
     {
         AvaloniaXamlLoader.Load(this);
+        ModPackDropHandler.Attach(this);
         DataContext = _model;
         Loaded += async (_, _) =>
         {

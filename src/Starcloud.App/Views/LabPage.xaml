@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Starcloud.App.Views.LabPage" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
-    <Grid x:Name="LabRoot" Margin="24" MaxWidth="1280" ColumnDefinitions="180,16,*">
+    <Grid x:Name="LabRoot" Margin="24" MaxWidth="1280" ColumnDefinitions="180,24,*">
         <Border Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,12,0,0">
             <ListBox x:Name="ToolList" Classes="category-nav" Background="Transparent" SelectedIndex="0" SelectionChanged="Tool_SelectionChanged">
                 <ListBoxItem Tag="projection"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEA94;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="投影工坊" VerticalAlignment="Center"/></StackPanel></ListBoxItem>

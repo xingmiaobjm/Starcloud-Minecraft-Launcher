@@ -1,5 +1,5 @@
 // 外部插件目录：启动时扫描 plugins/unpacked 与 plugins/portable，
-// 把 .mclplug / .scplug 统一映射成内核插件并登记。
+// 把 .mclplug / .netplug / .scplug 统一映射成内核插件并登记。
 //
 // 登记只做「描述 + 工厂」，不自动启用；是否激活由统一启停状态决定。
 
@@ -28,7 +28,7 @@ public sealed record ExternalPluginCandidate(
 /// <summary>外部插件扫描 + 内核登记。</summary>
 public static class ExternalPluginCatalog
 {
-    /// <summary>扫描 plugins/unpacked（.mclplug）与 plugins/portable（.scplug）。</summary>
+    /// <summary>扫描 plugins/unpacked（.mclplug / .netplug）与 plugins/portable（.scplug）。</summary>
     public static IReadOnlyList<ExternalPluginCandidate> Scan(
         string pluginsRoot, string launcherVersion)
     {
@@ -51,6 +51,8 @@ public static class ExternalPluginCatalog
         {
             PluginOrigin.Scplug when candidate.PortableManifest is { } portable =>
                 _ => new PortablePluginAdapter(portable),
+            PluginOrigin.Dotnet when candidate.CodeManifest is { } manifest =>
+                _ => new Dotnet.DotnetPluginAdapter(manifest, candidate.Directory),
             _ when candidate.CodeManifest is { } manifest =>
                 _ => new ManifestPluginAdapter(host, manifest, candidate.Directory),
             _ => throw new InvalidOperationException($"外部插件 {candidate.Id} 缺少清单"),
@@ -94,11 +96,18 @@ public static class ExternalPluginCatalog
                     !string.Equals(Path.GetFileName(directory), manifest.Id, StringComparison.Ordinal))
                     errors.Add("目录名与插件 id 不一致");
 
+                // .netplug：入口必须落在包内且文件真实存在，否则只展示不可运行。
+                var isDotnet = Dotnet.DotnetPluginPackage.IsDotnet(manifest);
+                if (isDotnet && !Dotnet.DotnetPluginPackage.TryOpen(directory, manifest, out _, out var packageError))
+                    errors.Add(packageError ?? "dotnet 插件包不可用");
+
                 var trust = ExternalPluginAdapters.EvaluateTrust(manifest, directory);
-                var descriptor = ExternalPluginAdapters.ToDescriptor(manifest, trust);
+                var descriptor = isDotnet
+                    ? Dotnet.DotnetPluginPackage.ToDescriptor(manifest, trust)
+                    : ExternalPluginAdapters.ToDescriptor(manifest, trust);
                 output.Add(new ExternalPluginCandidate(
                     manifest.Id, manifest.Name, manifest.Version, directory,
-                    PluginOrigin.Mcplug, descriptor, manifest, null, trust,
+                    isDotnet ? PluginOrigin.Dotnet : PluginOrigin.Mcplug, descriptor, manifest, null, trust,
                     trust == PluginTrust.Verified,
                     errors.Count == 0 ? null : string.Join("；", errors)));
             }

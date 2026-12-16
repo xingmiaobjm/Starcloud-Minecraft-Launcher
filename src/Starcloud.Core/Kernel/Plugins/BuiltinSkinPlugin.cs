@@ -3,6 +3,7 @@
 // 皮肤文件放在启动器数据目录（LauncherPaths.SkinsDir），账户只记 skin_id；
 // 换实现（云皮肤库、共享目录）时只换注册，账户与预览代码不动。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Stellaria.Kernel.Plugins;
@@ -25,6 +26,7 @@ public sealed class BuiltinSkinPlugin(ISkinLibrary skins) : PluginBase
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ISkinLibrary)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = ["fs.read:app", "fs.write:app"],
     };
 

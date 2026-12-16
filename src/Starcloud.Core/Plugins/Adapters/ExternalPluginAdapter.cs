@@ -89,7 +89,7 @@ public static class ExternalPluginAdapters
     /// 领域 → 契约。仅限官方签名的领域在信任不足时直接跳过，
     /// 内核登记时还会再剔除一次（双保险）。
     /// </summary>
-    private static Type[] ResolveProvides(IEnumerable<string>? domains, PluginTrust trust)
+    internal static Type[] ResolveProvides(IEnumerable<string>? domains, PluginTrust trust)
     {
         var provides = new List<Type>();
         foreach (var id in domains ?? [])
@@ -102,7 +102,7 @@ public static class ExternalPluginAdapters
         return [.. provides];
     }
 
-    private static string NormalizeVersion(string? version) =>
+    internal static string NormalizeVersion(string? version) =>
         Starcloud.Stellaria.Kernel.PluginVersionRange.TryParse(version, out var parsed)
             ? $"{parsed.Major}.{Math.Max(parsed.Minor, 0)}.{Math.Max(parsed.Build, 0)}"
             : "1.0.0";

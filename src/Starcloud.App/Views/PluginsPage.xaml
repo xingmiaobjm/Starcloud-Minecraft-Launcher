@@ -640,18 +640,6 @@
 
                     <TextBlock Text="{Binding Warnings}" IsVisible="{Binding HasWarnings}" FontSize="11" TextWrapping="Wrap"
                                Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-
-                    <Border Classes="notice" Classes.error="{Binding IsError}" IsVisible="{Binding HasStatus}">
-                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12"/>
-                    </Border>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding RefreshFailed}"
-                                ToolTip.Tip="{Binding RefreshError}" Margin="0,2,0,0">
-                        <Ellipse Width="6" Height="6" Fill="#D92D20" VerticalAlignment="Center"/>
-                        <TextBlock Text="刷新失败，请重试" FontSize="12" VerticalAlignment="Center" Foreground="#D92D20"/>
-                        <Button Classes="quiet" Content="重试" Click="Refresh_Click" IsEnabled="{Binding CanInteract}"
-                                AutomationProperties.Name="重试刷新插件列表"/>
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
             <ProgressBar IsIndeterminate="True" Height="2" VerticalAlignment="Top" IsVisible="{Binding IsRefreshing}" IsHitTestVisible="False"/>
@@ -671,6 +659,8 @@
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="quiet" Click="ManageMarketSources_Click" IsEnabled="{Binding CanInteract}"
+                                    Content="管理仓库" AutomationProperties.Name="管理插件市场仓库" VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding MarketStatusText}" FontSize="11" VerticalAlignment="Center"
                                        Foreground="{DynamicResource AppSecondaryTextBrush}"/>
                             <Button Classes="iconGhost" Click="RefreshMarket_Click" IsEnabled="{Binding CanInteract}"
@@ -701,28 +691,25 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <TextBox Grid.Column="1" Classes="search" PlaceholderText="搜索云端插件" Text="{Binding MarketSearchText}"
-                                 IsEnabled="{Binding CanInteract}" AutomationProperties.Name="搜索插件市场"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <ComboBox Width="150" ItemsSource="{Binding MarketSourceOptions}"
+                                      SelectedItem="{Binding SelectedMarketSource, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanInteract}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="插件市场仓库">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="local:PluginsMarketSourceOption">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBox Classes="search" PlaceholderText="搜索云端插件" Text="{Binding MarketSearchText}"
+                                     IsEnabled="{Binding CanInteract}" AutomationProperties.Name="搜索插件市场"/>
+                        </StackPanel>
                     </Grid>
 
                     <Border Classes="notice">
                         <TextBlock Text="目录来自云端服务器；安装时仍会校验插件清单、完整性与签名。内置插件不会出现在市场中。"
                                    TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                    </Border>
-
-                    <Border Classes="notice" IsVisible="{Binding HasStatus}">
-                        <TextBlock Classes="statusText" Classes.error="{Binding IsError}" Text="{Binding Status}"
-                                   TextWrapping="Wrap" FontSize="12"/>
-                    </Border>
-
-                    <Border Classes="notice" IsVisible="{Binding HasMarketError}">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <Ellipse Width="6" Height="6" Fill="#D92D20" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding MarketError}" TextWrapping="Wrap" FontSize="12"
-                                       VerticalAlignment="Center" Foreground="#D92D20"/>
-                            <Button Grid.Column="2" Classes="quiet" Content="重试" Click="RefreshMarket_Click"
-                                    IsEnabled="{Binding CanInteract}" AutomationProperties.Name="重试加载插件市场"/>
-                        </Grid>
                     </Border>
 
                     <!-- 首次拉取目录：静态骨架，不做循环动画 -->
@@ -815,6 +802,10 @@
                                                                     </Border>
                                                                     <Border Classes="chip" IsVisible="{Binding ShowCommunityChip}">
                                                                         <TextBlock Classes="chipText" Text="社区"/>
+                                                                    </Border>
+                                                                    <Border Classes="chip" IsVisible="{Binding ShowSourceChip}">
+                                                                        <TextBlock Classes="chipText" Text="{Binding SourceName}"
+                                                                                   MaxWidth="110" TextTrimming="CharacterEllipsis"/>
                                                                     </Border>
                                                                     <Border Classes="chip" IsVisible="{Binding ShowVersionChip}">
                                                                         <TextBlock Classes="chipText" Text="{Binding VersionText}"/>

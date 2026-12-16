@@ -295,6 +295,15 @@ public sealed class InstallerService
             }
         }
 
+        // 官方日志配置（logging.client.file）：启动参数里的 ${path} 指向 assets/log_configs/<id>，
+        // 不下载的话 log4j 找不到配置文件，1.20+ 会直接不写日志。
+        if (TryGetLoggingClientFile(version.Logging, out var logId, out var logUrl, out var logSha1, out var logSize))
+        {
+            var logDir = Path.Combine(dotMc, "assets", "log_configs");
+            Directory.CreateDirectory(logDir);
+            files.Add((logUrl, Path.Combine(logDir, logId), logSha1, logSize));
+        }
+
         // 资源索引
         AssetIndexFile? assetIndex = null;
         string? assetIndexId = null;
@@ -404,6 +413,30 @@ public sealed class InstallerService
                 LauncherLog.Write("install", $"旧版资源复制失败：{name} → {ex.Message}");
             }
         }
+    }
+
+    /// <summary>解析 version json 的 logging.client.file（日志配置文件 id / url / sha1 / size）</summary>
+    internal static bool TryGetLoggingClientFile(JsonElement? logging,
+        out string id, out string url, out string? sha1, out long size)
+    {
+        id = "";
+        url = "";
+        sha1 = null;
+        size = 0;
+        if (logging is not { ValueKind: JsonValueKind.Object } log
+            || !log.TryGetProperty("client", out var client)
+            || client.ValueKind != JsonValueKind.Object
+            || !client.TryGetProperty("file", out var file)
+            || file.ValueKind != JsonValueKind.Object)
+            return false;
+        if (!file.TryGetProperty("id", out var idEl) || idEl.GetString() is not { Length: > 0 } rawId
+            || !file.TryGetProperty("url", out var urlEl) || urlEl.GetString() is not { Length: > 0 } rawUrl)
+            return false;
+        id = Path.GetFileName(rawId);
+        url = rawUrl;
+        if (file.TryGetProperty("sha1", out var shaEl)) sha1 = shaEl.GetString();
+        if (file.TryGetProperty("size", out var sizeEl) && sizeEl.TryGetInt64(out var parsed)) size = parsed;
+        return id.Length > 0;
     }
 
     /// <summary>解压 natives jar 中的本机库（.dll/.so/.dylib）到 natives 目录（受 extract.exclude 过滤）</summary>

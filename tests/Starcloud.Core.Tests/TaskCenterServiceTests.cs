@@ -1,4 +1,4 @@
-// 调度中心任务总线单元测试：登记去重 / 状态收尾 / 清除已完成 / 运行中计数
+// 任务中心任务总线单元测试：登记去重 / 状态收尾 / 清除已完成 / 运行中计数
 // 服务是进程内单例（UI 与 Core 共用同一份任务列表），因此每个用例先清空再断言。
 
 using Starcloud.Core.Services;
@@ -118,6 +118,28 @@ public class TaskCenterServiceTests
         tc.Complete(task);
 
         Assert.Single(NotificationCenter.Instance.Snapshot());
+    }
+
+    [Fact]
+    public void AggregateProgress_AveragesOnlyRunningDeterminateTasks()
+    {
+        var tc = Fresh();
+        var install = tc.Begin("安装 1.21.4");
+        tc.Update(install, 0.4);
+        var racing = tc.Begin("多源竞速下载");
+        tc.Update(racing, 0.8);
+        var unknown = tc.Begin("搜索 Java");   // 不确定进度（Progress = null）不参与聚合
+
+        Assert.Equal(0.6, tc.AggregateProgress!.Value, 6);
+
+        tc.Complete(install);
+        Assert.Equal(0.8, tc.AggregateProgress!.Value, 6);
+
+        tc.Complete(racing);
+        tc.Complete(unknown);
+
+        // 没有运行中的确定进度任务 → null（界面显示「—」，而不是编一个 0%）
+        Assert.Null(tc.AggregateProgress);
     }
 
     [Fact]

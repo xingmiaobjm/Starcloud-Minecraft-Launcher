@@ -1,7 +1,7 @@
 namespace Starcloud.Core.Services;
 
 /// <summary>
-/// 把批量安装/下载进度同时写入调度中心与调用方进度回调。
+/// 把批量安装/下载进度同时写入任务中心与调用方进度回调。
 /// 仅当任务仍在运行时更新，避免安装完成后的迟到回调覆盖结果文本。
 /// </summary>
 public sealed class TaskCenterProgress(AppTask task, IProgress<BatchProgress>? inner = null)

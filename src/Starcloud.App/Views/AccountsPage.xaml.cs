@@ -53,7 +53,13 @@ public partial class AccountsPage : UserControl
         catch (Exception) { }
     }
 
-    public Task RefreshAsync() => _model.RefreshAsync();
+    public async Task RefreshAsync()
+    {
+        await _model.RefreshAsync();
+        if (string.IsNullOrWhiteSpace(_model.ErrorText)) return;
+        if (await ErrorDialog.ShowForAsync(this, "读取账户失败", _model.ErrorText!))
+            await RefreshAsync();
+    }
 
     public void NavigateToAddAccount(string kind = "microsoft")
     {
@@ -75,7 +81,7 @@ public partial class AccountsPage : UserControl
     private async void ReturnToList(string? status)
     {
         _host.Content = _list;
-        if (status is not null) Toast.Show(this, status, ToastKind.Success);
+        if (status is not null) Toast.Show(status);
         await RefreshAsync();
     }
 
@@ -92,7 +98,7 @@ public partial class AccountsPage : UserControl
         if (sender is not Button { Tag: string uuid } button) return;
         button.IsEnabled = false;
         try { await StarcloudAccountWorkspaceViewModel.SetDefaultAsync(uuid); await RefreshAsync(); }
-        catch (Exception ex) { _model.ErrorText = ex.Message; }
+        catch (Exception ex) { _model.ErrorText = ex.Message; Toast.Show(ex.Message, ToastKind.Error); }
         finally { button.IsEnabled = true; }
     }
 
@@ -164,7 +170,7 @@ public partial class AccountsPage : UserControl
 
             var session = await LauncherUi.Accounts.PollStarcloudDeviceLoginAsync(ticket, cancellation.Token);
             Find<Grid>("ScLoginDialog").IsVisible = false;
-            Toast.Show(this, $"已登录 Starcloud ID：{session.DisplayName}", ToastKind.Success);
+            Toast.Show($"已登录 Starcloud ID：{session.DisplayName}");
             await RefreshAsync();
         }
         catch (OperationCanceledException)
@@ -239,9 +245,9 @@ public partial class AccountsPage : UserControl
         try
         {
             LauncherUi.Accounts.LogoutStarcloud();
-            Toast.Show(this, "已退出 Starcloud ID。", ToastKind.Info);
+            Toast.Show("已退出 Starcloud ID。");
             await RefreshAsync();
         }
-        catch (Exception ex) { _model.ErrorText = $"退出登录失败：{ex.Message}"; }
+        catch (Exception ex) { _model.ErrorText = $"退出登录失败：{ex.Message}"; Toast.Show($"退出登录失败：{ex.Message}", ToastKind.Error); }
     }
 }

@@ -4,6 +4,7 @@
 // 需要真正运行的宿主（桌面 App）自己再 StartAsync。
 
 using Starcloud.Core.Services;
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
 
 namespace Starcloud.Stellaria.Kernel;
@@ -47,13 +48,18 @@ public static class KernelComposition
                         || options.Platform.StartsWith("macos", StringComparison.OrdinalIgnoreCase)
                         || options.Platform.StartsWith("osx", StringComparison.OrdinalIgnoreCase);
 
+        // 启动器契约插件：所有启动器插件的前置依赖，最先登记。
+        kernel.Register(LauncherContractsPlugin.Descriptor, _ => new LauncherContractsPlugin());
+
         if (options.IncludeDesktopHost && isDesktop)
             kernel.Register(Plugins.BuiltinHostPlugin.Descriptor, _ => new Plugins.BuiltinHostPlugin());
 
         kernel.Register(Plugins.BuiltinDownloadPlugin.Descriptor, _ => new Plugins.BuiltinDownloadPlugin(settings));
         kernel.Register(Plugins.BuiltinLoaderDetectionPlugin.Descriptor, _ => new Plugins.BuiltinLoaderDetectionPlugin());
         kernel.Register(Plugins.BuiltinVersionInstallPlugin.Descriptor, _ => new Plugins.BuiltinVersionInstallPlugin(settings));
+        kernel.Register(Plugins.BuiltinJavaRuntimePlugin.Descriptor, _ => new Plugins.BuiltinJavaRuntimePlugin());
         kernel.Register(Plugins.BuiltinLaunchProcessPlugin.Descriptor, _ => new Plugins.BuiltinLaunchProcessPlugin());
+        kernel.Register(Plugins.BuiltinSidecarLaunchPlugin.Descriptor, _ => new Plugins.BuiltinSidecarLaunchPlugin(settings));
         kernel.Register(Plugins.BuiltinVersionPlugin.Descriptor, _ => new Plugins.BuiltinVersionPlugin());
         kernel.Register(Plugins.BuiltinTranslatePlugin.Descriptor, _ => new Plugins.BuiltinTranslatePlugin());
         kernel.Register(Plugins.BuiltinIconCachePlugin.Descriptor, _ => new Plugins.BuiltinIconCachePlugin(settings));

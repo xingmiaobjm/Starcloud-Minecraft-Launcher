@@ -6,6 +6,7 @@
 // 替换成 PCL/HMCL 语义后端或外部协议后端时，协调器一行都不用改。
 
 using System.Text.Json;
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
@@ -29,6 +30,7 @@ public sealed class BuiltinLaunchProcessPlugin : PluginBase
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IGameLaunchBackend)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Requires = new Dictionary<string, string> { ["host.process"] = "^1.0" },
         Platforms = ["windows", "linux", "macos"],
         Permissions = ["process.spawn", "fs.read:minecraft", "fs.write:minecraft"],
@@ -38,8 +40,9 @@ public sealed class BuiltinLaunchProcessPlugin : PluginBase
     {
         base.InitializeAsync(context, ct);
         var download = context.Kernel.Get<DownloadService>();
+        var java = new JavaService(download, () => JavaService.ResolveProvider(context.Kernel));
         var installer = new InstallerService(download);
-        var launcher = new GameLauncher(installer, new JavaService(download));
+        var launcher = new GameLauncher(installer, java);
         context.Services.Add<IGameLaunchBackend>(new ProcessBackend(launcher, installer));
         return Task.CompletedTask;
     }

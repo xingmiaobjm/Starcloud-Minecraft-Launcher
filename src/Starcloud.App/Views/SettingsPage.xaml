@@ -11,13 +11,12 @@
         <Style Selector="ListBox.wallpapers ListBoxItem"><Setter Property="Padding" Value="2"/><Setter Property="Margin" Value="0,0,3,0"/><Setter Property="CornerRadius" Value="5"/></Style>
         <Style Selector="ListBox.wallpapers ListBoxItem:selected"><Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/><Setter Property="BorderThickness" Value="2"/></Style>
     </UserControl.Styles>
-    <Grid Margin="24" MaxWidth="1280" ColumnDefinitions="180,16,*" RowDefinitions="Auto,*">
+    <Grid Margin="24" MaxWidth="1280" ColumnDefinitions="180,24,*" RowDefinitions="Auto,*">
         <Grid.Transitions>
             <Transitions>
                 <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
             </Transitions>
         </Grid.Transitions>
-        <TextBlock x:Name="SettingsError" Grid.ColumnSpan="3" IsVisible="False" Foreground="#BD392E" TextWrapping="Wrap" Margin="0,0,0,8"/>
         <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,12,0,0">
             <ListBox x:Name="CategoryList" Classes="categories category-nav" SelectedIndex="0" SelectionChanged="Category_SelectionChanged" Background="Transparent">
                 <ListBoxItem Tag="General"><StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="&#xEC04;" FontFamily="{StaticResource ScIconFont}" VerticalAlignment="Center"/><TextBlock Text="通用"/></StackPanel></ListBoxItem>
@@ -79,6 +78,8 @@
                     <Border Classes="settingsCard"><StackPanel Spacing="12">
                         <StackPanel Classes="heading"><Border Classes="spine"/><TextBlock Text="启动参数" Classes="sectionTitle"/></StackPanel>
                         <ToggleSwitch x:Name="BuiltinJvmToggle" Content="使用内置 JVM 优化参数"/><TextBlock Text="额外 JVM 参数（每行一项）" Classes="hint"/><TextBox x:Name="JvmArgsBox" AcceptsReturn="True" MinHeight="90" TextWrapping="Wrap"/>
+                        <TextBlock Text="启动后端（边车插件）——安装带 contributes.sidecar 的插件后可在此选用，需重启启动器生效" Classes="hint"/><ComboBox x:Name="SidecarCombo" MinWidth="280"/>
+                        <TextBlock Text="边车额外参数（每行一项，追加在插件声明的参数之后）" Classes="hint"/><TextBox x:Name="SidecarArgsBox" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap"/>
                     </StackPanel></Border>
                 </StackPanel>
                 <StackPanel x:Name="SectionJava" Spacing="16" IsVisible="False">

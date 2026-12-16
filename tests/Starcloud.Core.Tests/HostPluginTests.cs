@@ -1,6 +1,7 @@
 // 宿主能力插件：桌面实现提供文件/进程/外壳，且必须最先激活；平台不符直接拒绝。
 
 using System.Collections.Generic;
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
@@ -29,6 +30,7 @@ public class HostPluginTests
                 ["host.fs"] = typeof(IHostFileSystem),
             },
         });
+        kernel.Register(LauncherContractsPlugin.Descriptor, _ => new LauncherContractsPlugin());
         kernel.Register(BuiltinHostPlugin.Descriptor, _ => new BuiltinHostPlugin());
         kernel.Register(new PluginDescriptor
         {

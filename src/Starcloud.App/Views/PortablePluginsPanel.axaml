@@ -97,11 +97,5 @@
 
         <TextBlock Text="还没有安装跨端插件。点“安装跨端插件…”选择 .scplug（也兼容 .hmplug / .mclplug）。"
                    IsVisible="{Binding IsEmpty}" FontSize="12" Classes="secondary" TextWrapping="Wrap"/>
-        <Border Background="{DynamicResource AppAccentSubtleBrush}" CornerRadius="8" Padding="10" IsVisible="{Binding HasStatus}">
-            <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap"/>
-        </Border>
-        <Border Background="#FFFFE9E4" CornerRadius="8" Padding="10" IsVisible="{Binding HasError}">
-            <TextBlock Text="{Binding Error}" FontSize="12" TextWrapping="Wrap" Foreground="#9B2618"/>
-        </Border>
     </StackPanel>
 </UserControl>

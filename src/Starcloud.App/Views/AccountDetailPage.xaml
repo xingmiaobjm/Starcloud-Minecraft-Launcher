@@ -62,9 +62,9 @@
             <Button Grid.Column="3" x:Name="SetDefaultBtn" Content="{Binding DefaultActionText}" VerticalAlignment="Center" Click="SetDefault_Click"/>
         </Grid>
         <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
-            <Border x:Name="ErrorPanel" IsVisible="False" Background="#FFFFE9E4" CornerRadius="9" Padding="12"><TextBlock x:Name="ErrorText" Foreground="#9B2618" TextWrapping="Wrap"/></Border>
+            <Border IsVisible="False"/>
         </StackPanel>
-        <Grid Grid.Row="3" ColumnDefinitions="180,16,*">
+        <Grid Grid.Row="3" ColumnDefinitions="180,24,*">
             <Border Classes="card navPanel" Padding="8" CornerRadius="8" VerticalAlignment="Top">
                 <ListBox x:Name="SectionList" Classes="category-nav" SelectionChanged="Section_SelectionChanged" Background="Transparent" BorderThickness="0">
                     <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEAA3;" FontSize="14" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="形象与皮肤"/></StackPanel></ListBoxItem>

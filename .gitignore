@@ -32,6 +32,11 @@ TestResults/
 publish/
 AppBundle/
 wwwroot/
+/build/
+/releases/
+
+# 设计工具缓存
+.impeccable/
 
 # 文档目录（已移出版本库，保留本地文件）
 docs/

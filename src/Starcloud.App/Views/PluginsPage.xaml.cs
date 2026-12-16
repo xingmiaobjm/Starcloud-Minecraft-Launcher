@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Starcloud.App.Services;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Plugins;
 using Starcloud.Stellaria.Kernel;
@@ -24,7 +25,8 @@ public partial class PluginsPage : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         _followSharedBinding = followSharedBinding;
-        Model = new(backend); DataContext = Model;
+        Model = new(backend, new HttpPluginMarketSource(), followSharedBinding ? AppServices.Instance.SettingsStore : null);
+        DataContext = Model;
         AttachedToVisualTree += Page_Attached;
         DetachedFromVisualTree += Page_Detached;
     }
@@ -63,7 +65,7 @@ public partial class PluginsPage : UserControl
         { Model = new(CreateDefaultBackend()); DataContext = Model; }
         Subscribe();
         if (_followSharedBinding) PluginsPageRuntimeBinding.Changed += Binding_Changed;
-        await Model.RefreshAsync();
+        await RefreshWithRetryAsync();
     }
     private void Page_Detached(object? sender, VisualTreeAttachmentEventArgs e)
     {
@@ -95,7 +97,30 @@ public partial class PluginsPage : UserControl
         await Model.RunAsync(action);
         if (_followSharedBinding && !ReferenceEquals(Model.Backend.Runtime, PluginsPageRuntimeBinding.Current)) Binding_Changed();
     }
-    private async void Refresh_Click(object? sender, RoutedEventArgs e) => await Model.RefreshAsync();
+    private async void Refresh_Click(object? sender, RoutedEventArgs e) => await RefreshWithRetryAsync();
+
+    /// <summary>读取插件列表失败时弹模态错误框，用户点「重试」就地重跑，不再在页面里留一条红色横幅。</summary>
+    private async Task RefreshWithRetryAsync()
+    {
+        await Model.RefreshAsync();
+        if (!Model.RefreshFailed) return;
+        if (await ErrorDialog.ShowForAsync(this, "读取插件列表失败", Model.RefreshError))
+            await RefreshWithRetryAsync();
+    }
+
+    /// <summary>插件市场拉取失败同样走模态重试。</summary>
+    private async Task LoadMarketWithRetryAsync()
+    {
+        await Model.LoadMarketAsync();
+        await PromptMarketRetryAsync();
+    }
+
+    private async Task PromptMarketRetryAsync()
+    {
+        if (!Model.HasMarketError) return;
+        if (await ErrorDialog.ShowForAsync(this, "插件市场加载失败", Model.MarketError))
+            await LoadMarketWithRetryAsync();
+    }
     private async void Install_Click(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         var window = OwnerWindow();
@@ -106,7 +131,7 @@ public partial class PluginsPage : UserControl
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Starcloud 插件包") { Patterns = ["*.mclplug", "*.scplug", "*.hmplug", "*.zip"] },
+                new FilePickerFileType("Starcloud 插件包") { Patterns = ["*.mclplug", "*.netplug", "*.scplug", "*.hmplug", "*.zip"] },
             ],
         });
         if (files.Count == 0) return null;
@@ -136,9 +161,13 @@ public partial class PluginsPage : UserControl
             var permissions = plugin.Candidate?.CodeManifest is { } manifest
                 ? PluginsPageInstalled.DescribePermissions(manifest)
                 : plugin.PermissionsText;
+            // .netplug 会在启动器进程里执行本机代码，风险说明必须比脚本插件更直白。
+            var nativeCode = plugin.Candidate?.Origin == PluginOrigin.Dotnet
+                ? "\n\n这是 .NET 程序集插件：启用后其代码将在启动器进程内执行，请只安装你信任来源的插件包。"
+                : "";
             var changed = await Model.Backend.SetEnabledAsync(plugin, enabled, () => ConfirmAsync(
                 $"加载第三方插件「{plugin.Name}」？",
-                $"该插件由第三方独立开发，启动器本体不对插件内容、合法性负责。\n\n声明的权限：{permissions}\n\n插件无权修改游戏认证、UUID 与登录校验逻辑。确定启用吗？",
+                $"该插件由第三方独立开发，启动器本体不对插件内容、合法性负责。\n\n声明的权限：{permissions}{nativeCode}\n\n插件无权修改游戏认证、UUID 与登录校验逻辑。确定启用吗？",
                 "我已知晓风险，启用"));
             return changed ? enabled ? $"插件已启用：{plugin.Name}" : $"插件已停用：{plugin.Name}" : null;
         });
@@ -152,8 +181,20 @@ public partial class PluginsPage : UserControl
         if (ItemFrom(sender) is { } item) Model.OpenDetail(item);
     }
     private void CloseDetail_Click(object? sender, RoutedEventArgs e) => Model.CloseDetail();
-    private async void OpenMarket_Click(object? sender, RoutedEventArgs e) => await Model.OpenMarketAsync();
-    private async void RefreshMarket_Click(object? sender, RoutedEventArgs e) => await Model.LoadMarketAsync();
+    private async void OpenMarket_Click(object? sender, RoutedEventArgs e)
+    {
+        await Model.OpenMarketAsync();
+        await PromptMarketRetryAsync();
+    }
+    private async void RefreshMarket_Click(object? sender, RoutedEventArgs e) => await LoadMarketWithRetryAsync();
+    private async void ManageMarketSources_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var current = await Model.ReadMarketSourcesAsync();
+        var edited = await MarketSourcesDialog.ShowAsync(owner, current);
+        if (edited is null) return;
+        await Model.SaveMarketSourcesAsync(edited);
+    }
     private void CloseMarket_Click(object? sender, RoutedEventArgs e) => Model.CloseMarket();
     private void Scope_Click(object? sender, RoutedEventArgs e)
     {

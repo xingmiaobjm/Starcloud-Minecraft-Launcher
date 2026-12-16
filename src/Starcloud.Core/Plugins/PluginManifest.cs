@@ -51,8 +51,16 @@ public sealed class PluginManifest
     /// <summary>兼容的启动器版本区间（取代 1.x 的 compatibility.minLauncherVersion）</summary>
     [JsonPropertyName("engines")] public PluginEngines? Engines { get; init; }
 
-    /// <summary>入口运行时：js / wasm / py；缺省按入口文件推断</summary>
+    /// <summary>入口运行时：js / wasm / py / dotnet；缺省按入口文件推断</summary>
     [JsonPropertyName("runtime")] public string? Runtime { get; init; }
+
+    /// <summary>
+    /// 入口程序集（仅 <c>runtime: "dotnet"</c>）：包内 DLL 相对路径 + 实现 <c>IPlugin</c> 的类型全名。
+    /// </summary>
+    [JsonPropertyName("entry")] public PluginEntry? Entry { get; init; }
+
+    /// <summary>支持的平台（windows / linux / macos，可带架构段）；空 = 不限。</summary>
+    [JsonPropertyName("platforms")] public string[] Platforms { get; init; } = [];
 
     /// <summary>插件间依赖：插件 id → 版本区间</summary>
     [JsonPropertyName("dependencies")]
@@ -163,8 +171,22 @@ public sealed class PluginManifest
             errors.Add($"需要启动器 {Compatibility.MinLauncherVersion} 及以上（当前 {launcherVersion}）");
         }
 
-        if (!string.IsNullOrWhiteSpace(Runtime) && Runtime is not ("js" or "wasm" or "py"))
-            errors.Add($"未知 runtime：{Runtime}（可选 js / wasm / py）");
+        if (!string.IsNullOrWhiteSpace(Runtime) && Runtime is not ("js" or "wasm" or "py" or "dotnet"))
+            errors.Add($"未知 runtime：{Runtime}（可选 js / wasm / py / dotnet）");
+
+        if (string.Equals(Runtime, "dotnet", StringComparison.Ordinal))
+        {
+            // 程序集插件会执行本机代码：入口必须明确落在包内，且声明兼容的启动器版本。
+            if (string.IsNullOrWhiteSpace(Entry?.Assembly))
+                errors.Add("dotnet 插件的入口缺失：entry.assembly");
+            else if (!IsSafeRelativePath(Entry!.Assembly) ||
+                     !Entry.Assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                errors.Add($"entry.assembly 必须是包内 .dll 相对路径：{Entry.Assembly}");
+            if (string.IsNullOrWhiteSpace(Entry?.Type))
+                errors.Add("dotnet 插件的入口缺失：entry.type");
+            if (string.IsNullOrWhiteSpace(Engines?.Starcloud))
+                errors.Add("dotnet 插件必须在 engines.starcloud 声明兼容的启动器版本区间");
+        }
 
         if (!PluginPermissions.TryParseAll(Permissions.Concat(OptionalPermissions),
                 out _, out var permissionErrors))
@@ -231,7 +253,27 @@ public sealed class PluginManifest
         }
         if (c.Settings is not null)
             ValidateViewPath(c.Settings.Schema, "contributes.settings.schema", errors);
+        if (c.Sidecar is not null)
+        {
+            var s = c.Sidecar;
+            if (!IsValidSidecarId(s.Id))
+                errors.Add($"contributes.sidecar.id 非法：{s.Id}（小写字母开头，只含 a-z/0-9/._-，≤32 字符）");
+            if (string.IsNullOrWhiteSpace(s.Name)) errors.Add("contributes.sidecar 缺少 name");
+            if (string.IsNullOrWhiteSpace(s.Command)) errors.Add("contributes.sidecar 缺少 command");
+            else if (!IsSafeRelativePath(s.Command))
+                errors.Add($"contributes.sidecar.command 必须是包内相对路径：{s.Command}");
+            if (string.IsNullOrWhiteSpace(s.Protocol)) errors.Add("contributes.sidecar 缺少 protocol");
+            else if (s.Protocol != "starcloud.launch.v1")
+                errors.Add($"contributes.sidecar.protocol 不支持：{s.Protocol}（只支持 starcloud.launch.v1）");
+            if (!Permissions.Contains(PluginPermissions.GameLaunch) && !Permissions.Contains("game:launch"))
+                errors.Add("contributes.sidecar 需要权限 launcher:game_launch（1.x）或 game:launch（2.x）");
+        }
     }
+
+    /// <summary>边车后端 id：小写字母开头，只含 a-z/0-9/._-，≤32 字符</summary>
+    public static bool IsValidSidecarId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= 32 &&
+        System.Text.RegularExpressions.Regex.IsMatch(id, @"^[a-z][a-z0-9._-]*$");
 
     private static void ValidateViewPath(string? path, string field, List<string> errors)
     {
@@ -320,6 +362,13 @@ public sealed class PluginEngines
     [JsonPropertyName("starcloud")] public string? Starcloud { get; init; }
 }
 
+/// <summary>dotnet 插件入口：包内程序集 + 实现 IPlugin 的类型全名</summary>
+public sealed class PluginEntry
+{
+    [JsonPropertyName("assembly")] public string Assembly { get; init; } = "";
+    [JsonPropertyName("type")] public string Type { get; init; } = "";
+}
+
 /// <summary>2.0 声明式扩展点（规范 2.0 §6.2 / §7）</summary>
 public sealed class PluginContributes
 {
@@ -330,6 +379,18 @@ public sealed class PluginContributes
     [JsonPropertyName("navItems")] public PluginNavRef[] NavItems { get; init; } = [];
     [JsonPropertyName("contextMenu")] public PluginMenuRef[] ContextMenu { get; init; } = [];
     [JsonPropertyName("settings")] public PluginSettingsRef? Settings { get; init; }
+    [JsonPropertyName("sidecar")] public PluginSidecarRef? Sidecar { get; init; }
+}
+
+/// <summary>边车启动后端声明（设计：Phase 4）：协议侧由插件包自带的可执行文件/ jar 实现</summary>
+public sealed class PluginSidecarRef
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "";
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("command")] public string Command { get; init; } = "";
+    [JsonPropertyName("args")] public string[] Args { get; init; } = [];
+    /// <summary>握手协议：starcloud.launch.v1</summary>
+    [JsonPropertyName("protocol")] public string Protocol { get; init; } = "starcloud.launch.v1";
 }
 
 /// <summary>指向包内声明式视图文件的扩展点条目</summary>

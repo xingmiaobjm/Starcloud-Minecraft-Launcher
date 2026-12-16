@@ -38,7 +38,8 @@ internal sealed class AppBootstrap(AppServices services)
                 try
                 {
                     services.Installer = new InstallerService(services.Download);
-                    services.Java = new JavaService(services.Download);
+                    services.Java = new JavaService(services.Download,
+                        () => JavaService.ResolveProvider(services.Kernel));
                     services.Launcher = new GameLauncher(services.Installer, services.Java);
                     services.LaunchAccount = new LaunchAccountService(services.Accounts, () => services.Settings);
                     services.Preflight = new LaunchPreflightService(services.Installer, services.Download, services.Manifest);

@@ -29,7 +29,13 @@ public sealed class PortablePluginsModel : ObservableObject
     public string Status
     {
         get => _status;
-        private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(HasStatus)); }
+        private set
+        {
+            if (!SetProperty(ref _status, value)) return;
+            OnPropertyChanged(nameof(HasStatus));
+            // 提示统一走框架层 Toast，不再在页面里占一条横幅。
+            if (value.Length > 0) Starcloud.App.Ui.Controls.Toast.Show(value);
+        }
     }
     public bool HasStatus => Status.Length > 0;
 
@@ -37,7 +43,12 @@ public sealed class PortablePluginsModel : ObservableObject
     public string Error
     {
         get => _error;
-        private set { if (SetProperty(ref _error, value)) OnPropertyChanged(nameof(HasError)); }
+        private set
+        {
+            if (!SetProperty(ref _error, value)) return;
+            OnPropertyChanged(nameof(HasError));
+            if (value.Length > 0) Starcloud.App.Ui.Controls.Toast.Show(value, Starcloud.App.Ui.Controls.ToastKind.Error);
+        }
     }
     public bool HasError => Error.Length > 0;
 

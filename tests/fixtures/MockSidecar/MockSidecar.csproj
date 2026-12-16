@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    边车协议测试桩：独立可执行进程（不引用宿主任何工程），实现 starcloud.launch.v1 行协议。
+    被 SidecarProtocolTests 直接以 `dotnet exec` 启动，也被 SidecarBackendTests 当作插件包内
+    command 复制进临时插件目录，走真实的 SidecarClient / SidecarLaunchBackend 生产路径。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MockSidecar</AssemblyName>
+    <RootNamespace>MockSidecar</RootNamespace>
+  </PropertyGroup>
+
+</Project>

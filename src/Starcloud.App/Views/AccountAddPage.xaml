@@ -6,8 +6,8 @@
     </UserControl.Styles>
     <Grid Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,*">
         <Button Click="Back_Click" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Padding="8,4" Margin="-8,0,0,16"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="&#xE908;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/><TextBlock Text="返回账户列表"/></StackPanel></Button>
-        <Border Grid.Row="1" x:Name="ErrorPanel" IsVisible="False" Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,16"><TextBlock x:Name="ErrorText" Foreground="#9B2618" TextWrapping="Wrap"/></Border>
-        <Grid Grid.Row="2" ColumnDefinitions="200,16,*">
+        <Border Grid.Row="1" IsVisible="False"/>
+        <Grid Grid.Row="2" ColumnDefinitions="200,24,*">
             <Border Classes="form" Background="{DynamicResource AppPaneBackgroundBrush}" Padding="8" CornerRadius="8" VerticalAlignment="Top">
                 <ListBox x:Name="KindList" Classes="category-nav" SelectionChanged="Kind_SelectionChanged" Background="Transparent" BorderThickness="0">
                     <ListBoxItem Tag="microsoft"><StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Text="&#xEB8F;" FontFamily="{DynamicResource ScIconFont}"/><TextBlock Text="微软账户"/></StackPanel></ListBoxItem>

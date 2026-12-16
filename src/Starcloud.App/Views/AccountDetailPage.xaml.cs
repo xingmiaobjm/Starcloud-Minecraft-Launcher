@@ -68,12 +68,11 @@ public partial class AccountDetailPage : UserControl
     private T Find<T>(string name) where T : Control => this.FindControl<T>(name)!;
     private void Error(string? text)
     {
-        Find<TextBlock>("ErrorText").Text = text;
-        Find<Border>("ErrorPanel").IsVisible = !string.IsNullOrWhiteSpace(text);
+        if (!string.IsNullOrWhiteSpace(text)) Status(text, ToastKind.Error);
     }
     // 操作结果统一走框架层提示条（左对齐、从左滑入），不再在页面里占一条会挤压布局的横幅。
-    private void Status(string text, ToastKind kind = ToastKind.Success, TimeSpan? duration = null) =>
-        Toast.Show(this, text, kind, duration);
+    private void Status(string text, ToastKind kind = ToastKind.Normal, TimeSpan? duration = null) =>
+        Toast.Show(text, kind, duration);
     private void SetBusy(bool value)
     {
         _busy = value;
@@ -509,7 +508,7 @@ public partial class AccountDetailPage : UserControl
             var skins = await service.ListAsync(server, token);
             if (skins.Count == 0)
             {
-                Status("皮肤站衣柜是空的：先在皮肤站上传一张皮肤，再回来选择", ToastKind.Info);
+                Status("皮肤站衣柜是空的：先在皮肤站上传一张皮肤，再回来选择");
                 return;
             }
 

@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
+using Starcloud.App.Ui.Controls;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views;
 using Starcloud.App.Views.Controls;
@@ -43,15 +44,24 @@ public sealed class AccountReferenceParitySmokeTests
     public void Add_page_validates_missing_credentials_without_starting_authentication()
     {
         var page = new AccountAddPage("external");
-        Assert.True(page.FindControl<Border>("ExternalPanel")!.IsVisible);
-        Assert.False(page.FindControl<Border>("MsPanel")!.IsVisible);
-        page.FindControl<Button>("ExtLoginBtn")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.True(page.FindControl<Border>("ErrorPanel")!.IsVisible);
-        Assert.Contains("请填写", page.FindControl<TextBlock>("ErrorText")!.Text);
-        Assert.True(page.FindControl<Button>("ExtLoginBtn")!.IsEnabled);
-        page.FindControl<ListBox>("KindList")!.SelectedIndex = 2;
-        page.FindControl<Button>("OfflineAddBtn")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Contains("3–16", page.FindControl<TextBlock>("ErrorText")!.Text);
+        var window = new Window { Width = 1200, Height = 900, Content = page };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Assert.True(page.FindControl<Border>("ExternalPanel")!.IsVisible);
+            Assert.False(page.FindControl<Border>("MsPanel")!.IsVisible);
+            // 页面内不再有错误横幅：校验失败统一走左上角 Toast。
+            Assert.Null(page.FindControl<Border>("ErrorPanel"));
+            page.FindControl<Button>("ExtLoginBtn")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(ToastKind.Error, Toast.LastKind);
+            Assert.Contains("请填写", Toast.LastMessage);
+            Assert.True(page.FindControl<Button>("ExtLoginBtn")!.IsEnabled);
+            page.FindControl<ListBox>("KindList")!.SelectedIndex = 2;
+            page.FindControl<Button>("OfflineAddBtn")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains("3–16", Toast.LastMessage);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -67,7 +77,8 @@ public sealed class AccountReferenceParitySmokeTests
         {
             window.Show();
             await WaitForAsync(() => page.FindControl<Skin3DView>("PlayerPreview")?.Skin is not null);
-            Assert.False(page.FindControl<Border>("ErrorPanel")!.IsVisible);
+            // 页面内不再有错误横幅（错误统一走 Toast），这里守住「横幅不得回归」。
+            Assert.Null(page.FindControl<Border>("ErrorPanel"));
             // 「我的皮肤」卡片必须接受文件拖入（PNG 导入）。
             Assert.True(DragDrop.GetAllowDrop(page.FindControl<Border>("MySkinDropZone")!));
             var defaults = page.FindControl<ListBox>("DefaultSkinList")!;

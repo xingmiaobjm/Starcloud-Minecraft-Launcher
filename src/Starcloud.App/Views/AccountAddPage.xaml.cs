@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
+using Starcloud.App.Ui.Controls;
 using Starcloud.App.ViewModels;
 using Starcloud.Core.Services;
 
@@ -33,8 +34,7 @@ public partial class AccountAddPage : UserControl
     private T Find<T>(string name) where T : Control => this.FindControl<T>(name)!;
     private void Error(string? message)
     {
-        Find<TextBlock>("ErrorText").Text = message;
-        Find<Border>("ErrorPanel").IsVisible = !string.IsNullOrWhiteSpace(message);
+        if (!string.IsNullOrWhiteSpace(message)) Toast.Show(message, ToastKind.Error);
     }
     private void SetBusy(bool busy)
     {

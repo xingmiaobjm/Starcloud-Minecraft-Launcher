@@ -16,9 +16,7 @@
             </Transitions>
         </ContentControl.Transitions>
         <Grid x:Name="AccountListContent" Margin="24" MaxWidth="1280" RowDefinitions="Auto,Auto,*" RowSpacing="16">
-            <StackPanel Spacing="8">
-                <Border Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="9" Padding="12" IsVisible="{Binding HasError}"><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding ErrorText}" Foreground="#9B2618" TextWrapping="Wrap"/><Button Grid.Column="1" Content="重试" Click="Refresh_Click" Margin="12,0,0,0"/></Grid></Border>
-            </StackPanel>
+            <StackPanel Spacing="8"/>
             <Border Grid.Row="1" x:Name="StarcloudIdCard" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="20">
                 <Grid>
                     <Grid x:Name="ScLoginPanel" ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding !IsStarcloudLoggedIn}">

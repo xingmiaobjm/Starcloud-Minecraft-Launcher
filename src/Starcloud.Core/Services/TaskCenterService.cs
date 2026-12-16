@@ -1,11 +1,11 @@
-// 调度中心：全局任务总线。下载（聚合速度）/ 游戏启动 / Java 搜索等长任务在此登记，
-// UI（主窗口悬浮面板）订阅 Changed 定时快照刷新。线程安全；任务列表保留最近 60 条。
+// 任务中心：全局任务总线。下载（聚合速度）/ 游戏启动 / Java 搜索等长任务在此登记，
+// UI（任务中心页面）订阅 Changed 定时快照刷新。线程安全；任务列表保留最近 60 条。
 
 using System.Collections.ObjectModel;
 
 namespace Starcloud.Core.Services;
 
-/// <summary>调度中心任务状态</summary>
+/// <summary>任务中心任务状态</summary>
 public enum AppTaskState
 {
     Running,
@@ -17,7 +17,7 @@ public enum AppTaskState
 /// <summary>竞速下载的单源贡献（TotalBytes 预留：竞速分片无每源预期总量，显示为贡献占比）</summary>
 public sealed record AppTaskMirror(string Name, long Bytes, long? TotalBytes);
 
-/// <summary>调度中心的一条任务（进度 null = 不确定进度；Detail 为速度或阶段文本）</summary>
+/// <summary>任务中心的一条任务（进度 null = 不确定进度；Detail 为速度或阶段文本）</summary>
 public sealed class AppTask
 {
     public string Id { get; } = Guid.NewGuid().ToString("N");
@@ -32,14 +32,14 @@ public sealed class AppTask
     public List<AppTaskMirror> Mirrors { get; internal set; } = [];
 
     /// <summary>
-    /// 调度中心要不要展示「取消」按钮。
+    /// 任务中心要不要展示「取消」按钮。
     /// <para>只有把 <see cref="Cts"/> 真正接进执行链的任务才置位——聚合型任务
     /// （「资源下载」是全部下载活动的总速度展示、「多源竞速下载」是竞速聚合）取消没有意义。</para>
     /// </summary>
     public bool CanCancel { get; set; }
 }
 
-/// <summary>调度中心（单例）：Begin 登记 → Update 报告进度 → Complete / Fail 收尾。</summary>
+/// <summary>任务中心（单例）：Begin 登记 → Update 报告进度 → Complete / Fail 收尾。</summary>
 public sealed class TaskCenterService
 {
     public static TaskCenterService Instance { get; } = new();
@@ -152,10 +152,41 @@ public sealed class TaskCenterService
         Changed?.Invoke();
     }
 
-    /// <summary>运行中任务数（悬浮按钮徽标）</summary>
+    /// <summary>运行中任务数（导航徽标 / 任务中心「运行中」统计）</summary>
     public int RunningCount
     {
         get { lock (_gate) return _tasks.Count(t => t.State == AppTaskState.Running); }
+    }
+
+    /// <summary>
+    /// 运行中任务的聚合进度（0~1，仅统计有确定进度的任务）。
+    /// <para>取平均而不是按字节加权：各任务的体量在总线上不可知，硬加权等于编数据。
+    /// 没有确定进度的任务（如聚合速度的「资源下载」）不参与，全都不确定时返回 null → 界面显示「—」。</para>
+    /// </summary>
+    public double? AggregateProgress
+    {
+        get
+        {
+            lock (_gate)
+            {
+                double sum = 0;
+                var count = 0;
+                foreach (var task in _tasks)
+                {
+                    if (task.State != AppTaskState.Running) continue;
+                    if (task.Progress is not { } progress) continue;
+                    sum += progress;
+                    count++;
+                }
+                return count == 0 ? null : sum / count;
+            }
+        }
+    }
+
+    /// <summary>当前聚合下载速度（字节/秒）；没有下载活动时为 0。任务中心「下载速度」统计使用。</summary>
+    public double DownloadSpeedBytesPerSecond
+    {
+        get { lock (_gate) return _emaSpeed; }
     }
 
     // ── 下载聚合（常驻「资源下载」任务：任意下载活动期间显示总速度） ──
@@ -379,7 +410,8 @@ public sealed class TaskCenterService
             : $"已下载 {done / 1048576.0:F1} MB";
     }
 
-    internal static string FormatSpeed(double bytesPerSec) => bytesPerSec switch
+    /// <summary>速度文本（任务中心与任务卡片共用；0 表示还没有字节进来）</summary>
+    public static string FormatSpeed(double bytesPerSec) => bytesPerSec switch
     {
         >= 1L << 30 => $"{bytesPerSec / (double)(1L << 30):F1} GB/s",
         >= 1 << 20 => $"{bytesPerSec / 1048576.0:F1} MB/s",

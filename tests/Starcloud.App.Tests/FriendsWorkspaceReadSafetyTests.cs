@@ -73,7 +73,8 @@ public sealed class FriendsWorkspaceReadSafetyTests
         using var stableModel = Model(() => session, handler);
         await stableModel.SearchAsync("  ");
         Assert.Empty(handler.Requests);
-        Assert.Contains("Starcloud ID", stableModel.Status);
+        // 空查询不再回写提示文案（搜索框 Watermark 已表达），否则会变成一条没有信息量的 Toast。
+        Assert.Null(stableModel.Status);
         await stableModel.SearchAsync("NewId");
         Assert.Single(stableModel.SearchResults);
         stableModel.ResetSearch();

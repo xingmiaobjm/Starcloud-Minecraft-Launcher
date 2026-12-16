@@ -114,7 +114,7 @@ public sealed partial class AppServices
             if (!Directory.Exists(root)) warnings.Add($"游戏目录不存在：{root}，可在版本页选择已有目录。");
             var versions = new List<LocalVersionItem>();
             var allInstalled = Manifest.ListInstalled(root);
-            foreach (var installed in VersionVisibility.Filter(root, allInstalled, Settings.ShowHiddenVersions))
+            foreach (var installed in VersionVisibility.Filter(root, allInstalled, includeHidden: true))
             {
                 if (!InstanceLayout.IsValidVersionId(installed.Id)) continue;
                 var profile = profiles.Get(installed.Id);
@@ -140,16 +140,13 @@ public sealed partial class AppServices
                     profile.Hidden)
                 { PlaySeconds = profile.PlaySeconds });
             }
-            var dirs = new[] { root }.Concat(Settings.KnownDotMinecraftDirs ?? [])
+            // 顺序固定为添加顺序：当前目录不置顶，避免切换时列表跳动。
+            var dirs = (Settings.KnownDotMinecraftDirs ?? [])
+                .Append(root)
                 .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(PlatformInfo.PathComparer).ToArray();
             return new LauncherSnapshot(root, dirs, versions, Accounts.Accounts.ToArray(),
                 Settings.LastVersion, LaunchAccount.Mode, Settings.HomeVersionCardMode,
-                warnings.Count == 0 ? null : string.Join(Environment.NewLine, warnings.Take(5)))
-            {
-                ShowHiddenVersions = Settings.ShowHiddenVersions,
-                UserHiddenVersionCount = Settings.ShowHiddenVersions ? 0
-                    : VersionVisibility.ResolveUserHidden(root, allInstalled.Select(v => v.Id)).Count,
-            };
+                warnings.Count == 0 ? null : string.Join(Environment.NewLine, warnings.Take(5)));
         }).ConfigureAwait(false);
     }
 
@@ -177,6 +174,60 @@ public sealed partial class AppServices
         Settings.KnownDotMinecraftDirs ??= [];
         if (!Settings.KnownDotMinecraftDirs.Contains(root, PlatformInfo.PathComparer)) Settings.KnownDotMinecraftDirs.Add(root);
         Settings.DotMinecraft = root;
+        Settings.Save();
+    });
+
+    /// <summary>把目录加入「已知游戏目录」列表，不切换当前目录；displayName 为自定义备注名。</summary>
+    internal Task AddKnownDirectoryAsync(string path, string? displayName = null) => OnDiskAsync(() =>
+    {
+        var root = Path.GetFullPath(path);
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"游戏目录不存在：{root}");
+        Settings.KnownDotMinecraftDirs ??= [];
+        if (!Settings.KnownDotMinecraftDirs.Contains(root, PlatformInfo.PathComparer)) Settings.KnownDotMinecraftDirs.Add(root);
+        SetDirectoryNameCore(root, displayName);
+        Settings.Save();
+    });
+
+    /// <summary>设置或清除目录备注名（null / 空白 = 恢复显示目录名）。</summary>
+    internal Task SetDirectoryNameAsync(string path, string? displayName) => OnDiskAsync(() =>
+    {
+        SetDirectoryNameCore(Path.GetFullPath(path), displayName);
+        Settings.Save();
+    });
+
+    private void SetDirectoryNameCore(string root, string? displayName)
+    {
+        Settings.DirectoryNames ??= [];
+        foreach (var key in Settings.DirectoryNames.Keys
+                     .Where(k => PlatformInfo.PathComparer.Equals(k, root)).ToList())
+            Settings.DirectoryNames.Remove(key);
+        if (!string.IsNullOrWhiteSpace(displayName))
+            Settings.DirectoryNames[root] = displayName.Trim();
+    }
+
+    /// <summary>目录在左侧列表中的显示名：有备注用备注，否则用目录名。</summary>
+    internal string GetDirectoryName(string path)
+    {
+        var root = Path.GetFullPath(path);
+        if (Settings.DirectoryNames is { } names)
+        {
+            if (names.TryGetValue(root, out var name) && !string.IsNullOrWhiteSpace(name)) return name;
+            foreach (var pair in names)
+                if (PlatformInfo.PathComparer.Equals(pair.Key, root) && !string.IsNullOrWhiteSpace(pair.Value))
+                    return pair.Value;
+        }
+        var trimmed = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var leaf = Path.GetFileName(trimmed);
+        return string.IsNullOrEmpty(leaf) ? root : leaf;
+    }
+
+    /// <summary>从「已知游戏目录」列表移除；当前正在使用的目录不允许移除。</summary>
+    internal Task RemoveKnownDirectoryAsync(string path) => OnDiskAsync(() =>
+    {
+        var root = Path.GetFullPath(path);
+        if (PlatformInfo.PathComparer.Equals(root, Path.GetFullPath(Settings.DotMinecraft)))
+            throw new InvalidOperationException("不能移除当前正在使用的游戏目录，请先切换到其他目录。");
+        Settings.KnownDotMinecraftDirs?.RemoveAll(p => PlatformInfo.PathComparer.Equals(p, root));
         Settings.Save();
     });
 

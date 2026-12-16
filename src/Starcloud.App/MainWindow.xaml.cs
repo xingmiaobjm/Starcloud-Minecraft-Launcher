@@ -11,7 +11,9 @@ using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App;
 
-public sealed record ShellRoute(string Id, string Name, string Glyph, Func<Control> CreatePage, string? IconKind = null)
+/// <summary>一条外壳路由。<paramref name="InNav"/>=false 的页面（如任务中心）有路由可从标题栏打开，
+/// 但侧栏不出条目、也不出选中条。</summary>
+public sealed record ShellRoute(string Id, string Name, string Glyph, Func<Control> CreatePage, string? IconKind = null, bool InNav = true)
 {
     public bool HasGlyph => IconKind is null;
     public bool IsLab => IconKind == "lab";
@@ -36,6 +38,8 @@ public partial class MainWindow : Window
     private int _appearanceVersion;
     private (string? Path, long Stamp, int Width)? _wallpaperKey;
     private readonly Starcloud.App.ViewModels.ShellAccountViewModel _profile = new();
+    private bool _windowOpened;
+    private bool _nativeBackdropBlur = true;
 
     public MainWindow()
     {
@@ -51,6 +55,8 @@ public partial class MainWindow : Window
         // 毛玻璃 = 透明 + 模糊：SetBackdrop 只保证能透（Transparent 级别），这里显式要求
         // DWM 亚克力模糊；系统不支持时按 AcrylicBlur → Blur → Transparent 自动降级。
         TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.Transparent };
+        // 实际拿到的透明级别决定能否继续走「窗口透明 + 系统模糊」；Linux 只拿得到 Transparent 时必须回退不透明底。
+        PropertyChanged += OnMainWindowPropertyChanged;
         this.FindControl<Grid>("ShellAccount")!.DataContext = _profile;
         _navigation = this.FindControl<StellariaList>("NavigationList")!;
         _footer = this.FindControl<StellariaList>("FooterList")!;
@@ -68,12 +74,11 @@ public partial class MainWindow : Window
                 Name: d.Title,
                 Glyph: d.Glyph ?? "",
                 CreatePage: d.CreatePage,
-                IconKind: IconKindOf(d.Tag)))];
+                IconKind: IconKindOf(d.Tag),
+                InNav: d.InNav))];
         _defaultRoutes = _routes;
-        _navigation.ItemsSource = _routes.Where(r => !IsFooterRoute(r.Id)).ToArray();
+        _navigation.ItemsSource = _routes.Where(IsNavRoute).ToArray();
         _footer.ItemsSource = _routes.Where(r => IsFooterRoute(r.Id)).ToArray();
-        _navigation.ItemsSource = _routes[..^2];
-        _footer.ItemsSource = _routes[^2..];
         _navigation.SelectionChanged += OnNavigationChanged;
         _footer.SelectionChanged += OnNavigationChanged;
         LauncherUi.State.NavigationRequested += OnPageNavigationRequested;
@@ -83,6 +88,7 @@ public partial class MainWindow : Window
         PluginsPageRuntimeBinding.Changed += OnPluginRuntimeChanged;
         Closed += (_, _) =>
         {
+            PropertyChanged -= OnMainWindowPropertyChanged;
             _dismissOverlay?.Invoke();
             LauncherUi.State.NavigationRequested -= OnPageNavigationRequested;
             AppServices.Instance.SettingsStore.Changed -= OnSettingsChanged;
@@ -96,6 +102,8 @@ public partial class MainWindow : Window
         NavigateToPage("Home");
         Opened += async (_, _) =>
         {
+            _windowOpened = true;
+            UpdateBackdropMode();
             ApplyInitialWindowBounds();
             try
             {
@@ -163,13 +171,14 @@ public partial class MainWindow : Window
                         Name: nav.Title,
                         Glyph: nav.Glyph ?? "",
                         CreatePage: () => (Control)Activator.CreateInstance(type)!,
-                        IconKind: IconKindOf(nav.PageId!)));
+                        IconKind: IconKindOf(nav.PageId!),
+                        InNav: !string.Equals(nav.Target, "shortcut", StringComparison.Ordinal)));
                 }
             }
         }
         if (rebuilt.Count == 0) rebuilt.AddRange(_defaultRoutes);
 
-        // 插件一级导航插在底部区（日志/设置）之前；外壳的 `_routes[..^2]` 约定依赖底部区仍在末尾。
+        // 插件一级导航插在底部区（日志/设置）之前：底部区必须仍在末尾，侧栏列表另有 IsNavRoute 过滤（排除快捷页）。
         if (host is not null)
         {
             var pluginRoutes = new List<ShellRoute>();
@@ -198,8 +207,8 @@ public partial class MainWindow : Window
 
         if (_routes.Length >= 2)
         {
-            _navigation.ItemsSource = _routes[..^2];
-            _footer.ItemsSource = _routes[^2..];
+            _navigation.ItemsSource = _routes.Where(IsNavRoute).ToArray();
+            _footer.ItemsSource = _routes.Where(r => IsFooterRoute(r.Id)).ToArray();
         }
         else
         {
@@ -213,7 +222,7 @@ public partial class MainWindow : Window
         }
         else if (current is not null)
         {
-            _committedNavigation = IsFooterRoute(current.Id) ? null : current;
+            _committedNavigation = IsNavRoute(current) ? current : null;
             _committedFooter = IsFooterRoute(current.Id) ? current : null;
             RestoreCommittedSelection();
         }
@@ -248,6 +257,9 @@ public partial class MainWindow : Window
     private static bool IsFooterRoute(string id) =>
         BuiltinShellPlugin.PageDefinitions.Any(d => d.Footer &&
             string.Equals(d.Tag, id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>侧栏一级导航项：不是底部区、且不是快捷页（InNav=false，例如任务中心）。</summary>
+    private static bool IsNavRoute(ShellRoute route) => route.InNav && !IsFooterRoute(route.Id);
     public bool IsNavigationPaneOpen { get; private set; }
 
     /// <summary>设置页拖动「毛玻璃强度」时的即时预览：不等落盘，直接改轻纱（仅无壁纸态）。</summary>
@@ -318,8 +330,56 @@ public partial class MainWindow : Window
             veil.Opacity = 1;
         }
         ApplyCardSurfaceOpacity(settings.CardSurfaceOpacity ?? 1.0);
-        this.FindControl<AcrylicBackdrop>("CardBackdrop")!.InvalidateBackdrop();
+        // 主题切换后底色的主题资源也变了：重刷一次回退底色/透明底。
+        ApplyBackdropSurface(_nativeBackdropBlur);
         if (!ReferenceEquals(previous, bitmap)) previous?.Dispose();
+    }
+
+    private void OnMainWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TopLevel.ActualTransparencyLevelProperty && _windowOpened)
+            UpdateBackdropMode();
+    }
+
+    private void UpdateBackdropMode()
+    {
+        _nativeBackdropBlur = ProvidesNativeBackdropBlur(ActualTransparencyLevel);
+        ApplyBackdropSurface(_nativeBackdropBlur);
+    }
+
+    private static bool ProvidesNativeBackdropBlur(WindowTransparencyLevel level) =>
+        level == WindowTransparencyLevel.AcrylicBlur || level == WindowTransparencyLevel.Blur;
+
+    /// <summary>
+    /// 系统级背景模糊是否可用：只有 DWM / 合成器真的会模糊窗口背后时才保持窗口透明；
+    /// 否则（典型：Ubuntu GNOME Wayland 经 XWayland，Avalonia 只能拿到 Transparent）
+    /// 透明窗口会清晰透出桌面，只剩半透明色板 —— 即「透明的有色玻璃」。
+    /// 回退为不透明主题底色 + 应用内模糊背景（卡片仍从 AcrylicBackdrop 取模糊快照），
+    /// 桌面不再透出；有壁纸时壁纸与遮罩照常叠在底色上。
+    /// </summary>
+    internal void ApplyBackdropSurface(bool nativeBlur)
+    {
+        _nativeBackdropBlur = nativeBlur;
+        var baseLayer = this.FindControl<Border>("BackdropBase");
+        if (baseLayer is null) return;
+        if (nativeBlur)
+        {
+            Background = Avalonia.Media.Brushes.Transparent;
+            baseLayer.Background = Avalonia.Media.Brushes.Transparent;
+        }
+        else
+        {
+            var pane = this.TryFindResource("AppPaneBackgroundBrush", out var resource) &&
+                       resource is Avalonia.Media.IBrush brush
+                ? brush
+                : new Avalonia.Media.SolidColorBrush(
+                    ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark
+                        ? Avalonia.Media.Color.Parse("#161616")
+                        : Avalonia.Media.Color.Parse("#F6F6F6"));
+            Background = pane;
+            baseLayer.Background = pane;
+        }
+        this.FindControl<AcrylicBackdrop>("CardBackdrop")?.InvalidateBackdrop();
     }
 
     /// <summary>设置页拖动「卡片不透明度」时的即时预览。</summary>
@@ -423,9 +483,10 @@ public partial class MainWindow : Window
 
     private void Shortcut_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: "Tasks" } tasksButton)
+        if (sender is Button { Tag: "Tasks" })
         {
-            new Avalonia.Controls.Flyout { Content = new Starcloud.App.Views.Controls.TaskCenterView(), Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight }.ShowAt(tasksButton);
+            // 「任务中心」是侧栏之外的快捷页（InNav=false）：只从标题栏进入，按内容页方式横向进场。
+            NavigateToPage("Tasks");
             return;
         }
         if (sender is Button { Tag: "Nova" } button)

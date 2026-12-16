@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Starcloud.App.Services.Contracts;
+using Starcloud.Core.Plugins.Market;
 using Starcloud.Stellaria.Kernel;
 
 namespace Starcloud.App.Views;
@@ -10,12 +12,14 @@ public sealed class PluginsPageModel : ObservableObject
 {
     private static readonly string[] MarketGroupOrder = ["应用插件", "开发者工具", "实用工具"];
     private readonly IPluginMarketSource _market;
+    private readonly ISettingsStore? _settings;
+    private readonly List<PluginMarketSource> _marketSources = [];
     private readonly List<PluginsPageItem> _items = [];
     private readonly List<PluginsMarketEntry> _marketEntries = [];
     private bool _busy, _refreshing, _showDisclaimer, _isError, _refreshFailed, _isMarketOpen;
     private bool _marketLoading, _marketLoaded, _marketHasError;
     private string _status = "", _warnings = "", _planText = "", _refreshError = "", _marketError = "", _marketUpdatedText = "";
-    private string _scope = "all", _marketScope = "all";
+    private string _scope = "all", _marketScope = "all", _marketSourceFilter = "all";
     private string _searchText = "", _marketSearchText = "";
     private int _refreshGeneration, _marketGeneration;
     private string _refreshSignature = "";
@@ -49,7 +53,21 @@ public sealed class PluginsPageModel : ObservableObject
     public bool HasPanels => Panels.Count > 0;
     public bool ShowDisclaimer { get => _showDisclaimer; private set => SetProperty(ref _showDisclaimer, value); }
     public bool IsError { get => _isError; private set => SetProperty(ref _isError, value); }
-    public string Status { get => _status; private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(HasStatus)); } }
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (!SetProperty(ref _status, value)) return;
+            OnPropertyChanged(nameof(HasStatus));
+            // 操作结果统一走框架层 Toast，页面里不再保留会挤占布局的横幅。
+            if (value.Length > 0)
+            {
+                Starcloud.App.Ui.Controls.Toast.Show(value,
+                    IsError ? Starcloud.App.Ui.Controls.ToastKind.Error : Starcloud.App.Ui.Controls.ToastKind.Normal);
+            }
+        }
+    }
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
     public string Warnings { get => _warnings; private set { if (SetProperty(ref _warnings, value)) OnPropertyChanged(nameof(HasWarnings)); } }
     public bool HasWarnings => !string.IsNullOrWhiteSpace(Warnings);
@@ -124,27 +142,59 @@ public sealed class PluginsPageModel : ObservableObject
     public string MarketStatusText => _marketEntries.Count == 0
         ? "云端目录"
         : string.IsNullOrWhiteSpace(MarketUpdatedText) ? $"{_marketEntries.Count} 个" : $"{_marketEntries.Count} 个 · {MarketUpdatedText}";
-    public int MarketTotalCount => _marketEntries.Count;
-    public int MarketOfficialCount => _marketEntries.Count(e => e.Official);
-    public int MarketCommunityCount => _marketEntries.Count(e => !e.Official);
+    public int MarketTotalCount => SourceFilteredEntries().Count();
+    public int MarketOfficialCount => SourceFilteredEntries().Count(e => e.Official);
+    public int MarketCommunityCount => SourceFilteredEntries().Count(e => !e.Official);
+
+    /// <summary>当前仓库筛选下的条目；计数徽标与列表使用同一范围，切换仓库后数字同步收缩。</summary>
+    private IEnumerable<PluginsMarketEntry> SourceFilteredEntries() => _marketSourceFilter == "all"
+        ? _marketEntries
+        : _marketEntries.Where(e => string.Equals(e.SourceId, _marketSourceFilter, StringComparison.Ordinal));
+    public ObservableCollection<PluginsMarketSourceOption> MarketSourceOptions { get; } = [];
+    public string MarketSourceFilter => _marketSourceFilter;
+    public PluginsMarketSourceOption? SelectedMarketSource
+    {
+        get => MarketSourceOptions.FirstOrDefault(o => o.Id == _marketSourceFilter) ?? MarketSourceOptions.FirstOrDefault();
+        set
+        {
+            var id = value?.Id ?? "all";
+            if (_marketSourceFilter == id) return;
+            _marketSourceFilter = id;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MarketSourceFilter));
+            OnPropertyChanged(nameof(MarketHasFilter));
+            OnPropertyChanged(nameof(MarketEmptyTitle));
+            OnPropertyChanged(nameof(MarketEmptyHint));
+            RebuildMarket();
+        }
+    }
+    public bool HasEnabledMarketSource => _marketSources.Any(s => s.Enabled);
     public bool MarketHasSearch => !string.IsNullOrWhiteSpace(MarketSearchText);
-    public bool MarketHasFilter => MarketHasSearch || _marketScope != "all";
+    public bool MarketHasFilter => MarketHasSearch || _marketScope != "all" || _marketSourceFilter != "all";
     public bool IsMarketSkeletonVisible => IsMarketLoading && _marketEntries.Count == 0;
     public bool IsMarketErrorBlocking => HasMarketError && _marketEntries.Count == 0;
     public bool IsMarketEmpty => !IsMarketLoading && !HasMarketError && MarketGroups.Count == 0;
     public bool IsMarketContentVisible => !IsMarketLoading && !IsMarketErrorBlocking && !IsMarketEmpty;
-    public string MarketEmptyTitle => MarketHasSearch || _marketScope != "all" ? "没有匹配的插件" : "云端还没有上架插件";
-    public string MarketEmptyHint => MarketHasSearch || _marketScope != "all"
+    public string MarketEmptyTitle => MarketHasSearch || _marketScope != "all" || _marketSourceFilter != "all"
+        ? "没有匹配的插件"
+        : !HasEnabledMarketSource ? "没有启用的插件仓库" : "云端还没有上架插件";
+    public string MarketEmptyHint => MarketHasSearch || _marketScope != "all" || _marketSourceFilter != "all"
         ? "换个关键词，或清除筛选后再试。"
+        : !HasEnabledMarketSource ? "到“管理仓库”中启用至少一个仓库，或添加新的插件仓库。"
         : "市场只展示云端登记的插件；内置插件不会出现在这里。";
 
-    public PluginsPageModel(PluginsPageBackend backend) : this(backend, new HttpPluginMarketSource()) { }
+    public PluginsPageModel(PluginsPageBackend backend) : this(backend, new HttpPluginMarketSource(), null) { }
 
-    public PluginsPageModel(PluginsPageBackend backend, IPluginMarketSource market)
+    public PluginsPageModel(PluginsPageBackend backend, IPluginMarketSource market) : this(backend, market, null) { }
+
+    public PluginsPageModel(PluginsPageBackend backend, IPluginMarketSource market, ISettingsStore? settings)
     {
         Backend = backend;
         _market = market;
+        _settings = settings;
     }
+
+    private ISettingsStore SettingsStore => _settings ?? Starcloud.App.Services.AppServices.Instance.SettingsStore;
 
     public async Task RefreshAsync()
     {
@@ -276,18 +326,39 @@ public sealed class PluginsPageModel : ObservableObject
         MarketError = "";
         try
         {
-            var entries = await _market.ListAsync();
+            var sources = await ReadMarketSourcesAsync();
+            ApplyMarketSources(sources, rebuildOptions: true);
+            var result = await _market.FetchAsync(sources);
             if (generation != _marketGeneration) return;
 
             var builtinIds = _items.Where(i => i.Row.IsBuiltin)
                 .Select(i => i.Row.Id).ToHashSet(StringComparer.Ordinal);
             _marketEntries.Clear();
-            foreach (var entry in entries)
+            foreach (var entry in result.Entries)
             {
                 // 市场只展示云端插件；即使云端误登记了内置 id，也不在这里出现。
                 if (builtinIds.Contains(entry.Id)) continue;
                 _marketEntries.Add(entry);
             }
+
+            if (result.Failures.Count > 0)
+            {
+                var names = string.Join("、", result.Failures.Select(f => f.SourceName));
+                if (result.Sources.Count > 0 && result.Failures.Count >= result.Sources.Count && result.Entries.Count == 0)
+                {
+                    _marketHasError = true;
+                    MarketError = $"所有插件仓库都加载失败：{DescribeFailures(result.Failures)}";
+                    Starcloud.App.Ui.Controls.Toast.Show($"插件仓库加载失败：{names}",
+                        Starcloud.App.Ui.Controls.ToastKind.Error);
+                }
+                else
+                {
+                    // 单源失败不影响其它源，顶部 Toast 汇总失败源名。
+                    Starcloud.App.Ui.Controls.Toast.Show($"部分仓库加载失败：{names}",
+                        Starcloud.App.Ui.Controls.ToastKind.Error);
+                }
+            }
+
             _marketLoaded = true;
             MarketUpdatedText = $"更新于 {DateTime.Now:HH:mm}";
             ApplyInstalledVersions();
@@ -309,6 +380,74 @@ public sealed class PluginsPageModel : ObservableObject
                 NotifyMarketState();
             }
         }
+    }
+
+    private static string DescribeFailures(IReadOnlyList<MarketSourceFailure> failures) =>
+        string.Join("；", failures.Select(f => $"{f.SourceName}：{f.Message}"));
+
+    public async Task<IReadOnlyList<PluginMarketSource>> ReadMarketSourcesAsync()
+    {
+        try
+        {
+            var settings = await SettingsStore.ReadAsync();
+            return PluginMarketSourceDefaults.Effective(settings.PluginMarketSources)
+                .Select(s => s.Clone())
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Starcloud.Core.Services.LauncherLog.Write("plugins", $"读取插件市场仓库配置失败：{ex.Message}");
+            return [PluginMarketSourceDefaults.CreateOfficial()];
+        }
+    }
+
+    /// <summary>保存仓库配置（名称、地址、启用状态）并立即刷新仓库下拉与市场目录。</summary>
+    public async Task<bool> SaveMarketSourcesAsync(IReadOnlyList<PluginMarketSource> sources)
+    {
+        var normalized = PluginMarketSourceDefaults.Effective(sources)
+            .Select(s => PluginMarketSourceDefaults.Sanitize(s.Clone()))
+            .ToList();
+        try
+        {
+            await SettingsStore.UpdateAsync(settings =>
+                settings.PluginMarketSources = normalized.Select(s => s.Clone()).ToList());
+        }
+        catch (Exception ex)
+        {
+            Starcloud.App.Ui.Controls.Toast.Show($"保存仓库配置失败：{ex.Message}",
+                Starcloud.App.Ui.Controls.ToastKind.Error);
+            return false;
+        }
+        ApplyMarketSources(normalized, rebuildOptions: true);
+        _marketLoaded = false;
+        Starcloud.App.Ui.Controls.Toast.Show("插件仓库已保存");
+        if (IsMarketOpen) await LoadMarketAsync();
+        return true;
+    }
+
+    private void ApplyMarketSources(IReadOnlyList<PluginMarketSource> sources, bool rebuildOptions)
+    {
+        _marketSources.Clear();
+        _marketSources.AddRange(sources.Select(s => PluginMarketSourceDefaults.Sanitize(s.Clone())));
+        if (rebuildOptions) RebuildMarketSourceOptions();
+        OnPropertyChanged(nameof(HasEnabledMarketSource));
+        OnPropertyChanged(nameof(MarketEmptyTitle));
+        OnPropertyChanged(nameof(MarketEmptyHint));
+    }
+
+    private void RebuildMarketSourceOptions()
+    {
+        MarketSourceOptions.Clear();
+        MarketSourceOptions.Add(new PluginsMarketSourceOption("all", "全部仓库"));
+        foreach (var source in _marketSources.Where(s => s.Enabled).GroupBy(s => s.Id).Select(g => g.First()))
+            MarketSourceOptions.Add(new PluginsMarketSourceOption(source.Id, source.Name));
+        if (!MarketSourceOptions.Any(o => o.Id == _marketSourceFilter))
+            _marketSourceFilter = "all";
+        OnPropertyChanged(nameof(SelectedMarketSource));
+        OnPropertyChanged(nameof(MarketSourceFilter));
+        OnPropertyChanged(nameof(MarketHasFilter));
+        OnPropertyChanged(nameof(MarketEmptyTitle));
+        OnPropertyChanged(nameof(MarketEmptyHint));
     }
 
     public void SetScope(string scope)
@@ -354,7 +493,10 @@ public sealed class PluginsPageModel : ObservableObject
     {
         _marketSearchText = "";
         _marketScope = "all";
+        _marketSourceFilter = "all";
         OnPropertyChanged(nameof(MarketSearchText));
+        OnPropertyChanged(nameof(SelectedMarketSource));
+        OnPropertyChanged(nameof(MarketSourceFilter));
         OnPropertyChanged(nameof(IsMarketScopeAll));
         OnPropertyChanged(nameof(IsMarketScopeOfficial));
         OnPropertyChanged(nameof(IsMarketScopeCommunity));
@@ -395,6 +537,8 @@ public sealed class PluginsPageModel : ObservableObject
         var query = _marketEntries.AsEnumerable();
         if (_marketScope == "official") query = query.Where(e => e.Official);
         else if (_marketScope == "community") query = query.Where(e => !e.Official);
+        if (_marketSourceFilter != "all")
+            query = query.Where(e => string.Equals(e.SourceId, _marketSourceFilter, StringComparison.Ordinal));
         if (!string.IsNullOrWhiteSpace(_marketSearchText))
         {
             var term = _marketSearchText.Trim();
@@ -411,6 +555,9 @@ public sealed class PluginsPageModel : ObservableObject
             var rows = filtered.Where(e => e.CategoryTitle == title).ToArray();
             if (rows.Length > 0) MarketGroups.Add(new PluginsMarketGroup(title, rows));
         }
+        OnPropertyChanged(nameof(MarketTotalCount));
+        OnPropertyChanged(nameof(MarketOfficialCount));
+        OnPropertyChanged(nameof(MarketCommunityCount));
         OnPropertyChanged(nameof(MarketHasSearch));
         OnPropertyChanged(nameof(MarketHasFilter));
         OnPropertyChanged(nameof(MarketEmptyTitle));
@@ -503,6 +650,9 @@ public sealed class PluginsPageGroup(string title, IEnumerable<PluginsPageItem> 
     public ObservableCollection<PluginsPageItem> Items { get; } = new(items);
     public string CountText => Items.Count.ToString();
 }
+
+/// <summary>市场仓库筛选项：all 代表全部仓库，其余对应配置里的某个仓库。</summary>
+public sealed record PluginsMarketSourceOption(string Id, string Name);
 
 /// <summary>市场分组：按云端记录的能力类型分组。</summary>
 public sealed class PluginsMarketGroup(string title, IEnumerable<PluginsMarketEntry> items)

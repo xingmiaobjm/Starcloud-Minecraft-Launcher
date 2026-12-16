@@ -44,5 +44,4 @@ public sealed record LocalVersionItem(string Id, string RootDirectory, string Lo
     public bool HasCategory => !string.IsNullOrWhiteSpace(Category);
     public string PinLabel => Pinned ? "取消置顶" : "置顶";
     public string FavoriteLabel => Favorite ? "取消收藏" : "收藏";
-    public string HideLabel => Hidden ? "取消隐藏" : "隐藏此版本";
 }

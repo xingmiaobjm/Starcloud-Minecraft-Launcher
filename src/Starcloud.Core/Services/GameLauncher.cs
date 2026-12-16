@@ -49,6 +49,7 @@ public sealed class GameLauncher
 {
     private readonly InstallerService _installer;
     private readonly JavaService? _java;
+    private readonly Func<MinecraftVersion, string, CancellationToken, Task<string>>? _autoJavaResolver;
 
     /// <summary>
     /// classpath 缓存：键 = 实例目录 + 版本 id + 库集合指纹。
@@ -59,20 +60,33 @@ public sealed class GameLauncher
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> ClasspathCache = new();
 
     public GameLauncher(InstallerService installer, JavaService? java = null)
+        : this(installer, java, null)
+    {
+    }
+
+    /// <summary>测试注入自动解析 Java 的替代实现（生产为 null，走 <see cref="ResolveJavaAsync"/>）</summary>
+    internal GameLauncher(InstallerService installer, JavaService? java,
+        Func<MinecraftVersion, string, CancellationToken, Task<string>>? autoJavaResolver)
     {
         _installer = installer;
         _java = java;
+        _autoJavaResolver = autoJavaResolver;
     }
 
     /// <summary>构建完整启动命令行（java.exe + 参数）</summary>
     public async Task<string> BuildCommandLineAsync(MinecraftVersion version, LaunchOptions options,
         CancellationToken ct = default)
     {
-        var (jvmArgs, gameArgs) = BuildArgsCore(version, options, null);
-        var java = string.IsNullOrWhiteSpace(options.JavaExecutable)
-            ? await ResolveJavaAsync(version, options.SharedDir, ct)
-            : options.JavaExecutable!;
-        var parts = new List<string> { QuoteIfNeeded(java) };
+        // 必须先确定实际 Java 再构建参数：GC 档位与模块化参数取决于 Java 主版本，
+        // 先建参数再解析 Java 会按「未指定 → 17」给 Java 8 注入 UseZGC（JVM 直接拒绝启动）。
+        var effective = options;
+        if (string.IsNullOrWhiteSpace(effective.JavaExecutable))
+        {
+            var java = await ResolveJavaAsync(version, effective.SharedDir, ct);
+            effective = effective with { JavaExecutable = java };
+        }
+        var (jvmArgs, gameArgs) = BuildArgsCore(version, effective, null);
+        var parts = new List<string> { QuoteIfNeeded(effective.JavaExecutable!) };
         parts.AddRange(jvmArgs.Select(QuoteIfNeeded));
         parts.Add(version.MainClass);
         parts.AddRange(gameArgs.Select(QuoteIfNeeded));
@@ -294,6 +308,16 @@ public sealed class GameLauncher
         if (version.MainClass.Contains("bootstraplauncher", StringComparison.OrdinalIgnoreCase))
             FixBootstrapIgnoreList(jvmArgs, ownJarName: Path.GetFileName(ResolveClientJar(dotMc, instanceId, versionId, version.Jar)));
 
+        // macOS：LWJGL3（1.13+）的 GLFW 必须在首个线程创建窗口，否则直接
+        // "Failed to create window" / 窗口不响应。官方 1.13+ 的版本 JSON 多数已经
+        // 在 arguments.jvm 里带了这条（前面已按规则追加），这里只补缺：
+        // 已存在不重复；1.12 及更早是 LWJGL2，加了必崩，绝不补。
+        var isMac = ov?.OsName is { Length: > 0 } platform
+            ? platform.Equals("osx", StringComparison.OrdinalIgnoreCase) ||
+              platform.Equals("macos", StringComparison.OrdinalIgnoreCase)
+            : OperatingSystem.IsMacOS();
+        EnsureMacJvmArgs(jvmArgs, version, isMac);
+
         // 1.13 之前没有 arguments.jvm，classpath 必须由启动器自己补；
         // 个别手写/旧整合包 JSON 也可能漏掉 -cp。缺了它 JVM 直接报「找不到主类」。
         // 注意要认全三种写法（-cp / -classpath / --class-path）：JVM 三者等价，
@@ -332,8 +356,24 @@ public sealed class GameLauncher
             && argEl.GetString() is { Length: > 0 } logArg)
         {
             var resolved = Substitute(logArg);
-            if (!jvmArgs.Any(a => a.Contains("log4j2.configurationFile", StringComparison.OrdinalIgnoreCase)))
-                jvmArgs.Add($"-Dlog4j2.configurationFile={resolved}");
+            // 官方参数形如 -Dlog4j.configurationFile=${path}：${path} 是安装器落盘的
+            // assets/log_configs/<file.id>；不替换会传字面量 ${path}，log4j 找不到配置。
+            if (client.TryGetProperty("file", out var fileEl)
+                && fileEl.ValueKind == JsonValueKind.Object
+                && fileEl.TryGetProperty("id", out var idEl)
+                && idEl.GetString() is { Length: > 0 } logFileId)
+            {
+                var logPath = Path.Combine(dotMc, "assets", "log_configs", Path.GetFileName(logFileId));
+                resolved = resolved.Replace("${path}", logPath, StringComparison.Ordinal);
+            }
+            if (!jvmArgs.Any(a => a.Contains("log4j.configurationFile", StringComparison.OrdinalIgnoreCase)
+                                  || a.Contains("log4j2.configurationFile", StringComparison.OrdinalIgnoreCase)))
+            {
+                // argument 本身已是完整 JVM 参数（-D...），不能再套一层 -Dlog4j2.configurationFile=
+                jvmArgs.Add(resolved.StartsWith('-')
+                    ? resolved
+                    : $"-Dlog4j2.configurationFile={resolved}");
+            }
         }
 
         // 现代版本没有 minecraftArguments 时补全必需 game 参数
@@ -429,6 +469,8 @@ public sealed class GameLauncher
     /// <summary>设置未指定 Java 时：按版本要求的 Java 主版本选运行时（精确匹配优先，其次最小超集），缺则自动下载</summary>
     private async Task<string> ResolveJavaAsync(MinecraftVersion version, string dotMc, CancellationToken ct)
     {
+        if (_autoJavaResolver is not null)
+            return await _autoJavaResolver(version, dotMc, ct).ConfigureAwait(false);
         if (_java is null)
             throw new InvalidOperationException(
                 $"未找到可用的 Java。请在设置页指定 {PlatformInfo.JavaExeName} 路径");
@@ -534,26 +576,35 @@ public sealed class GameLauncher
 
     /// <summary>
     /// 取所选 Java 的主版本号（解析不出来时按 17 保守处理）。
-    /// <para>只读文件里的 release 文件名（java-21 等），不启动 JVM —— 启动一次要几百毫秒，
+    /// <para>只读运行时的 release 文件，不启动 JVM —— 启动一次要几百毫秒，
     /// 而这里只是决定 GC 档位与要不要加模块化参数。</para>
     /// </summary>
-    private static int ResolveJavaMajor(string? javaExecutable)
+    internal static int ResolveJavaMajor(string? javaExecutable)
     {
         if (string.IsNullOrWhiteSpace(javaExecutable)) return 17;
         try
         {
-            var javaHome = Path.GetDirectoryName(javaExecutable);
-            if (string.IsNullOrEmpty(javaHome)) return 17;
-            // javaHome 的上一级是 JDK 根（…/jdk-21/bin/java.exe → …/jdk-21）
-            var release = Path.Combine(Directory.GetParent(javaHome)?.FullName ?? javaHome, "release");
-            if (!File.Exists(release)) return 17;
-            foreach (var line in File.ReadLines(release))
+            var binDir = Path.GetDirectoryName(javaExecutable);
+            if (string.IsNullOrEmpty(binDir)) return 17;
+            // javaExecutable 的上一级是 JDK/JRE 根（…/jdk-21/bin/java.exe → …/jdk-21）
+            var home = Directory.GetParent(binDir)?.FullName ?? binDir;
+            var releases = new List<string> { Path.Combine(home, "release") };
+            // Java 8 的 …/jdk1.8.0_xxx/jre/bin/java：release 在 jdk 根而不是 jre 根
+            if (string.Equals(Path.GetFileName(home.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+                    "jre", StringComparison.OrdinalIgnoreCase) &&
+                Directory.GetParent(home)?.FullName is { } jdkRoot)
+                releases.Add(Path.Combine(jdkRoot, "release"));
+
+            foreach (var release in releases)
             {
-                if (!line.StartsWith("JAVA_VERSION=", StringComparison.Ordinal)) continue;
-                var value = line["JAVA_VERSION=".Length..].Trim('"', '"', ' ');
-                var digits = new string(value.TakeWhile(char.IsDigit).ToArray());
-                if (int.TryParse(digits, out var major)) return major;
-                return 17;
+                if (!File.Exists(release)) continue;
+                foreach (var line in File.ReadLines(release))
+                {
+                    if (!line.StartsWith("JAVA_VERSION=", StringComparison.Ordinal)) continue;
+                    var value = line["JAVA_VERSION=".Length..].Trim('"', '\'', ' ');
+                    if (TryParseJavaMajor(value, out var major)) return major;
+                    return 17;
+                }
             }
         }
         catch
@@ -561,6 +612,17 @@ public sealed class GameLauncher
             // 读不到就按 17 处理（G1GC，最保守）
         }
         return 17;
+    }
+
+    /// <summary>解析 release 里的版本串：<c>1.8.0_514</c> → 8，<c>17.0.21</c> → 17</summary>
+    internal static bool TryParseJavaMajor(string? version, out int major)
+    {
+        major = 0;
+        if (string.IsNullOrWhiteSpace(version)) return false;
+        var match = System.Text.RegularExpressions.Regex.Match(version.Trim(), @"^(?:1\.)?(\d+)");
+        return match.Success &&
+               int.TryParse(match.Groups[1].Value, out major) &&
+               major > 0;
     }
 
     /// <summary>
@@ -573,6 +635,55 @@ public sealed class GameLauncher
         >= 15 => ["-XX:+UseZGC"],
         _ => ["-XX:+UseG1GC"],
     };
+
+    /// <summary>
+    /// macOS 上 LWJGL3（GLFW）必须在首个线程建窗口：缺 <c>-XstartOnFirstThread</c> 时补一次。
+    /// <para>只在缺的时候补：官方 1.13+ 的版本 JSON 通常已自带（重复传会让 JVM 报
+    /// "Unrecognized option" 之外的怪异行为）；1.12 及更早是 LWJGL2，加了直接崩，
+    /// 所以必须先判定 LWJGL 版本，不能只看 release id 的直觉。</para>
+    /// </summary>
+    internal static void EnsureMacJvmArgs(List<string> jvmArgs, MinecraftVersion version, bool isMac)
+    {
+        ArgumentNullException.ThrowIfNull(jvmArgs);
+        ArgumentNullException.ThrowIfNull(version);
+        if (!isMac) return;
+        if (!IsLwjgl3(version)) return;
+        if (jvmArgs.Any(a => a.Equals("-XstartOnFirstThread", StringComparison.OrdinalIgnoreCase))) return;
+        jvmArgs.Add("-XstartOnFirstThread");
+    }
+
+    /// <summary>
+    /// 版本是否用 LWJGL3：优先看库里的 <c>org.lwjgl</c> 坐标主版本（3.x = LWJGL3）；
+    /// 库列表缺失（手写/裁剪过的 JSON）时退回 release id：1.13 起是 LWJGL3。
+    /// </summary>
+    internal static bool IsLwjgl3(MinecraftVersion version)
+    {
+        foreach (var library in version.Libraries)
+        {
+            var name = library.Name;
+            if (string.IsNullOrEmpty(name)) continue;
+            if (!name.StartsWith("org.lwjgl", StringComparison.OrdinalIgnoreCase)) continue;
+            var parts = name.Split(':');
+            if (parts.Length < 3) continue;
+            var raw = parts[2];
+            var dash = raw.IndexOf('-');   // 2.9.4-nightly-20150209 这类带后缀的版本
+            if (dash >= 0) raw = raw[..dash];
+            if (!Version.TryParse(raw, out var lwjglVersion)) continue;
+            return lwjglVersion.Major >= 3;
+        }
+        return IsModernRelease(version.Id) || IsModernRelease(version.ClientVersion);
+    }
+
+    /// <summary>release id 是否 1.13+（含 26.x 这类新版本号；快照/加载器 id 交给库判定）。</summary>
+    private static bool IsModernRelease(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        var match = System.Text.RegularExpressions.Regex.Match(id.Trim(), @"^(\d+)\.(\d+)");
+        if (!match.Success) return false;
+        if (!int.TryParse(match.Groups[1].Value, out var major)) return false;
+        if (major != 1) return true;    // 2026 起的 26.x：必然是 LWJGL3
+        return int.TryParse(match.Groups[2].Value, out var minor) && minor >= 13;
+    }
 
     /// <summary>
     /// BootstrapLauncher 的 ignoreList 修复（Forge / NeoForge 1.17+）。
@@ -855,9 +966,12 @@ public sealed class GameLauncher
             StandardErrorEncoding = Encoding.UTF8,
         };
         for (var i = 1; i < parts.Count; i++) psi.ArgumentList.Add(parts[i]);
-        if (envVars is not null)
+        var effectiveEnv = MacLwjgl2Compat.Apply(versionId, envVars);
+        effectiveEnv = LinuxWaylandCompat.Apply(effectiveEnv);
+        effectiveEnv = LinuxVmwareCompat.Apply(versionId, effectiveEnv);
+        if (effectiveEnv is not null)
         {
-            foreach (var (k, v) in envVars) psi.Environment[k] = v;
+            foreach (var (k, v) in effectiveEnv) psi.Environment[k] = v;
         }
         var p = Process.Start(psi) ?? throw new InvalidOperationException("游戏进程启动失败");
         // 退出统一由 GameSession 的 WaitForExitAsync 收口，此处不再 EnableRaisingEvents

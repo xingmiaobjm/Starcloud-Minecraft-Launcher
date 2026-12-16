@@ -84,12 +84,6 @@
                 <DoubleTransition Property="Opacity" Duration="0:0:0.3" Easing="CubicEaseOut"/>
             </Transitions>
         </Grid.Transitions>
-        <Border Background="#FFFFE9E4" BorderBrush="#50C43D28" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,12" IsVisible="{Binding HasError}">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" FontSize="12" Foreground="#9B2618" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" Classes="quiet" Content="×" Command="{Binding DismissErrorCommand}" AutomationProperties.Name="关闭错误提示"/>
-            </Grid>
-        </Border>
         <ctrl:CardGridPanel x:Name="HomeCards" Grid.Row="1" Columns="12" Rows="6" ColumnGap="24" RowGap="16">
             <s:AcrylicBorder x:Name="VersionCard" Classes="surface" Background="{DynamicResource AppSurfaceBrush}"
                     TintOpacity="{DynamicResource AppAcrylicTintOpacity}"
@@ -113,14 +107,17 @@
                             <TextBlock Text="&#xE918;" FontFamily="{DynamicResource ScIconFont}" FontSize="14"/>
                         </Button>
                     </Grid>
-                    <Grid Grid.Row="1" x:Name="VersionListArea">
+                    <Grid Grid.Row="1" x:Name="VersionListArea" ClipToBounds="True">
                         <s:StellariaList x:Name="HomeVersionList" Classes="localVersions" ItemsSource="{Binding HomeVersions}" SelectedItem="{Binding HomeSelection, Mode=TwoWay}"
-                                        ItemFeatherEnter="False" SelectionBarBrush="#FFD322" Background="Transparent" BorderThickness="0" Padding="0"
+                                        ItemFeatherEnter="False" ShowSelectionBar="False" Background="Transparent" BorderThickness="0" Padding="0"
                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.AllowAutoHide="True"
                                         AutomationProperties.Name="首页已安装版本" DoubleTapped="Version_DoubleTapped">
                             <s:StellariaList.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></s:StellariaList.ItemsPanel>
                             <s:StellariaList.ItemTemplate><DataTemplate><ctrl:LocalVersionRow/></DataTemplate></s:StellariaList.ItemTemplate>
                         </s:StellariaList>
+                        <!-- 选中条画在列表之上、同属一个 Grid：随列表区域裁剪，跨行滑动由 ListSelectionBar 补间。 -->
+                        <ctrl:ListSelectionBar Target="{Binding #HomeVersionList}" Width="3" Height="32" CornerRadius="2"
+                                               Background="{DynamicResource AppAccentBrush}"/>
                         <StackPanel IsVisible="{Binding HomeIsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="320">
                             <TextBlock Text="&#xEA94;" FontFamily="{DynamicResource ScIconFont}" FontSize="32" HorizontalAlignment="Center" Opacity="0.45"/>
                             <TextBlock Text="{Binding HomeEmptyTitle}" FontSize="15" HorizontalAlignment="Center"/>
@@ -145,7 +142,8 @@
                         <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.5" Easing="CubicEaseOut"/>
                     </Transitions>
                 </s:AcrylicBorder.Transitions>
-                <Grid RowDefinitions="Auto,*,Auto,Auto">
+                <Grid>
+                    <Grid x:Name="AccountContent" RowDefinitions="Auto,*,Auto" IsVisible="{Binding !IsLaunching}">
                     <Border x:Name="AccountModeBarHost" Height="52" Background="Transparent"
                           BorderThickness="0" CornerRadius="16" Padding="8,6">
                         <Grid>
@@ -200,10 +198,32 @@
                         </Button>
                         <Button Grid.Column="2" Padding="0" MinWidth="0" Height="60" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource AppBorderBrush}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="9" Click="CollapseAccount_Click" ToolTip.Tip="收起或展开账户卡片" AutomationProperties.Name="收起或展开账户卡片"><Path Width="12" Height="6" Data="M0,6 L6,0 L12,6" Stroke="{DynamicResource AppSecondaryTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round" Stretch="Uniform"/></Button>
                     </Grid>
-                    <StackPanel Grid.Row="3" x:Name="LaunchStatusArea" IsVisible="{Binding HasStatus}" Spacing="8" Margin="0,12,0,0">
-                        <TextBlock Text="{Binding StatusText}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
-                        <Button Content="取消准备" Command="{Binding CancelLaunchCommand}" IsVisible="{Binding IsLaunching}" HorizontalAlignment="Center"/>
-                    </StackPanel>
+                    </Grid>
+                    <!-- 启动中卡片：点击启动后替换正常内容，启动结束（成功/取消/失败）后恢复正常 -->
+                    <Grid x:Name="LaunchingPanel" IsVisible="{Binding IsLaunching}" RowDefinitions="*,Auto,Auto" Margin="4">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                            <Viewbox Width="56" Height="56" HorizontalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M3.6,9.4 C7.2,4.9 14.4,4.2 19.8,7.1" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="2.2" StrokeLineCap="Round"/>
+                                    <Path Data="M12.2,7 L5.2,20" Stroke="{DynamicResource AppAccentBrush}" StrokeThickness="2.2" StrokeLineCap="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="正在启动游戏" FontSize="18" FontWeight="Medium" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding LaunchVersionText}" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="12">
+                            <ProgressBar Minimum="0" Maximum="100" Height="4" Value="{Binding LaunchProgressValue}" IsIndeterminate="{Binding !HasLaunchPercent}"/>
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                <TextBlock Text="当前步骤" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="12" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Row="1" Text="登录方式" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AccountModeLabel}" FontSize="12" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="2" Text="启动进度" FontSize="12" Foreground="{DynamicResource AppSecondaryTextBrush}"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LaunchProgressText}" FontSize="12" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                        <Button Grid.Row="2" Content="取消" Command="{Binding CancelLaunchCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="40" Margin="0,16,0,0"/>
+                    </Grid>
                 </Grid>
             </s:AcrylicBorder>
         </ctrl:CardGridPanel>
