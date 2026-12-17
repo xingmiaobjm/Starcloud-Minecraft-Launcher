@@ -35,6 +35,7 @@ public sealed class SidecarBackendTests : IDisposable
     [Fact]
     public async Task 未选择边车时不可启动且给出明确错误()
     {
+        if (!OperatingSystem.IsWindows()) { Assert.Skip("MockSidecar.exe apphost 仅在 Windows 运行。"); return; }
         StagePlugin();
         var backend = Backend(new LauncherSettings());
 

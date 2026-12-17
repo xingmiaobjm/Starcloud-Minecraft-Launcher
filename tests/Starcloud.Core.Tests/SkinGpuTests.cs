@@ -23,6 +23,32 @@ public class SkinGpuTests
         return gpu;
     }
 
+    /// <summary>
+    /// 在 GPU 上执行断言。CI 无硬件 GPU 的机器上连 WARP 设备也会被系统回收
+    /// （DXGI_ERROR_DEVICE_REMOVED），这属于环境不可用而不是渲染结果不一致，按跳过处理。
+    /// </summary>
+    private static void RunGpu(Action<SkinGpuRenderer> body)
+    {
+        using var gpu = TryGpu(out _);
+        if (gpu is null) return;
+        try
+        {
+            body(gpu);
+        }
+        catch (SharpGen.Runtime.SharpGenException ex) when (IsDeviceLost(ex))
+        {
+        }
+    }
+
+    private static bool IsDeviceLost(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e.Message.Contains("DXGI_ERROR_DEVICE_REMOVED", StringComparison.Ordinal) ||
+                e.Message.Contains("0x887A0005", StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
     /// <summary>花哨的假皮肤：每个纹素颜色不同且全不透明（覆盖层因此全部存在）。</summary>
     private static SkinModel PatternSkin(int size = 64)
     {
@@ -55,11 +81,8 @@ public class SkinGpuTests
     }
 
     [Fact]
-    public void GPU_与软件渲染逐像素一致()
+    public void GPU_与软件渲染逐像素一致() => RunGpu(gpu =>
     {
-        using var gpu = TryGpu(out var note);
-        if (gpu is null) return;
-
         var model = PatternSkin();
         foreach (var (w, h) in new[] { (300, 600), (128, 192), (600, 900) })
             foreach (var (yaw, pitch) in Cameras)
@@ -70,9 +93,9 @@ public class SkinGpuTests
 
                 Assert.Equal(cpu.Width, gpuFrame.Width);
                 Assert.Equal(cpu.Height, gpuFrame.Height);
-                AssertClose(cpu, gpuFrame, $"{w}×{h} yaw={yaw} pitch={pitch}{note}");
+                AssertClose(cpu, gpuFrame, $"{w}×{h} yaw={yaw} pitch={pitch}");
             }
-    }
+    });
 
     /// <summary>
     /// 两条路径的差异只允许出现在"边缘一侧"：
@@ -148,12 +171,9 @@ public class SkinGpuTests
     }
 
     [Fact]
-    public void GPU_尺寸变化后仍与软件一致()
+    public void GPU_尺寸变化后仍与软件一致() => RunGpu(gpu =>
     {
         // 渲染目标/深度/staging 都是按尺寸缓存的，换尺寸必须重建正确
-        using var gpu = TryGpu(out _);
-        if (gpu is null) return;
-
         var model = PatternSkin();
         var opts = new RenderOptions(new Camera(24, 6, 96.0 / 1.4));
         foreach (var (w, h) in new[] { (200, 400), (320, 480), (200, 400) })
@@ -164,16 +184,13 @@ public class SkinGpuTests
             Assert.Equal(h, frame.Height);
             AssertClose(cpu, frame, $"{w}×{h}（换尺寸后）");
         }
-    }
+    });
 
     [Fact]
-    public void GPU_轮廓边缘不会采到面片UV之外的纹素()
+    public void GPU_轮廓边缘不会采到面片UV之外的纹素() => RunGpu(gpu =>
     {
         // 与软件路径同样的"陷阱皮肤"：全图洋红，面片矩形涂绿。
         // 输出里出现洋红 = 边缘像素采样跑出了面片矩形（图集串色）。
-        using var gpu = TryGpu(out _);
-        if (gpu is null) return;
-
         const int size = 64;
         var rgba = new byte[size * size * 4];
         for (var i = 0; i < size * size; i++)
@@ -204,14 +221,11 @@ public class SkinGpuTests
                         $"yaw={yaw} pitch={pitch} 的 ({x},{y}) 采到了面片 UV 之外的纹素");
                 }
         }
-    }
+    });
 
     [Fact]
-    public void GPU_输出是不超过alpha的预乘BGRA()
+    public void GPU_输出是不超过alpha的预乘BGRA() => RunGpu(gpu =>
     {
-        using var gpu = TryGpu(out _);
-        if (gpu is null) return;
-
         var model = PatternSkin();
         var frame = gpu.Render(model, new RenderOptions(new Camera(20, 8, 96.0 / 1.4)), 160, 240);
 
@@ -228,5 +242,5 @@ public class SkinGpuTests
         // 四角必须在模型之外（透明）
         foreach (var (x, y) in new[] { (0, 0), (159, 0), (0, 239), (159, 239) })
             Assert.Equal(0, frame.Bgra[(y * 160 + x) * 4 + 3]);
-    }
+    });
 }

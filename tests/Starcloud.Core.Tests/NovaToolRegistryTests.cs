@@ -101,13 +101,11 @@ public class NovaToolRegistryTests
         var names = new NovaToolRegistry(Context()).Tools.Select(t => t.Name).ToHashSet();
 
         // 启动器每条主线功能都得有对应工具，缺一个用户就会问「Nova 为什么不会」
-        foreach (var required in new[]
+        var required = new List<string>
                  {
                      "get_settings", "list_versions", "read_version_detail", "get_instance_settings",
                      "list_java", "advise_memory", "read_game_log",
                      "search_modrinth", "search_curseforge", "translate_query",
-                     "computer_mouse", "computer_type", "computer_key", "computer_open", "computer_window",
-                     "game_focus", "game_key", "game_click",
                      "list_content_library", "list_saves", "list_backups", "list_accounts",
                      "list_tasks", "list_notifications", "diagnose_instance", "analyze_crash",
                      "check_mod_conflicts", "check_environment", "check_updates",
@@ -118,8 +116,13 @@ public class NovaToolRegistryTests
                      // 任务 / 通知 / 账户 / 自更新：同样是启动器主界面上的功能
                      "cancel_task", "clear_tasks", "clear_notifications",
                      "set_default_account", "remove_account", "install_update",
-                 })
-            Assert.Contains(required, names);
+                 };
+        // computer_* / game_* 底层依赖 user32/DWM，只在 Windows 注册
+        if (OperatingSystem.IsWindows())
+            required.AddRange(new[] { "computer_mouse", "computer_type", "computer_key", "computer_open", "computer_window", "game_focus", "game_key", "game_click" });
+
+        foreach (var name in required)
+            Assert.Contains(name, names);
     }
 
     [Fact]

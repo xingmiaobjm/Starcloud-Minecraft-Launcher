@@ -55,10 +55,12 @@ public sealed class HomeCardCollapseTests
         Assert.Equal(HorizontalAlignment.Right, card.HorizontalAlignment);
         Assert.Equal(VerticalAlignment.Bottom, card.VerticalAlignment);
 
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 40 && card.HorizontalAlignment != HorizontalAlignment.Stretch; i++)
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
+            window.CaptureRenderedFrame();
+            Thread.Sleep(10);
         }
 
         Assert.Equal(HorizontalAlignment.Stretch, card.HorizontalAlignment);
