@@ -109,6 +109,32 @@ public class TaskCenterServiceTests
     }
 
     [Fact]
+    public void Finish_RaisesFinishedEventWithState()
+    {
+        var tc = Fresh();
+        var finished = new List<(string Title, AppTaskState State)>();
+        void Handler(AppTask task, AppTaskState state) => finished.Add((task.Title, state));
+        tc.Finished += Handler;
+        try
+        {
+            var completed = tc.Begin("安装版本 1.20.1");
+            tc.Complete(completed, "版本 1.20.1 已就绪");
+            var failed = tc.Begin("安装版本 1.21.1");
+            tc.Fail(failed, "连接超时");
+            var cancelled = tc.Begin("安装版本 1.22.1");
+            tc.Cancel(cancelled);
+
+            Assert.Contains(("安装版本 1.20.1", AppTaskState.Completed), finished);
+            Assert.Contains(("安装版本 1.21.1", AppTaskState.Failed), finished);
+            Assert.Contains(("安装版本 1.22.1", AppTaskState.Cancelled), finished);
+        }
+        finally
+        {
+            tc.Finished -= Handler;
+        }
+    }
+
+    [Fact]
     public void Complete_Twice_AppendsSingleNotice()
     {
         var tc = Fresh();
@@ -140,6 +166,93 @@ public class TaskCenterServiceTests
 
         // 没有运行中的确定进度任务 → null（界面显示「—」，而不是编一个 0%）
         Assert.Null(tc.AggregateProgress);
+    }
+
+    [Fact]
+    public void Steps_PlanStartProgressComplete_TracksRealLifecycle()
+    {
+        var tc = Fresh();
+        var task = tc.Begin("安装版本 1.20.1");
+
+        tc.PlanSteps(task, ["下载原版 json 文件", "下载原版支持库文件", "下载原版资源文件"]);
+        Assert.Equal(3, task.Steps.Count);
+        Assert.All(task.Steps, step => Assert.Equal(AppTaskStepState.Pending, step.State));
+
+        tc.StartStep(task, "下载原版 json 文件");
+        Assert.Equal(AppTaskStepState.Running, task.Steps[0].State);
+        tc.CompleteStep(task, "下载原版 json 文件");
+        Assert.Equal(AppTaskStepState.Done, task.Steps[0].State);
+
+        tc.StartStep(task, "下载原版支持库文件");
+        tc.SetStepProgress(task, "下载原版支持库文件", 0.53);
+        Assert.Equal(AppTaskStepState.Done, task.Steps[0].State);
+        Assert.Equal(AppTaskStepState.Running, task.Steps[1].State);
+        Assert.Equal(0.53, task.Steps[1].Progress!.Value, 6);
+        Assert.Equal(AppTaskStepState.Pending, task.Steps[2].State);
+
+        tc.Complete(task, "版本 1.20.1 已就绪");
+        Assert.Equal(AppTaskStepState.Done, task.Steps[1].State);
+    }
+
+    [Fact]
+    public void Fail_MarksRunningStepFailed_AndCancelMarksCancelled()
+    {
+        var tc = Fresh();
+        var task = tc.Begin("安装版本 1.20.1");
+        tc.PlanSteps(task, ["下载原版 json 文件", "下载原版支持库文件"]);
+        tc.StartStep(task, "下载原版支持库文件");
+
+        tc.Fail(task, "连接超时");
+
+        Assert.Equal(AppTaskStepState.Failed, task.Steps[1].State);
+        Assert.Equal(AppTaskStepState.Pending, task.Steps[0].State);
+
+        var cancelled = tc.Begin("安装版本 1.21.1");
+        tc.PlanSteps(cancelled, ["下载原版 json 文件"]);
+        tc.StartStep(cancelled, "下载原版 json 文件");
+        tc.Cancel(cancelled);
+        Assert.Equal(AppTaskStepState.Cancelled, cancelled.Steps[0].State);
+    }
+
+    [Fact]
+    public void RemainingFiles_SumsRunningTaskFileCounts()
+    {
+        var tc = Fresh();
+        var installing = tc.Begin("安装版本 1.20.1");
+        tc.Update(installing, 0.25, "1/4 文件", remainingFiles: 3);
+        var launching = tc.Begin("启动游戏");
+        tc.Update(launching, 0.5, "启动中");
+
+        Assert.Equal(3, tc.RemainingFiles);
+
+        tc.Complete(installing);
+        Assert.Null(tc.RemainingFiles);   // 剩下的运行中任务没有文件计数 → 未知
+        tc.Complete(launching);
+        Assert.Equal(0, tc.RemainingFiles);   // 没有运行中任务 → 0
+    }
+
+    [Fact]
+    public void TaskCenterProgress_MapsBatchProgressToTaskAndStep()
+    {
+        var tc = Fresh();
+        var task = tc.Begin("安装版本 1.20.1");
+        tc.PlanSteps(task, ["下载原版支持库文件"]);
+        tc.StartStep(task, "下载原版支持库文件");
+        BatchProgress? forwarded = null;
+
+        var progress = new TaskCenterProgress(task, new DelegateProgress(p => forwarded = p));
+        progress.Report(new BatchProgress("下载原版支持库文件", 1, 4, 50, 100, 10, 5));
+
+        Assert.NotNull(forwarded);
+        Assert.Equal(0.5, task.Progress!.Value, 6);
+        Assert.Equal(3, task.RemainingFiles);
+        Assert.Equal(0.5, task.Steps[0].Progress!.Value, 6);
+        Assert.Equal(AppTaskStepState.Running, task.Steps[0].State);
+    }
+
+    private sealed class DelegateProgress(Action<BatchProgress> report) : IProgress<BatchProgress>
+    {
+        public void Report(BatchProgress value) => report(value);
     }
 
     [Fact]

@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.Shell;
+using Starcloud.App.Ui.Controls;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Shared;
 using Starcloud.Core.Application.Contracts;
@@ -162,7 +163,6 @@ public partial class DownloadPage : UserControl
     {
         if (Browser.LatestEntry(true) is { } entry) await OpenDetailAsync(entry);
     }
-    private void CancelInstall_Click(object? sender, RoutedEventArgs e) => Browser.CancelInstall();
     private async void Import_Click(object? sender, RoutedEventArgs e) => await MrPackFlow.PickAndImportAsync(this);
     private async void More_Click(object? sender, RoutedEventArgs e) => await Browser.LoadMoreAsync();
     private async void Reset_Click(object? sender, RoutedEventArgs e)
@@ -525,6 +525,7 @@ public partial class DownloadPage : UserControl
 
         var cts = Browser.BeginInstall();
         Need<Button>("StartDownloadButton").IsEnabled = false;
+        Toast.Show($"开始下载 {entry.Id}");
         try
         {
             var progress = new Progress<BatchProgress>(Browser.ReportInstall);

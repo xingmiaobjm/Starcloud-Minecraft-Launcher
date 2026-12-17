@@ -450,6 +450,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             content.Children.Add(buttons); dialog.Content = content;
             confirm.Click += (_, _) => dialog.Close(true); cancel.Click += (_, _) => dialog.Close(false);
             if (!await dialog.ShowDialog<bool>(window)) return;
+            Starcloud.App.Ui.Controls.Toast.Show($"开始下载 {entry.Id}");
             IsInstalling = true; InstallProgress = 0;
             var operation = new CancellationTokenSource(); _install = operation;
             try

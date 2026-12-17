@@ -5,8 +5,10 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
+using Starcloud.App.Ui.Controls;
 using Starcloud.App.Views;
 using Starcloud.Core.Plugins;
+using Starcloud.Core.Services;
 using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App;
@@ -82,6 +84,7 @@ public partial class MainWindow : Window
         _navigation.SelectionChanged += OnNavigationChanged;
         _footer.SelectionChanged += OnNavigationChanged;
         LauncherUi.State.NavigationRequested += OnPageNavigationRequested;
+        TaskCenterService.Instance.Finished += OnTaskFinished;
         AppServices.Instance.SettingsStore.Changed += OnSettingsChanged;
         // 插件宿主可能晚于窗口创建才绑定（外部插件异步登记）：绑定变化后重建路由，
         // 让贡献的一级导航项无需重启即出现在侧栏。
@@ -91,6 +94,7 @@ public partial class MainWindow : Window
             PropertyChanged -= OnMainWindowPropertyChanged;
             _dismissOverlay?.Invoke();
             LauncherUi.State.NavigationRequested -= OnPageNavigationRequested;
+            TaskCenterService.Instance.Finished -= OnTaskFinished;
             AppServices.Instance.SettingsStore.Changed -= OnSettingsChanged;
             PluginsPageRuntimeBinding.Changed -= OnPluginRuntimeChanged;
             if (_routeHost is not null) _routeHost.ContributionsChanged -= OnPluginContributionsChanged;
@@ -473,6 +477,29 @@ public partial class MainWindow : Window
         // The guarded path is observable through NavigateToPageAsync for callers that await it.
         var navigation = NavigateToPageAsync(pageName);
         if (!navigation.IsCompletedSuccessfully) _ = ObserveNavigationAsync(navigation);
+    }
+
+    /// <summary>任务收尾时在左上角提示（只对可取消的真实安装/下载任务提示，聚合型任务不刷屏）。</summary>
+    private void OnTaskFinished(AppTask task, AppTaskState state)
+    {
+        if (!task.CanCancel) return;
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => OnTaskFinished(task, state));
+            return;
+        }
+        switch (state)
+        {
+            case AppTaskState.Completed:
+                Toast.Show($"{task.Title} 完成");
+                break;
+            case AppTaskState.Failed:
+                Toast.Show($"{task.Title} 失败：{task.Detail}", ToastKind.Error, TimeSpan.FromSeconds(6));
+                break;
+            case AppTaskState.Cancelled:
+                Toast.Show($"{task.Title} 已取消");
+                break;
+        }
     }
 
     private void OnNavigationChanged(object? sender, SelectionChangedEventArgs e)

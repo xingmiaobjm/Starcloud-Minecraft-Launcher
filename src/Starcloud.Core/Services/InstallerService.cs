@@ -167,6 +167,9 @@ public sealed class InstallerService
         Directory.CreateDirectory(VersionDir(dotMc, versionId));
 
         // 1. 版本 JSON
+        var reporter = progress as ITaskStepReporter;
+        const string jsonStage = "下载原版 json 文件";
+        reporter?.StartStep(jsonStage);
         var versionJson = await _downloader.GetStringAsync(versionUrl, ct);
         var version = JsonSerializer.Deserialize<MinecraftVersion>(versionJson)
                       ?? throw new InvalidOperationException($"版本 {versionId} 解析失败");
@@ -177,6 +180,7 @@ public sealed class InstallerService
         // 不同步的话这份副本在详情页/启动器眼里仍是原版，等于"装了多份但只有一份有名字"。
         if (!string.Equals(version.Id, versionId, StringComparison.Ordinal))
             InstanceLayout.PatchJsonId(jsonPath, versionId);
+        reporter?.CompleteStep(jsonStage);
 
         // 2. 安装内容（jar + 库 + 资源）
         await InstallVersionContentAsync(version, versionId, settings, progress, ct);
@@ -225,6 +229,16 @@ public sealed class InstallerService
         LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct,
         string metaHost, string metaApi, string? targetId = null)
     {
+        var reporter = progress as ITaskStepReporter;
+        var loaderName = metaHost switch
+        {
+            "meta.quiltmc.org" => "Quilt",
+            "meta.legacyfabric.net" => "Legacy Fabric",
+            _ => "Fabric",
+        };
+        var configStage = $"下载 {loaderName} 配置";
+        reporter?.StartStep(configStage);
+
         var profileUrl = $"https://{metaHost}/{metaApi}/versions/loader/{mcVersion}/{loaderVersion}/profile/json";
         var profileJson = await _downloader.GetStringAsync(profileUrl, headers: null, ct: ct, trackSourceHealth: false);
         var profile = JsonSerializer.Deserialize<FabricProfile>(profileJson)
@@ -249,14 +263,22 @@ public sealed class InstallerService
         await File.WriteAllTextAsync(
             VersionJsonPath(dotMc, id),
             JsonSerializer.Serialize(merged, SettingsJson.Options), ct);
+        reporter?.CompleteStep(configStage);
 
-        await InstallVersionContentAsync(merged, id, settings, progress, ct);
+        await InstallVersionContentAsync(merged, id, settings, progress, ct,
+            libraryStage: $"下载 {loaderName} 支持库文件",
+            resourceStage: "检查游戏资源文件",
+            nativeStage: "下载游戏本地库文件");
     }
 
     private async Task InstallVersionContentAsync(MinecraftVersion version, string id,
-        LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct)
+        LauncherSettings settings, IProgress<BatchProgress>? progress, CancellationToken ct,
+        string libraryStage = "下载原版支持库文件",
+        string resourceStage = "下载原版资源文件",
+        string nativeStage = "下载本地库文件")
     {
         var dotMc = settings.DotMinecraft;
+        var reporter = progress as ITaskStepReporter;
 
         // client jar
         var client = version.Downloads?.Client
@@ -265,6 +287,7 @@ public sealed class InstallerService
         {
             (client.Url, VersionJarPath(dotMc, id), client.Sha1, client.Size),
         };
+        var assetFiles = new List<(string Url, string Dest, string? Sha1, long Size)>();
 
         // 库（含规则过滤 + 当前平台 natives）
         var versionDir = VersionDir(dotMc, id);
@@ -325,7 +348,7 @@ public sealed class InstallerService
                 foreach (var (_, obj) in assetIndex.Objects)
                 {
                     var hashPrefix = obj.Hash[..2];
-                    files.Add((
+                    assetFiles.Add((
                         $"https://resources.download.minecraft.net/{hashPrefix}/{obj.Hash}",
                         Path.Combine(objectsDir, hashPrefix, obj.Hash),
                         obj.Hash, obj.Size));
@@ -335,26 +358,26 @@ public sealed class InstallerService
 
         // 磁盘空间预检：下载到一半才报「磁盘已满」是最难受的失败方式（用户已经等了很久）。
         // 资源对象动辄几千个，这里按总量一次性判断。
-        var expectedBytes = files.Sum(f => Math.Max(f.Size, 0));
+        var expectedBytes = files.Sum(f => Math.Max(f.Size, 0))
+                            + assetFiles.Sum(f => Math.Max(f.Size, 0));
         if (!DiskSpaceGuard.Check(dotMc, expectedBytes, out _, out var spaceMsg))
             throw new InvalidOperationException(spaceMsg);
 
-        // 批量下载
-        await _downloader.DownloadBatchAsync(files, "下载游戏文件",
-            settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
-
-        // natives 下载 + 解压
-        if (nativesJobs.Count > 0)
+        // 支持库（客户端 jar + 库 + 日志配置）批量下载
+        reporter?.StartStep(libraryStage);
+        if (files.Count > 0)
         {
-            Directory.CreateDirectory(nativesDir);
-            var nativeFiles = nativesJobs
-                .Select(j => (j.File.Url, j.Dest, (string?)j.File.Sha1, j.File.Size)).ToList();
-            await _downloader.DownloadBatchAsync(nativeFiles.Select(f => (f.Item1, f.Item2, f.Item3, f.Item4)).ToList(),
-                "下载本地库", settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
-            foreach (var job in nativesJobs)
-            {
-                ExtractNatives(job.Dest, nativesDir, job.Extract);
-            }
+            await _downloader.DownloadBatchAsync(files, libraryStage,
+                settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
+        }
+        reporter?.CompleteStep(libraryStage);
+
+        // 资源文件批量下载（真实分开的批次，任务中心可显示「下载原版资源文件」步骤与剩余文件数）
+        reporter?.StartStep(resourceStage);
+        if (assetFiles.Count > 0)
+        {
+            await _downloader.DownloadBatchAsync(assetFiles, resourceStage,
+                settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
         }
 
         // 旧版资源：index 里声明 virtual / map_to_resources 时，objects 只是哈希池，
@@ -372,6 +395,23 @@ public sealed class InstallerService
                 await Task.Run(() => MaterializeLegacyAssets(
                     assetIndex.Objects, objectsDir,
                     Path.Combine(dotMc, "resources")), ct);
+        }
+        reporter?.CompleteStep(resourceStage);
+
+        // natives 下载 + 解压
+        if (nativesJobs.Count > 0)
+        {
+            Directory.CreateDirectory(nativesDir);
+            reporter?.StartStep(nativeStage);
+            var nativeFiles = nativesJobs
+                .Select(j => (j.File.Url, j.Dest, (string?)j.File.Sha1, j.File.Size)).ToList();
+            await _downloader.DownloadBatchAsync(nativeFiles.Select(f => (f.Item1, f.Item2, f.Item3, f.Item4)).ToList(),
+                nativeStage, settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
+            foreach (var job in nativesJobs)
+            {
+                ExtractNatives(job.Dest, nativesDir, job.Extract);
+            }
+            reporter?.CompleteStep(nativeStage);
         }
     }
 

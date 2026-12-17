@@ -43,6 +43,8 @@ public sealed class VersionInstallCoordinator(
         task.CanCancel = true;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
         var tracked = new TaskCenterProgress(task, progress);
+        tracked.PlanSteps("下载原版 json 文件", "下载原版支持库文件", "下载原版资源文件");
+        if (request.Loader is { } planned) PlanLoaderSteps(tracked, planned);
         try
         {
             await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, tracked, linked.Token);
@@ -77,6 +79,7 @@ public sealed class VersionInstallCoordinator(
         task.CanCancel = true;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
         var tracked = new TaskCenterProgress(task, progress);
+        PlanLoaderSteps(tracked, loader);
         try
         {
             var result = await InstallLoaderCoreAsync(mcVersion, loader, targetInstanceId, tracked, linked.Token);
@@ -147,7 +150,13 @@ public sealed class VersionInstallCoordinator(
                     ForgeInstallerService.ForgeInstallerUrl(mcVersion, loader.Version),
                     mcVersion, javaMajor, current, progress, ct);
                 if (targetInstanceId is { Length: > 0 })
+                {
+                    var reporter = progress as ITaskStepReporter;
+                    const string attachStage = "挂接 Forge 到实例";
+                    reporter?.StartStep(attachStage);
                     AttachLoader(dotMc, mcVersion, loader.Version, installed, targetInstanceId, isNeoForge: false);
+                    reporter?.CompleteStep(attachStage);
+                }
                 var loaderId = installed ?? $"{mcVersion}-forge-{loader.Version}";
                 return new VersionInstallResult(targetInstanceId ?? mcVersion, loaderId);
             }
@@ -157,12 +166,49 @@ public sealed class VersionInstallCoordinator(
                     ForgeInstallerService.NeoForgeInstallerUrl(mcVersion, loader.Version),
                     mcVersion, javaMajor, current, progress, ct);
                 if (targetInstanceId is { Length: > 0 })
+                {
+                    var reporter = progress as ITaskStepReporter;
+                    const string attachStage = "挂接 NeoForge 到实例";
+                    reporter?.StartStep(attachStage);
                     AttachLoader(dotMc, mcVersion, loader.Version, installed, targetInstanceId, isNeoForge: true);
+                    reporter?.CompleteStep(attachStage);
+                }
                 var loaderId = installed ?? $"neoforge-{loader.Version}";
                 return new VersionInstallResult(targetInstanceId ?? mcVersion, loaderId);
             }
             default:
                 throw new InvalidOperationException($"不支持的加载器：{loader.Kind}");
+        }
+    }
+
+    private static string LoaderLabel(LoaderSelection loader) => loader.Kind.ToLowerInvariant() switch
+    {
+        "forge" => "Forge",
+        "neoforge" => "NeoForge",
+        "fabric" => "Fabric",
+        "legacyfabric" => "Legacy Fabric",
+        "quilt" => "Quilt",
+        _ => loader.Kind,
+    };
+
+    /// <summary>按加载器类型预登记真实会执行的步骤（未开始显示为等待，不编造不存在的步骤）。</summary>
+    private static void PlanLoaderSteps(ITaskStepReporter reporter, LoaderSelection loader)
+    {
+        var label = LoaderLabel(loader);
+        switch (loader.Kind.ToLowerInvariant())
+        {
+            case "fabric":
+            case "quilt":
+            case "legacyfabric":
+                reporter.PlanSteps(
+                    $"下载 {label} 配置",
+                    $"下载 {label} 支持库文件",
+                    "检查游戏资源文件");
+                break;
+            case "forge":
+            case "neoforge":
+                reporter.PlanSteps($"下载 {label} 安装器", $"分析 {label} 安装包");
+                break;
         }
     }
 

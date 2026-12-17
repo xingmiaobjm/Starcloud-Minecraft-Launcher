@@ -418,13 +418,6 @@
       <StackPanel Grid.Row="3" Spacing="6" IsVisible="{Binding IsCommunity}">
         <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" Classes="secondary" VerticalAlignment="Center"/><Button Grid.Column="1" Content="加载更多" IsVisible="{Binding HasMore}" Click="More_Click" Margin="8,0"/></Grid>
       </StackPanel>
-      <Border Grid.RowSpan="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" IsVisible="{Binding IsInstalling}" Background="{DynamicResource AppSurfaceBrush}" BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" ZIndex="1">
-        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
-          <TextBlock Text="{Binding Status}" FontSize="12"/>
-          <ProgressBar Grid.Row="1" Value="{Binding InstallProgress}" Minimum="0" Maximum="100" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Grid.RowSpan="2" Content="取消下载" Click="CancelInstall_Click" Margin="12,0,0,0" />
-        </Grid>
-      </Border>
     </Grid>
   </Grid>
 </UserControl>

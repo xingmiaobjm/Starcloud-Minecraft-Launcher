@@ -16,6 +16,7 @@ public partial class MainWindow
     private int _shellInputLocks;
     private bool _shellHostWasEnabled;
     private IDisposable? _pendingTransitionSnapshot;
+    private string? _lastReturnPageId;
 
     /// <summary>
     /// All shell entry points share this boundary. A rejected transition leaves the
@@ -104,6 +105,9 @@ public partial class MainWindow
                 : leavingContent ? PageTransitionKind.ContentOut : PageTransitionKind.Vertical;
             AnimatePageTransition(target, IsForwardNavigation(route?.Id), transitionKind);
             CurrentPage = route?.Id ?? "VersionDetail";
+            if (route is not null && route.InNav &&
+                !string.Equals(route.Id, "Tasks", StringComparison.OrdinalIgnoreCase))
+                _lastReturnPageId = route.Id;
             if (route is not null)
             {
                 _committedNavigation = IsNavRoute(route) ? route : null;
@@ -172,6 +176,18 @@ public partial class MainWindow
         var snapshot = _pendingTransitionSnapshot;
         _pendingTransitionSnapshot = null;
         PageTransitionAnimator.Play(this, _pageHost, _pageHost.Content as Control, newContent, forward, kind, snapshot);
+    }
+
+    /// <summary>任务中心所有任务结束后自动返回进入前的页面（没有记录时回首页）。</summary>
+    public void ExitTaskCenter()
+    {
+        if (!string.Equals(CurrentPage, "Tasks", StringComparison.OrdinalIgnoreCase)) return;
+        var target = _lastReturnPageId;
+        if (string.IsNullOrEmpty(target) ||
+            string.Equals(target, "Tasks", StringComparison.OrdinalIgnoreCase) ||
+            _routes.All(r => !r.Id.Equals(target, StringComparison.OrdinalIgnoreCase)))
+            target = _routes.FirstOrDefault(r => r.InNav && !IsFooterRoute(r.Id))?.Id ?? "Home";
+        NavigateToPage(target);
     }
 
     /// <summary>目标路由在侧栏中位于当前页之下 → 正向（向下）切换。</summary>

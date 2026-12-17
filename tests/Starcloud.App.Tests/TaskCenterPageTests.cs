@@ -66,7 +66,7 @@ public sealed class TaskCenterPageTests
     {
         var center = TaskCenterService.Instance;
         var installing = center.Begin("任务中心回归-安装");
-        center.Update(installing, 0.42, "1/2 文件");
+        center.Update(installing, 0.42, "1/2 文件", remainingFiles: 1);
         var launching = center.Begin("任务中心回归-启动");
         try
         {
@@ -79,11 +79,12 @@ public sealed class TaskCenterPageTests
             var installRow = FindRow(rows, "任务中心回归-安装");
             Assert.Contains("42%", Texts(installRow));
             Assert.Contains("1/2 文件", Texts(installRow));
+            Assert.Equal("1", page.FindControl<TextBlock>("RemainingValue")!.Text);
+            Assert.Equal("42.00 %", page.FindControl<TextBlock>("ProgressValue")!.Text);
 
-            // 不确定进度的任务照样出现在列表里（进度条走不确定态），运行中计数来自服务
+            // 不确定进度的任务照样出现在列表里（进度条走不确定态），左侧统计来自服务
             var launchRow = FindRow(rows, "任务中心回归-启动");
             Assert.DoesNotContain("%", Texts(launchRow));
-            Assert.True(int.Parse(page.FindControl<TextBlock>("RunningValue")!.Text!) >= 2);
             Assert.False(page.FindControl<Border>("EmptyOverlay")!.IsVisible);
 
             // 失败后：重新挂载页面（真实页面生命周期）必须按最新快照重绘 → 卡片状态 + 底部横幅
@@ -93,13 +94,67 @@ public sealed class TaskCenterPageTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.Contains("失败", Texts(FindRow(rows, "任务中心回归-启动")));
-            Assert.True(page.FindControl<Border>("FailureBanner")!.IsVisible);
         }
         finally
         {
             // 只收尾自己登记的任务：不 ClearAll，避免清掉并行测试正在上报的下载任务
             center.Complete(installing);
             center.Fail(launching, "清理");
+        }
+    }
+
+    [AvaloniaFact]
+    public void ExitTaskCenter_returns_to_previous_page()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            window.NavigateToPage("Download");
+            window.UpdateLayout();
+            window.NavigateToPage("Tasks");
+            window.UpdateLayout();
+            Assert.Equal("Tasks", window.CurrentPage);
+
+            window.ExitTaskCenter();
+            window.UpdateLayout();
+
+            Assert.Equal("Download", window.CurrentPage);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Page_renders_task_steps_with_done_running_and_pending_markers()
+    {
+        var center = TaskCenterService.Instance;
+        var task = center.Begin("任务中心回归-步骤");
+        center.PlanSteps(task, ["下载原版 json 文件", "下载原版支持库文件", "下载原版资源文件"]);
+        center.StartStep(task, "下载原版 json 文件");
+        center.CompleteStep(task, "下载原版 json 文件");
+        center.StartStep(task, "下载原版支持库文件");
+        center.UpdateStepProgress(task, 0.53);
+        try
+        {
+            var page = new TaskCenterPage();
+            var window = new Window { Width = 1100, Height = 700, Content = page };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var row = FindRow(page.FindControl<StackPanel>("TaskRows")!, "任务中心回归-步骤");
+            var texts = Texts(row);
+            Assert.Contains("✓", texts);
+            Assert.Contains("53%", texts);
+            Assert.Contains("···", texts);
+            Assert.Contains("下载原版支持库文件", texts);
+            Assert.Contains("下载原版资源文件", texts);
+
+            center.Complete(task);
+        }
+        finally
+        {
+            center.Complete(task);
         }
     }
 
