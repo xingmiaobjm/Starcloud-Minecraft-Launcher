@@ -1,5 +1,7 @@
 # 参与 SCML 开发
 
+代码怎么写、怎么验证见 [`AGENTS.md`](AGENTS.md)（动效/性能/验证的硬约束）；本文件管分支、提交与 PR 流程。
+
 ## 环境
 
 - .NET SDK 10.0.100+（见 `global.json`，允许 `latestFeature` 前滚）
@@ -14,11 +16,30 @@ dotnet run --project src/Starcloud.App
 
 ## 分支与合并
 
-- `main`：可发布历史，只接受 `alpha → main` 的发布 PR；tag 只打在这里
-- `alpha`：日常集成分支，功能分支 PR 的目标分支
-- 短分支：`feat/<topic>`、`fix/<topic>`、`refactor/<topic>`、`docs/<topic>`、`chore/<topic>`
-- 短分支用 **Squash** 合并；发布 PR 用 **Merge commit**；合并后删除源分支
-- 不直接向 `main` / `alpha` 推送，不 force push，不 rebase 已推送的分支
+长驻分支：
+
+- `main`：稳定发布分支，tag 只打在这里；只接受 `beta → main` 的发布 PR，以及 `hotfix/* → main` 的紧急修复 PR
+- `beta`：候选发布/稳定化分支，只接受 `alpha → beta` 的晋升 PR 与必要修复；发布冻结期内不再合入新功能
+- `alpha`：日常集成分支，所有功能先合入这里；普通 PR 默认目标分支
+
+个人/开发分支：
+
+- `dev/<name>`：个人集成分支（如 `dev/xingmiao`），从 `alpha` 切出，用于个人日常整合；同步 `alpha` 时用 merge
+- 短分支：`feat/<topic>`、`fix/<topic>`、`refactor/<topic>`、`docs/<topic>`、`chore/<topic>`，从最新 `alpha` 或对应 `dev/<name>` 切出
+
+合并方向与方式：
+
+| 方向 | 方式 | 说明 |
+|---|---|---|
+| `dev/<name>` / 短分支 → `alpha` | **Squash** | 日常功能合入；PR 标题即最终提交标题；合并后删除短分支 |
+| `alpha` → `beta` | **Merge commit** | 阶段晋升/候选发布；必须 CI 全绿，不 squash、不 rebase |
+| `beta` → `main` | **Merge commit** | 发布 PR（`chore(release): vX.Y.Z`）；必须更新 CHANGELOG、CI 全绿 |
+| `hotfix/<topic>` → `main` | **Squash** | 仅紧急修复；合并后必须把 `main` 反向合回 `beta` 和 `alpha` |
+| `main` → `beta` → `alpha` | **Merge commit** | 发布或热修后的反向同步，保持祖先关系，避免下次晋升冲突 |
+
+- 不直接向 `main` / `beta` / `alpha` 推送；禁止对长驻分支 force push；不 rebase 已推送的共享分支
+- 个人分支仅本人使用时允许 rebase/force push；合并后删除短分支，`dev/<name>` 保留
+- 发布链路：`alpha → beta → main`，在 `main` 打 tag；发布后再把 `main` 合回 `beta`、`beta` 合回 `alpha`
 
 完整规则、保护建议与待确认项见 [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md)。
 
@@ -54,7 +75,7 @@ docs: 补充插件签名与权限说明
 
 - 第一行写“做了什么”，正文写“为什么”；一个提交只做一件事
 - 不在提交信息里粘贴密钥、token、个人路径
-- 不直接向 `main` / `alpha` 推送
+- 不直接向 `main` / `beta` / `alpha` 推送
 
 启用本地模板与钩子：
 
@@ -65,13 +86,13 @@ git config --local core.hooksPath .githooks
 
 ## PR
 
-- 目标分支默认 `alpha`；只有发布 PR 指向 `main`
+- 目标分支默认 `alpha`；`alpha → beta` 为候选晋升 PR；`beta → main` 为发布 PR
 - 标题同样使用 Conventional Commits（squash 后作为提交标题）
 - 说明改了什么、为什么改、怎么验证；UI 改动附截图
 - 提交前跑 `dotnet test Starcloud.slnx -c Debug`，CI 必须通过
 - 不混入无关格式化或重构
-- 合并前必须通过 `build`、`hygiene`、`pr-title`、`dependency-review`；短分支用 Squash，发布 PR 用 Merge commit
-- 合并到 `alpha` 后删除源分支；评审与合并权限细节见 [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md#15-评审与合并权限)
+- 合并前必须通过 `build`、`hygiene`、`pr-title`、`dependency-review`；`dev/<name>`/短分支用 Squash，`alpha → beta` 与 `beta → main` 用 Merge commit
+- 合并到 `alpha` 后删除短分支（`dev/<name>` 保留）；评审与合并权限细节见 [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md#15-评审与合并权限)
 
 ## Issue 与标签
 
