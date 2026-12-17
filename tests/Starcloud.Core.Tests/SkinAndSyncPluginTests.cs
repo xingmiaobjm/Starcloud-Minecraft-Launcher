@@ -3,6 +3,7 @@
 // 皮肤库用真实 SkinLibraryService（临时目录）+ 仓库里的 alex.png 走一次导入/查找/删除，
 // 确认契约不是空壳；存档同步需要链路与登录态，这里用替身验证插件接线。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
@@ -23,7 +24,12 @@ public sealed class SkinAndSyncPluginTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch { /* 清不掉不影响断言 */ }
     }
 
-    private KernelHost NewKernel() => new(new KernelOptions { DataRoot = _root });
+    private KernelHost NewKernel()
+    {
+        var kernel = new KernelHost(new KernelOptions { DataRoot = _root });
+        kernel.Register(LauncherContractsPlugin.Descriptor, _ => new LauncherContractsPlugin());
+        return kernel;
+    }
 
     /// <summary>仓库里的皮肤样例（相对测试输出目录向上找）</summary>
     private static string? FindSampleSkin()

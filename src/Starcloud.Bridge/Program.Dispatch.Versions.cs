@@ -285,7 +285,7 @@ public static partial class Program
             {
                 var packPath = p.GetProperty("packPath").GetString()!;
                 var probe = ModPackDetector.Detect(packPath)
-                    ?? throw new Exception("未能识别整合包格式。支持 Modrinth（.mrpack）、CurseForge（manifest.json）与 MultiMC / Prism（mmc-pack.json）。");
+                    ?? throw new Exception("未能识别整合包格式。支持 Modrinth（.mrpack）、packwiz（pack.toml）、CurseForge（manifest.json）与 MultiMC / Prism（mmc-pack.json）。");
                 string name; string gameVersion = "";
                 var deps = new Dictionary<string, string>();
                 int fileCount; long totalBytes; var contentRoot = probe.Root;
@@ -308,6 +308,15 @@ public static partial class Program
                         name = info.Name; gameVersion = info.GameVersion;
                         foreach (var kv in info.Dependencies) deps[kv.Key] = kv.Value;
                         fileCount = info.FileCount; totalBytes = info.TotalBytes;
+                        break;
+                    }
+                    case ModPackFormat.Packwiz:
+                    {
+                        var info = PackwizPackInstaller.ReadPackageInfo(packPath, probe.Root);
+                        name = info.Name; gameVersion = info.GameVersion;
+                        foreach (var kv in info.Dependencies) deps[kv.Key] = kv.Value;
+                        fileCount = info.DownloadFileCount + info.ContentFileCount;
+                        totalBytes = info.TotalBytes;
                         break;
                     }
                     case ModPackFormat.Raw:

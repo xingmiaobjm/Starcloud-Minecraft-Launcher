@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.LabProjectionCommunityTool" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.labCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+        <Style Selector="TextBlock.labHint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="TextBlock.labLabel"><Setter Property="Width" Value="96"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style Selector="Border.labSpine"><Setter Property="Width" Value="3"/><Setter Property="Height" Value="14"/><Setter Property="CornerRadius" Value="2"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
+        <Style Selector="ListBox.labCommunity ListBoxItem"><Setter Property="MinHeight" Value="54"/><Setter Property="Padding" Value="8,4"/><Setter Property="Margin" Value="0,2"/><Setter Property="CornerRadius" Value="8"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1280" Spacing="16">
+            <Border Classes="labCard">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="labSpine"/>
+                        <TextBlock Text="投影社区" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="SourceLabel" Classes="labHint" VerticalAlignment="Center" MaxWidth="720" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Text="聚合 GitHub（镜像优先、直连回退）与自定义源，自动检查 Release 里是否真的带投影文件；下载后直接落到 .minecraft/schematics。" Classes="labHint"/>
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBox x:Name="SearchBox" Watermark="搜索投影，例如 世吞、刷石机、litematic" KeyDown="Search_KeyDown"/>
+                        <Button x:Name="SearchButton" Grid.Column="1" Content="搜索" Classes="accent" Margin="8,0,0,0" Click="Search_Click"/>
+                        <Button x:Name="RefreshButton" Grid.Column="2" Content="强制刷新" Margin="8,0,0,0" Click="Refresh_Click"/>
+                    </Grid>
+                    <ProgressBar x:Name="Progress" IsVisible="False"/>
+                    <TextBlock x:Name="StatusText" Classes="labHint"/>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="labCard">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="labSpine"/>
+                        <TextBlock Text="搜索结果" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ResultCount" Classes="labHint" VerticalAlignment="Center"/>
+                        <Button Content="打开投影目录" HorizontalAlignment="Right" Margin="0,0,0,0" Click="OpenDirectory_Click"/>
+                    </StackPanel>
+                    <Grid MinHeight="220" MaxHeight="360">
+                        <ListBox x:Name="ResultList" Classes="labCommunity" Background="Transparent" SelectionChanged="Result_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Spacing="3">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding FileBadge}" Classes="labHint" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Subtitle}" Classes="labHint"/>
+                                        <TextBlock Text="{Binding Description}" Classes="labHint" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel x:Name="EmptyPanel" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+                            <TextBlock Text="还没有结果" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="EmptyHint" Text="输入关键词搜索投影；GitHub 匿名接口每小时只有 60 次额度，可展开下方「源设置」填入 Token。" Classes="labHint" MaxWidth="560" TextAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="DetailCard" Classes="labCard" IsVisible="False">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="labSpine"/>
+                        <TextBlock x:Name="DetailTitle" FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DetailDescription" Classes="labHint"/>
+                    <ItemsControl x:Name="FileList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,3">
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="labHint" VerticalAlignment="Center" Margin="8,0"/>
+                                    <Button Grid.Column="2" Content="下载" Tag="{Binding}" Click="Download_Click"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="FileHint" Classes="labHint"/>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="labCard">
+                <Expander Header="源设置（GitHub 代理 / Token / 自定义 JSON 源）" IsExpanded="False">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="GitHub API 基址" Classes="labLabel"/>
+                            <TextBox x:Name="GithubApiBox" Width="520" Watermark="留空 = 镜像优先；可填 https://gh-proxy.com/ 这类代理前缀"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="GitHub Token" Classes="labLabel"/>
+                            <TextBox x:Name="GithubTokenBox" Width="520" PasswordChar="●" Watermark="可选；匿名每小时 60 次，填 Token 后 5000 次"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="自定义源" Classes="labLabel" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                            <TextBox x:Name="CustomSourcesBox" Width="520" Height="64" AcceptsReturn="True" TextWrapping="Wrap" Watermark="每行一个返回 JSON 数组的接口地址"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="" Classes="labLabel"/>
+                            <Button Content="保存源设置" Classes="accent" Click="SaveSources_Click"/>
+                            <TextBlock x:Name="SourceSaveStatus" Classes="labHint" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

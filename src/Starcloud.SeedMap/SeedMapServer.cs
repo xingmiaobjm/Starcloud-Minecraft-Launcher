@@ -20,6 +20,8 @@ public sealed class SeedMapServer : IAsyncDisposable
     private int _port;
     private readonly Action<string>? _log;
 
+    private static int DefaultMc => SeedMapVersionTable.Default.CubiomesId!.Value;
+
     public SeedMapServer(Action<string>? log = null)
     {
         _log = log;
@@ -90,7 +92,7 @@ public sealed class SeedMapServer : IAsyncDisposable
                     case "/":
                     case "/index.html":
                         await WriteAsync(stream, 200, "OK", "text/html; charset=utf-8",
-                            Encoding.UTF8.GetBytes(PageHtml), ct);
+                            Encoding.UTF8.GetBytes(PageHtml.Replace("__DEFAULT_MC__", DefaultMc.ToString())), ct);
                         break;
 
                     case "/api/versions":
@@ -106,7 +108,7 @@ public sealed class SeedMapServer : IAsyncDisposable
                     case "/api/tile":
                     {
                         var seed = SeedMapRenderer.ParseSeed(Get(query, "seed", "0"));
-                        var mc = GetInt(query, "mc", 28);
+                        var mc = GetInt(query, "mc", DefaultMc);
                         var dim = GetInt(query, "dim", 0);
                         var bpp = SeedMapRenderer.ClampScale(GetInt(query, "bpp", 4));
                         var cx = GetInt(query, "cx", 0);
@@ -136,7 +138,7 @@ public sealed class SeedMapServer : IAsyncDisposable
                     case "/api/spawn":
                     {
                         var seed = SeedMapRenderer.ParseSeed(Get(query, "seed", "0"));
-                        var mc = GetInt(query, "mc", 28);
+                        var mc = GetInt(query, "mc", DefaultMc);
                         var rc = SeedMapNative.Spawn(mc, seed, out var sx, out var sz);
                         var json = rc == 0
                             ? JsonSerializer.SerializeToUtf8Bytes(new { ok = true, x = sx, z = sz })
@@ -148,7 +150,7 @@ public sealed class SeedMapServer : IAsyncDisposable
                     case "/api/biome":
                     {
                         var seed = SeedMapRenderer.ParseSeed(Get(query, "seed", "0"));
-                        var mc = GetInt(query, "mc", 28);
+                        var mc = GetInt(query, "mc", DefaultMc);
                         var dim = GetInt(query, "dim", 0);
                         var x = GetInt(query, "x", 0);
                         var z = GetInt(query, "z", 0);
@@ -161,7 +163,7 @@ public sealed class SeedMapServer : IAsyncDisposable
                     case "/api/structures":
                     {
                         var seed = SeedMapRenderer.ParseSeed(Get(query, "seed", "0"));
-                        var mc = GetInt(query, "mc", 28);
+                        var mc = GetInt(query, "mc", DefaultMc);
                         var dim = GetInt(query, "dim", 0);
                         var x0 = GetInt(query, "x0", -1024);
                         var z0 = GetInt(query, "z0", -1024);
@@ -365,7 +367,7 @@ public sealed class SeedMapServer : IAsyncDisposable
           <script>
           (() => {
             const $ = id => document.getElementById(id);
-            const state = { seed: '0', mc: 28, dim: 0, bpp: 4, cx: 0, cz: 0, w: 640, h: 360, req: 0 };
+            const state = { seed: '0', mc: __DEFAULT_MC__, dim: 0, bpp: 4, cx: 0, cz: 0, w: 640, h: 360, req: 0 };
             let drag = null;
             let versions = [];
             let versionIndex = 0;
@@ -376,8 +378,7 @@ public sealed class SeedMapServer : IAsyncDisposable
               try {
                 const list = await (await fetch('/api/versions')).json();
                 versions = list;
-                versionIndex = list.findIndex(v => v.id === 28);
-                if (versionIndex < 0) versionIndex = Math.max(0, list.length - 1);
+                versionIndex = Math.max(0, list.length - 1);
                 if (list.length) {
                   state.mc = list[versionIndex].id;
                   $('version').textContent = list[versionIndex].name;

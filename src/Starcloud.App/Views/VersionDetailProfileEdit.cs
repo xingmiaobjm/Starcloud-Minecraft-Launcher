@@ -9,6 +9,7 @@ public sealed record VersionDetailProfileEdit
     public string? Category { get; init; }
     public string? Note { get; init; }
     public string? Isolation { get; init; }
+    public string? GameDirectory { get; init; }
     public string MemoryMode { get; init; } = "global";
     public double MinimumMemory { get; init; }
     public double MaximumMemory { get; init; }
@@ -59,6 +60,15 @@ public sealed record VersionDetailProfileEdit
             width = Integer(Width, 200, 32767, "窗口宽度");
             height = Integer(Height, 200, 32767, "窗口高度");
         }
+        var gameDirectory = Optional(GameDirectory);
+        if (gameDirectory is not null)
+        {
+            if (gameDirectory.Length > 400) throw new InvalidOperationException("游戏目录路径过长（最多 400 个字符）。");
+            if (gameDirectory is "." or "..") throw new InvalidOperationException("游戏目录不能是 . 或 ..。");
+            if (gameDirectory.IndexOfAny(Path.GetInvalidPathChars()) >= 0 ||
+                gameDirectory.IndexOfAny(['<', '>', '"', '|', '?', '*']) >= 0)
+                throw new InvalidOperationException("游戏目录包含非法字符。");
+        }
         var server = Optional(Server);
         if (server is not null)
         {
@@ -81,6 +91,7 @@ public sealed record VersionDetailProfileEdit
         profile.Category = Optional(Category);
         profile.Note = string.IsNullOrWhiteSpace(Note) ? null : Note;
         profile.Isolation = Isolation;
+        profile.GameDirectory = gameDirectory;
         profile.MemoryMode = MemoryMode; profile.MemoryMinMb = min; profile.MemoryMaxMb = max;
         profile.JavaMode = JavaMode; profile.JavaPath = JavaMode == "manual" ? java : null;
         profile.WindowMode = WindowMode; profile.WindowWidth = width; profile.WindowHeight = height;

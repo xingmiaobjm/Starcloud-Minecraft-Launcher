@@ -1,3 +1,4 @@
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services.Loaders;
 
@@ -20,9 +21,11 @@ public sealed class BuiltinLoaderDetectionPlugin : PluginBase
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.LoaderDetection],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ILoaderDetector)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = ["fs.read:minecraft"],
     };
 

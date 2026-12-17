@@ -20,8 +20,9 @@ public sealed class SaveLibraryService(ManifestService manifest, SaveService sav
         var store = new InstanceSettingsStore(dotMc);
         foreach (var id in ListVersionIds(dotMc))
         {
-            if (!InstanceLayout.IsIsolated(store.Get(id), settings)) continue;
-            var root = InstanceLayout.GameRoot(dotMc, id, true);
+            var profile = store.Get(id);
+            if (!InstanceLayout.IsIsolated(profile, settings)) continue;
+            var root = InstanceLayout.GameRoot(dotMc, id, true, profile);
             result.AddRange(saves.ListSaves(root, id, true));
         }
 

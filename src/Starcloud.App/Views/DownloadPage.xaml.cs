@@ -4,9 +4,12 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.Shell;
+using Starcloud.App.Ui.Controls;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Shared;
 using Starcloud.Core.Application.Contracts;
@@ -18,7 +21,7 @@ namespace Starcloud.App.Views;
 
 public partial class DownloadPage : UserControl
 {
-    private enum LoaderKind { Forge, NeoForge, Fabric, Quilt }
+    private enum LoaderKind { Forge, NeoForge, Fabric, Quilt, LegacyFabric }
 
     private sealed class LoaderUi(
         Avalonia.Controls.Expander expander, Button recommended, TextBlock recommendedVersion,
@@ -39,7 +42,7 @@ public partial class DownloadPage : UserControl
     }
 
     private static readonly LoaderKind[] LoaderKinds =
-        [LoaderKind.Forge, LoaderKind.NeoForge, LoaderKind.Fabric, LoaderKind.Quilt];
+        [LoaderKind.Forge, LoaderKind.NeoForge, LoaderKind.Fabric, LoaderKind.Quilt, LoaderKind.LegacyFabric];
 
     private static readonly Dictionary<LoaderKind, string> LoaderCacheKinds = new()
     {
@@ -47,6 +50,7 @@ public partial class DownloadPage : UserControl
         [LoaderKind.NeoForge] = "neoforge",
         [LoaderKind.Fabric] = "fabric",
         [LoaderKind.Quilt] = "quilt",
+        [LoaderKind.LegacyFabric] = "legacyfabric",
     };
 
     private readonly IDownloadBrowserServices _services;
@@ -159,7 +163,6 @@ public partial class DownloadPage : UserControl
     {
         if (Browser.LatestEntry(true) is { } entry) await OpenDetailAsync(entry);
     }
-    private void CancelInstall_Click(object? sender, RoutedEventArgs e) => Browser.CancelInstall();
     private async void Import_Click(object? sender, RoutedEventArgs e) => await MrPackFlow.PickAndImportAsync(this);
     private async void More_Click(object? sender, RoutedEventArgs e) => await Browser.LoadMoreAsync();
     private async void Reset_Click(object? sender, RoutedEventArgs e)
@@ -202,6 +205,12 @@ public partial class DownloadPage : UserControl
             Need<Border>("QuiltRecommendedBadge"), Need<TextBlock>("QuiltRecommendedBadgeText"),
             Need<TextBlock>("QuiltCountText"), Need<ListBox>("QuiltBuildList"),
             Need<TextBlock>("QuiltEmptyText"), Need<TextBlock>("QuiltStatus"));
+        _loaderUi[LoaderKind.LegacyFabric] = new LoaderUi(
+            Need<Avalonia.Controls.Expander>("LegacyFabricExpander"), Need<Button>("LegacyFabricRecommended"),
+            Need<TextBlock>("LegacyFabricRecommendedVersion"), Need<TextBlock>("LegacyFabricRecommendedNote"),
+            Need<Border>("LegacyFabricRecommendedBadge"), Need<TextBlock>("LegacyFabricRecommendedBadgeText"),
+            Need<TextBlock>("LegacyFabricCountText"), Need<ListBox>("LegacyFabricBuildList"),
+            Need<TextBlock>("LegacyFabricEmptyText"), Need<TextBlock>("LegacyFabricStatus"));
     }
 
     private async Task OpenDetailAsync(DownloadEntry entry)
@@ -225,6 +234,7 @@ public partial class DownloadPage : UserControl
             // 已在详情态（防御路径）：直接提交，不重复过场。
             SetDetailSurface(open: true);
             Need<StellariaList>("VanillaList").IsVisible = false;
+            Dispatcher.UIThread.Post(PaintLoaderCards, DispatcherPriority.Loaded);
         }
         else
         {
@@ -240,6 +250,7 @@ public partial class DownloadPage : UserControl
                 detail.Opacity = 0; // 先压透明再显示，避免入场闪一帧
                 detail.IsVisible = true;
                 Need<StellariaList>("VanillaList").IsVisible = false;
+                Dispatcher.UIThread.Post(PaintLoaderCards, DispatcherPriority.Loaded);
                 await StellariaAnim.EnterAsync(detail, MotionPresets.PageEnter.With(
                     direction: MotionDirection.FromRight,
                     distance: DetailEnterTravel,
@@ -332,21 +343,34 @@ public partial class DownloadPage : UserControl
         return Task.WhenAll(ListContentTargets().Select(target => StellariaAnim.EnterAsync(target, enter)));
     }
 
-    /// <summary>详情打开时让列表卡片跨满右侧四行，并直接藏掉底下的筛选页签/最新版瓦片。</summary>
+    /// <summary>详情打开时整块列表卡片退场，让详情里每张卡片各自落在页面背景上（不再共用一张大卡）。</summary>
     private void SetDetailSurface(bool open)
     {
-        var surface = Need<Border>("ListSurface");
-        Grid.SetRow(surface, open ? 0 : 2);
-        Grid.SetRowSpan(surface, open ? 4 : 1);
-        // 藏内容比垫不透明背景更干净：浮层后面没有控件，半透明卡片色不会透出东西，
-        // 详情卡片和页面其它卡片观感一致。IsVanilla 绑定在内层 Grid 上，
+        // 列表卡片整块隐藏：详情态的头部与每个加载器都是独立卡片，之间必须露出页面背景，
+        // 否则底层 surface 会把卡片间隙填成一片白。IsVanilla 绑定在内层 Grid 上，
         // 代码只动外层宿主 Panel，两者互不覆盖。
+        Need<Border>("ListSurface").IsVisible = !open;
         Need<Panel>("VanillaFilterHost").IsVisible = !open;
         Need<Panel>("LatestTilesHost").IsVisible = !open;
     }
 
-    private void CancelDetail()
+    /// <summary>
+    /// 加载器卡片刷白：Stellaria 的 Expander 模板把头部底色写在模板内 Border#ToggleButtonBackground
+    /// 的本地值上（模板里的资源绑定），样式 setter 改不动它 —— 实测设 Expander.Background 只影响
+    /// 展开后的内容区，头部始终是主题灰。这里在模板实例化后直接写本地值，一次覆盖常态/悬浮/按下。
+    /// </summary>
+    private void PaintLoaderCards()
     {
+        // 只按模板里的控件名定位（页面用的是 Avalonia 的 Expander 模板），不依赖具体 Expander 类型：
+        // Stellaria 也有一个同名 Expander，OfType<Expander>() 会二义。
+        foreach (var border in Need<Grid>("DetailPanel").GetVisualDescendants().OfType<Border>())
+        {
+            if (border.Name is "ToggleButtonBackground" or "ExpanderContent")
+                border.Background = Brushes.White;
+        }
+    }
+
+    private void CancelDetail()    {
         _detailToken++;
         _detailLoad?.Cancel();
         _detailLoad?.Dispose();
@@ -417,6 +441,7 @@ public partial class DownloadPage : UserControl
                 ui.BuildList.ItemsSource = null;
                 ui.Empty.IsVisible = false;
                 ui.Status.Text = "获取中…";
+                if (kind == LoaderKind.LegacyFabric) ui.Expander.IsVisible = false;
                 continue;
             }
 
@@ -457,6 +482,8 @@ public partial class DownloadPage : UserControl
                 : anyPicked ? "与所选加载器互斥"
                 : builds.Count == 0 ? "无可用构建"
                 : "可以添加";
+            // Legacy Fabric 只对老版本有效：没有构建时不占位，避免每个版本都多一个空面板。
+            if (kind == LoaderKind.LegacyFabric) ui.Expander.IsVisible = builds.Count > 0;
         }
     }
 
@@ -498,6 +525,7 @@ public partial class DownloadPage : UserControl
 
         var cts = Browser.BeginInstall();
         Need<Button>("StartDownloadButton").IsEnabled = false;
+        Toast.Show($"开始下载 {entry.Id}");
         try
         {
             var progress = new Progress<BatchProgress>(Browser.ReportInstall);

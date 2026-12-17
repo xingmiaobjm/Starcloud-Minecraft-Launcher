@@ -1,11 +1,11 @@
-// 调度中心：全局任务总线。下载（聚合速度）/ 游戏启动 / Java 搜索等长任务在此登记，
-// UI（主窗口悬浮面板）订阅 Changed 定时快照刷新。线程安全；任务列表保留最近 60 条。
+// 任务中心：全局任务总线。下载（聚合速度）/ 游戏启动 / Java 搜索等长任务在此登记，
+// UI（任务中心页面）订阅 Changed 定时快照刷新。线程安全；任务列表保留最近 60 条。
 
 using System.Collections.ObjectModel;
 
 namespace Starcloud.Core.Services;
 
-/// <summary>调度中心任务状态</summary>
+/// <summary>任务中心任务状态</summary>
 public enum AppTaskState
 {
     Running,
@@ -17,7 +17,41 @@ public enum AppTaskState
 /// <summary>竞速下载的单源贡献（TotalBytes 预留：竞速分片无每源预期总量，显示为贡献占比）</summary>
 public sealed record AppTaskMirror(string Name, long Bytes, long? TotalBytes);
 
-/// <summary>调度中心的一条任务（进度 null = 不确定进度；Detail 为速度或阶段文本）</summary>
+/// <summary>任务步骤状态</summary>
+public enum AppTaskStepState
+{
+    Pending,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+/// <summary>任务步骤（真实安装/下载流程的逐阶段清单，进度 null = 不确定进度）</summary>
+public sealed class AppTaskStep
+{
+    public string Title { get; internal set; } = "";
+    public AppTaskStepState State { get; internal set; } = AppTaskStepState.Pending;
+    public double? Progress { get; internal set; }          // 0 ~ 1，仅 Running 有意义
+}
+
+/// <summary>
+/// 任务步骤上报入口（可选）：安装/下载流程通过它把真实阶段写入任务中心的步骤清单。
+/// 调用方拿到的仍是 <see cref="IProgress{BatchProgress}"/>，用 <c>as ITaskStepReporter</c> 探测即可。
+/// </summary>
+public interface ITaskStepReporter
+{
+    /// <summary>预先登记接下来会执行的步骤（保持现有状态，只追加缺失项为 Pending）</summary>
+    void PlanSteps(params string[] titles);
+    /// <summary>开始一个步骤（之前 Running 的步骤自动收尾为 Done）</summary>
+    void StartStep(string title);
+    /// <summary>更新当前 Running 步骤的进度（0~1）</summary>
+    void UpdateStepProgress(double? progress);
+    /// <summary>完成指定步骤</summary>
+    void CompleteStep(string title);
+}
+
+/// <summary>任务中心的一条任务（进度 null = 不确定进度；Detail 为速度或阶段文本）</summary>
 public sealed class AppTask
 {
     public string Id { get; } = Guid.NewGuid().ToString("N");
@@ -31,15 +65,24 @@ public sealed class AppTask
     /// <summary>竞速下载各源实时贡献（非竞速任务为空）</summary>
     public List<AppTaskMirror> Mirrors { get; internal set; } = [];
 
+    /// <summary>真实流程步骤清单（列表实例在结构变化时整体替换，读取方不会与写入竞争）</summary>
+    public List<AppTaskStep> Steps { get; internal set; } = [];
+
+    /// <summary>当前批次剩余文件数（来自真实 BatchProgress 的 TotalFiles - DoneFiles；未知为 null）</summary>
+    public int? RemainingFiles { get; internal set; }
+
+    /// <summary>内部聚合任务（「资源下载」「多源竞速下载」）：只用于速度/统计采样，不在任务中心渲染卡片</summary>
+    public bool IsAggregate { get; internal set; }
+
     /// <summary>
-    /// 调度中心要不要展示「取消」按钮。
+    /// 任务中心要不要展示「取消」按钮。
     /// <para>只有把 <see cref="Cts"/> 真正接进执行链的任务才置位——聚合型任务
     /// （「资源下载」是全部下载活动的总速度展示、「多源竞速下载」是竞速聚合）取消没有意义。</para>
     /// </summary>
     public bool CanCancel { get; set; }
 }
 
-/// <summary>调度中心（单例）：Begin 登记 → Update 报告进度 → Complete / Fail 收尾。</summary>
+/// <summary>任务中心（单例）：Begin 登记 → Update 报告进度 → Complete / Fail 收尾。</summary>
 public sealed class TaskCenterService
 {
     public static TaskCenterService Instance { get; } = new();
@@ -50,6 +93,9 @@ public sealed class TaskCenterService
 
     /// <summary>任意变化（新增 / 进度 / 收尾）后触发；UI 侧应节流刷新（定时快照）</summary>
     public event Action? Changed;
+
+    /// <summary>任务收尾（完成 / 失败 / 取消）后触发，供外壳弹左上角反馈。</summary>
+    public event Action<AppTask, AppTaskState>? Finished;
 
     /// <summary>登记新任务；已存在同标题的运行中任务时直接复用（避免 Java 搜索等高频重复登记）</summary>
     public AppTask Begin(string title)
@@ -68,12 +114,99 @@ public sealed class TaskCenterService
     }
 
     /// <summary>更新进度与详情（均可选，null = 保持不变）</summary>
-    public void Update(AppTask task, double? progress = null, string? detail = null)
+    public void Update(AppTask task, double? progress = null, string? detail = null, int? remainingFiles = null)
     {
         lock (_gate)
         {
             task.Progress = progress ?? task.Progress;
             if (detail is not null) task.Detail = detail;
+            if (remainingFiles is not null) task.RemainingFiles = Math.Max(0, remainingFiles.Value);
+            Changed?.Invoke();
+        }
+    }
+
+    // ── 任务步骤：登记 / 开始 / 推进度 / 完成 ──
+
+    /// <summary>追加待执行步骤（已存在的同名步骤保持原状态，不重复添加）</summary>
+    public void PlanSteps(AppTask task, IEnumerable<string> titles)
+    {
+        lock (_gate)
+        {
+            if (task.State != AppTaskState.Running) return;
+            var steps = task.Steps.ToList();
+            var changed = false;
+            foreach (var title in titles)
+            {
+                if (string.IsNullOrWhiteSpace(title)) continue;
+                if (steps.Any(s => s.Title == title)) continue;
+                steps.Add(new AppTaskStep { Title = title });
+                changed = true;
+            }
+            if (!changed) return;
+            task.Steps = steps;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>开始一个步骤；之前处于 Running 的步骤自动记为 Done。</summary>
+    public void StartStep(AppTask task, string title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return;
+        lock (_gate)
+        {
+            if (task.State != AppTaskState.Running) return;
+            var steps = task.Steps.ToList();
+            foreach (var step in steps)
+                if (step.State == AppTaskStepState.Running) step.State = AppTaskStepState.Done;
+            var current = steps.FirstOrDefault(s => s.Title == title);
+            if (current is null)
+            {
+                current = new AppTaskStep { Title = title };
+                steps.Add(current);
+            }
+            current.State = AppTaskStepState.Running;
+            current.Progress = null;
+            task.Steps = steps;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>更新当前 Running 步骤的进度（0~1）</summary>
+    public void UpdateStepProgress(AppTask task, double? progress)
+    {
+        lock (_gate)
+        {
+            if (task.State != AppTaskState.Running) return;
+            var current = task.Steps.FirstOrDefault(s => s.State == AppTaskStepState.Running);
+            if (current is null) return;
+            current.Progress = progress;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>按阶段名更新对应 Running 步骤的进度（阶段名不匹配时保持现状）</summary>
+    public void SetStepProgress(AppTask task, string title, double? progress)
+    {
+        lock (_gate)
+        {
+            if (task.State != AppTaskState.Running) return;
+            var step = task.Steps.FirstOrDefault(s => s.Title == title);
+            if (step is null || step.State != AppTaskStepState.Running) return;
+            step.Progress = progress;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>完成指定步骤（不存在或任务已收尾时忽略）</summary>
+    public void CompleteStep(AppTask task, string title)
+    {
+        lock (_gate)
+        {
+            if (task.State != AppTaskState.Running) return;
+            var step = task.Steps.FirstOrDefault(s => s.Title == title);
+            if (step is null) return;
+            step.State = AppTaskStepState.Done;
+            step.Progress = null;
             Changed?.Invoke();
         }
     }
@@ -96,6 +229,18 @@ public sealed class TaskCenterService
         {
             if (task.State != AppTaskState.Running) return;
             task.State = state;
+            task.RemainingFiles = 0;
+            foreach (var step in task.Steps)
+            {
+                if (step.State != AppTaskStepState.Running) continue;
+                step.State = state switch
+                {
+                    AppTaskState.Completed => AppTaskStepState.Done,
+                    AppTaskState.Failed => AppTaskStepState.Failed,
+                    _ => AppTaskStepState.Cancelled,
+                };
+                step.Progress = null;
+            }
             if (detail is not null) task.Detail = detail;
             else if (state == AppTaskState.Completed) task.Detail = "完成";
             else if (state == AppTaskState.Cancelled) task.Detail = "已取消";
@@ -104,6 +249,7 @@ public sealed class TaskCenterService
         }
         // 历史通知：任务结束不再留在队列里，而是落成一条带时间的记录（锁外调用，避免与通知中心交叉持锁）
         NotifyFinished(task, state);
+        Finished?.Invoke(task, state);
     }
 
     /// <summary>任务收尾 → 通知文案（Core 产出简体中文，UI 经 Loc.TCore 本地化）</summary>
@@ -152,10 +298,59 @@ public sealed class TaskCenterService
         Changed?.Invoke();
     }
 
-    /// <summary>运行中任务数（悬浮按钮徽标）</summary>
+    /// <summary>运行中任务数（导航徽标 / 任务中心「运行中」统计）</summary>
     public int RunningCount
     {
         get { lock (_gate) return _tasks.Count(t => t.State == AppTaskState.Running); }
+    }
+
+    /// <summary>
+    /// 运行中任务的聚合进度（0~1，仅统计有确定进度的任务）。
+    /// <para>取平均而不是按字节加权：各任务的体量在总线上不可知，硬加权等于编数据。
+    /// 没有确定进度的任务（如聚合速度的「资源下载」）不参与，全都不确定时返回 null → 界面显示「—」。</para>
+    /// </summary>
+    public double? AggregateProgress
+    {
+        get
+        {
+            lock (_gate)
+            {
+                double sum = 0;
+                var count = 0;
+                foreach (var task in _tasks)
+                {
+                    if (task.State != AppTaskState.Running) continue;
+                    if (task.Progress is not { } progress) continue;
+                    sum += progress;
+                    count++;
+                }
+                return count == 0 ? null : sum / count;
+            }
+        }
+    }
+
+    /// <summary>当前聚合下载速度（字节/秒）；没有下载活动时为 0。任务中心「下载速度」统计使用。</summary>
+    public double DownloadSpeedBytesPerSecond
+    {
+        get { lock (_gate) return _emaSpeed; }
+    }
+
+    /// <summary>
+    /// 剩余文件数（所有运行中任务当前批次的 TotalFiles - DoneFiles 之和）。
+    /// 没有运行中任务时为 0；运行中任务都没有文件计数时返回 null → 界面显示「—」。
+    /// </summary>
+    public int? RemainingFiles
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var running = _tasks.Where(t => t.State == AppTaskState.Running).ToList();
+                if (running.Count == 0) return 0;
+                var known = running.Where(t => t.RemainingFiles is not null).ToList();
+                return known.Count == 0 ? null : known.Sum(t => t.RemainingFiles!.Value);
+            }
+        }
     }
 
     // ── 下载聚合（常驻「资源下载」任务：任意下载活动期间显示总速度） ──
@@ -181,7 +376,7 @@ public sealed class TaskCenterService
         AppTask task;
         lock (_gate)
         {
-            _downloadTask ??= BeginUnsafe("资源下载");
+            _downloadTask ??= BeginUnsafe("资源下载", aggregate: true);
             task = _downloadTask;
             Volatile.Write(ref _active, Volatile.Read(ref _active) + 1);
 
@@ -257,9 +452,9 @@ public sealed class TaskCenterService
         }
     }
 
-    private AppTask BeginUnsafe(string title)
+    private AppTask BeginUnsafe(string title, bool aggregate = false)
     {
-        var task = new AppTask { Title = title };
+        var task = new AppTask { Title = title, IsAggregate = aggregate };
         _tasks.Insert(0, task);
         if (_tasks.Count > MaxKept) _tasks.RemoveAt(_tasks.Count - 1);
         return task;
@@ -289,7 +484,7 @@ public sealed class TaskCenterService
         AppTask task;
         lock (_gate)
         {
-            _racingTask ??= BeginUnsafe("多源竞速下载");
+            _racingTask ??= BeginUnsafe("多源竞速下载", aggregate: true);
             task = _racingTask;
             if (_racingFiles.Count == 0)
             {
@@ -379,7 +574,8 @@ public sealed class TaskCenterService
             : $"已下载 {done / 1048576.0:F1} MB";
     }
 
-    internal static string FormatSpeed(double bytesPerSec) => bytesPerSec switch
+    /// <summary>速度文本（任务中心与任务卡片共用；0 表示还没有字节进来）</summary>
+    public static string FormatSpeed(double bytesPerSec) => bytesPerSec switch
     {
         >= 1L << 30 => $"{bytesPerSec / (double)(1L << 30):F1} GB/s",
         >= 1 << 20 => $"{bytesPerSec / 1048576.0:F1} MB/s",

@@ -3,12 +3,15 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
+using Starcloud.App.Views.Dialogs;
 using Starcloud.App.Views.Shared;
+using Starcloud.Core.Services;
 using global::Stellaria.Controls.Controls;
 
 namespace Starcloud.App.Views;
@@ -20,36 +23,81 @@ public partial class VersionsPage : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         AddHandler(KeyDownEvent, Version_KeyDown, RoutingStrategies.Tunnel);
+        ModPackDropHandler.Attach(this);
         DataContext = State;
+        State.PropertyChanged += OnStatePropertyChanged;
         Loaded += async (_, _) =>
         {
             var list = this.FindControl<StellariaList>("VersionList");
             await State.InitializeAsync();
+            RebuildDirectoryItems();
             // 版本列表逐行从左羽化入场（与下载页版本列表同一手感）。
             ListReveal.FeatherIn(this, list);
         };
     }
+
+    private void OnStatePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LauncherViewModel.KnownDirectories) or nameof(LauncherViewModel.Directory))
+            RebuildDirectoryItems();
+    }
+
+    private void RebuildDirectoryItems()
+    {
+        if (this.FindControl<ListBox>("DirectoryList") is not { } list) return;
+        var items = State.KnownDirectories
+            .Select(path => new DirectoryEntry(AppServices.Instance.GetDirectoryName(path), path,
+                PlatformInfo.PathComparer.Equals(path, State.Directory)))
+            .ToList();
+        list.ItemsSource = items;
+        list.SelectedItem = items.FirstOrDefault(i => i.IsCurrent);
+    }
+
     private async void Directory_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox { SelectedItem: string directory } && State.CanEdit)
-            await State.ChangeDirectoryAsync(directory);
+        if (sender is ListBox { SelectedItem: DirectoryEntry entry } && State.CanEdit
+            && !PlatformInfo.PathComparer.Equals(entry.Path, State.Directory))
+            await State.ChangeDirectoryAsync(entry.Path);
     }
-    private async void ChooseDirectory_Click(object? sender, RoutedEventArgs e)
+
+    private async void AddDirectory_Click(object? sender, RoutedEventArgs e)
     {
         try
         {
-            var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
-            if (storage is null || !storage.CanPickFolder) { State.ReportError("当前平台无法打开目录选择器。"); return; }
-            var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "选择 .minecraft 游戏目录", AllowMultiple = false });
-            if (folders.Count == 0) return;
-            var path = folders[0].TryGetLocalPath();
-            if (path is null) { State.ReportError("所选目录不是本地文件系统目录。"); return; }
-            await State.ChangeDirectoryAsync(path);
+            await AddDirectoryDialog.ShowDialogAsync(this);
+            await State.RefreshAsync();
         }
-        catch (Exception ex) { State.ReportError($"选择目录失败：{ex.Message}"); }
+        catch (Exception ex) { State.ReportError($"添加目录失败：{ex.Message}"); }
     }
-    private async void OpenDirectory_Click(object? sender, RoutedEventArgs e) => await LocalVersionRow.OpenDirectoryAsync(State.Directory);
-    private async void Import_Click(object? sender, RoutedEventArgs e) => await MrPackFlow.PickAndImportAsync(this);
+
+    private async void RenameDirectory_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not DirectoryEntry entry) return;
+        var name = await DirectoryNameDialog.ShowDialogAsync(this, "重命名文件夹", entry.Path,
+            AppServices.Instance.GetDirectoryName(entry.Path));
+        if (name is null) return;
+        try
+        {
+            await AppServices.Instance.SetDirectoryNameAsync(entry.Path, name);
+            await State.RefreshAsync();
+        }
+        catch (Exception ex) { State.ReportError(ex.Message); }
+    }
+
+    private async void RemoveDirectory_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as MenuItem)?.DataContext is not DirectoryEntry entry) return;
+        try
+        {
+            await AppServices.Instance.RemoveKnownDirectoryAsync(entry.Path);
+            await State.RefreshAsync();
+        }
+        catch (Exception ex) { State.ReportError(ex.Message); }
+    }
+
+    private async void ImportPack_Click(object? sender, RoutedEventArgs e)
+        => await MrPackFlow.PickAndImportAsync(this);
+
     private void Download_Click(object? sender, RoutedEventArgs e) => State.RequestNavigation("download");
     private void Version_Tapped(object? sender, TappedEventArgs e)
     {
@@ -71,3 +119,6 @@ public partial class VersionsPage : UserControl
         e.Handled = true;
     }
 }
+
+/// <summary>左侧文件夹列表的一行：显示名、完整路径、是否为当前目录。</summary>
+public sealed record DirectoryEntry(string Name, string Path, bool IsCurrent);

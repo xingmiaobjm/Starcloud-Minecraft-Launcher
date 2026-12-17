@@ -3,6 +3,7 @@
 // 这里不联网：只验证契约接线与纯逻辑（CanUse / HasOwnModel），
 // 真正的 HTTP 协议由 NovaGatewayTests 覆盖。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
@@ -28,6 +29,7 @@ public sealed class LlmGatewayPluginTests : IDisposable
     private KernelHost NewKernel()
     {
         var kernel = new KernelHost(new KernelOptions { DataRoot = _root });
+        kernel.Register(LauncherContractsPlugin.Descriptor, _ => new LauncherContractsPlugin());
         kernel.Register(BuiltinLlmGatewayPlugin.Descriptor,
             _ => new BuiltinLlmGatewayPlugin(() => _settings));
         return kernel;

@@ -1,5 +1,7 @@
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
+using Starcloud.App.Shell;
+using Starcloud.App.Ui.Controls;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -15,6 +17,7 @@ public partial class SettingsPage : UserControl
     private readonly Dictionary<string, Action<Starcloud.Core.Services.LauncherSettings>> _sliderChanges = [];
     private bool _ready, _hooked, _xamlLoaded;
     private int _loadRevision;
+    private string _category = "General";
     private T Control<T>(string name) where T : Avalonia.Controls.Control => this.FindControl<T>(name)!;
 
     public SettingsPage() : this(AppServices.Instance.SettingsStore,
@@ -27,8 +30,8 @@ public partial class SettingsPage : UserControl
         _effects = effects ?? throw new ArgumentNullException(nameof(effects));
         InitializeComponent();
         _xamlLoaded = true;
-        Loaded += async (_, _) => await LoadAsync();
-        Unloaded += async (_, _) => { _ready = false; _loadRevision++; await FlushSlidersAsync(); };
+        Loaded += async (_, _) => { await LoadAsync(); if (_category == "Services") EnsureServices(); };
+        Unloaded += async (_, _) => { _ready = false; _loadRevision++; ReleaseServices(); await FlushSlidersAsync(); };
         _sliderTimer.Tick += async (_, _) => await FlushSlidersAsync();
     }
 
@@ -73,6 +76,17 @@ public partial class SettingsPage : UserControl
             BindNumber("ConcurrencyBox", s.DownloadConcurrency, (x, v) => x.DownloadConcurrency = v);
             BindNumber("RetriesBox", s.DownloadMaxRetries, (x, v) => x.DownloadMaxRetries = v);
             BindText("JvmArgsBox", string.Join(Environment.NewLine, s.ExtraJvmArgs ?? []), (x, v) => x.ExtraJvmArgs = v.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList());
+            // 边车启动后端：从已安装插件的 manifests 里扫 contributes.sidecar（真实登记表，不写死候选）
+            var sidecars = Starcloud.Core.Plugins.SidecarRegistry.Scan(Starcloud.Core.Services.LauncherPaths.PluginsDir);
+            var sidecarCombo = Control<ComboBox>("SidecarCombo");
+            sidecarCombo.Items.Clear();
+            sidecarCombo.Items.Add(new ComboBoxItem { Tag = "", Content = "不使用（默认进程启动）" });
+            foreach (var sidecar in sidecars.Entries)
+                sidecarCombo.Items.Add(new ComboBoxItem { Tag = sidecar.Id, Content = $"{sidecar.Name}（{sidecar.PluginName}）" });
+            if (!string.IsNullOrWhiteSpace(s.LaunchSidecarId) && sidecars.Find(s.LaunchSidecarId) is null)
+                sidecarCombo.Items.Add(new ComboBoxItem { Tag = s.LaunchSidecarId, Content = $"{s.LaunchSidecarId}（未找到对应的已启用插件）" });
+            BindCombo("SidecarCombo", s.LaunchSidecarId, (x, v) => x.LaunchSidecarId = v);
+            BindText("SidecarArgsBox", string.Join(Environment.NewLine, s.LaunchSidecarArgs ?? []), (x, v) => x.LaunchSidecarArgs = v.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList());
             BindText("JavaPathBox", s.JavaExecutable ?? "", (x, v) => { if (v.Length > 0 && !File.Exists(v)) throw new ArgumentException("Java 可执行文件不存在。"); x.JavaExecutable = v.Length == 0 ? null : v; });
             BindText("CustomMirrorBox", s.DownloadCustomMirrorUrl ?? "", (x, v) => { ValidateUrl(v, false); x.DownloadCustomMirrorUrl = v; });
             BindText("ProxyUrlBox", s.DownloadProxyUrl ?? "", (x, v) => { ValidateUrl(v, true); x.DownloadProxyUrl = v; }, proxy: true);
@@ -189,14 +203,53 @@ public partial class SettingsPage : UserControl
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || !(uri.Scheme is "http" or "https" || proxy && uri.Scheme is "socks4" or "socks5"))
             throw new ArgumentException(proxy ? "请输入有效的 HTTP/HTTPS/SOCKS 代理地址。" : "请输入有效的 HTTP/HTTPS 镜像地址。");
     }
-    private void ShowError(string? message) { Control<TextBlock>("SettingsError").Text = message; Control<TextBlock>("SettingsError").IsVisible = !string.IsNullOrEmpty(message); }
-    private void Category_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void ShowError(string? message)
+    {
+        if (!string.IsNullOrWhiteSpace(message)) Toast.Show(message, ToastKind.Error);
+    }
+    private static readonly string[] CategoryOrder = ["General", "Game", "Java", "Download", "Cross", "Services"];
+
+    private async void Category_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (!_xamlLoaded) return;
         if (sender is not ListBox { SelectedItem: ListBoxItem item }) return;
-        foreach (var category in new[] { "General", "Game", "Java", "Download", "Cross" })
-            if (this.FindControl<StackPanel>("Section" + category) is { } section) section.IsVisible = item.Tag?.ToString() == category;
+        var category = item.Tag?.ToString() ?? "General";
+        var previous = _category;
+        if (category == previous) return;
+        _category = category;
+
         if (this.FindControl<ScrollViewer>("SectionScroll") is { } scroll) scroll.Offset = default;
+        if (category == "Services") EnsureServices();
+
+        var leaving = this.FindControl<StackPanel>("Section" + previous);
+        var entering = this.FindControl<StackPanel>("Section" + category);
+        if (leaving is null || entering is null)
+        {
+            foreach (var name in CategoryOrder)
+                if (this.FindControl<StackPanel>("Section" + name) is { } section) section.IsVisible = name == category;
+            if (category != "Services") ReleaseServices();
+            return;
+        }
+
+        foreach (var name in CategoryOrder)
+            if (name != category && name != previous && this.FindControl<StackPanel>("Section" + name) is { } section)
+                section.IsVisible = false;
+
+        var forward = Array.IndexOf(CategoryOrder, category) > Array.IndexOf(CategoryOrder, previous);
+        await SectionTransition.PlayAsync(leaving, entering, forward);
+        if (previous == "Services" && category != "Services") ReleaseServices();
+    }
+
+    /// <summary>服务与后端只在选中分类时创建并挂载，切走或离开设置页即释放。</summary>
+    private void EnsureServices()
+    {
+        if (this.FindControl<ContentControl>("ServicesHost") is { } host && host.Content is null)
+            host.Content = new ServicesPage();
+    }
+
+    private void ReleaseServices()
+    {
+        if (this.FindControl<ContentControl>("ServicesHost") is { } host) host.Content = null;
     }
     private void UpdateBackgroundVisibility()
     {

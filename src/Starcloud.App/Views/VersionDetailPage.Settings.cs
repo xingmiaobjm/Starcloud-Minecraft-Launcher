@@ -48,6 +48,44 @@ public partial class VersionDetailPage
             _memoryEdited = true;
             UpdateSettingHints();
         };
+        Named<TextBox>("GameDirectoryInput").PropertyChanged += (_, args) =>
+        {
+            if (args.Property == TextBox.TextProperty) UpdateGameRootPreview();
+        };
+    }
+
+    private bool _browsingGameDirectory;
+
+    private async void GameDirectoryBrowse_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_browsingGameDirectory || _working || _saving || _loading || _item is null || TopLevel.GetTopLevel(this) is not { } top) return;
+        var generation = _generation;
+        _browsingGameDirectory = true;
+        try
+        {
+            var folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "选择实例游戏目录",
+                AllowMultiple = false,
+            });
+            if (generation != _generation || folders.Count == 0) return;
+            var path = folders[0].TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("请选择本机文件夹。");
+            Named<TextBox>("GameDirectoryInput").Text = path;
+            UpdateGameRootPreview();
+        }
+        catch (Exception error)
+        {
+            if (generation == _generation) Named<TextBlock>("StatusText").Text = $"选择游戏目录失败：{error.Message}";
+        }
+        finally { _browsingGameDirectory = false; }
+    }
+
+    private void GameDirectoryClear_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_loading || _saving || _working) return;
+        Named<TextBox>("GameDirectoryInput").Text = "";
+        UpdateGameRootPreview();
     }
 
     private void InitializeMemory(VersionProfile profile, LauncherSettings settings)

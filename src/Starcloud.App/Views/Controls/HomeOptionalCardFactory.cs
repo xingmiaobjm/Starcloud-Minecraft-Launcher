@@ -111,7 +111,7 @@ public static class HomeOptionalCardFactory
     {
         if (!state.CanEdit) return;
         var menu = new ContextMenu();
-        menu.Bind(ContextMenu.BackgroundProperty, menu.GetResourceObservable("AppSurfaceBrush"));
+        menu.Bind(ContextMenu.BackgroundProperty, menu.GetResourceObservable("AppDialogBackgroundBrush"));
         menu.Bind(ContextMenu.BorderBrushProperty, menu.GetResourceObservable("AppBorderBrush"));
         menu.Bind(ContextMenu.ForegroundProperty, menu.GetResourceObservable("AppTextBrush"));
         if (state.ModeAccounts.Count == 0)

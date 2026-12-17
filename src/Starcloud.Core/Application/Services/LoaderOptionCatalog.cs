@@ -15,6 +15,7 @@ public sealed class LoaderOptionCatalog : ILoaderOptionCatalog
         ("neoforge", "NeoForge"),
         ("fabric", "Fabric"),
         ("quilt", "Quilt"),
+        ("legacyfabric", "Legacy Fabric"),
     ];
 
     private readonly Func<LauncherSettings> _settings;
@@ -46,7 +47,8 @@ public sealed class LoaderOptionCatalog : ILoaderOptionCatalog
         var neoTask = SafeAsync(() => WithTimeout(() => _forge.ListNeoForgeBuildsAsync(mcVersion, ct), timeoutMs));
         var fabricTask = SafeAsync(() => ListFabricAsync(mcVersion, timeoutMs, ct));
         var quiltTask = SafeAsync(() => ListQuiltAsync(mcVersion, timeoutMs, ct));
-        await Task.WhenAll(forgeTask, neoTask, fabricTask, quiltTask);
+        var legacyFabricTask = SafeAsync(() => ListLegacyFabricAsync(mcVersion, timeoutMs, ct));
+        await Task.WhenAll(forgeTask, neoTask, fabricTask, quiltTask, legacyFabricTask);
 
         var fetched = new Dictionary<string, List<LoaderBuild>>
         {
@@ -54,6 +56,7 @@ public sealed class LoaderOptionCatalog : ILoaderOptionCatalog
             ["neoforge"] = neoTask.Result,
             ["fabric"] = fabricTask.Result,
             ["quilt"] = quiltTask.Result,
+            ["legacyfabric"] = legacyFabricTask.Result,
         };
 
         var dotMc = _settings().DotMinecraft;
@@ -70,8 +73,14 @@ public sealed class LoaderOptionCatalog : ILoaderOptionCatalog
     private async Task<List<LoaderBuild>> ListFabricAsync(string mcVersion, int timeoutMs, CancellationToken ct)
     {
         var loaders = await WithTimeout(() => _fabric.ListLoadersAsync(mcVersion, ct), timeoutMs);
-        if (loaders.Count == 0)
-            loaders = await WithTimeout(() => _fabric.ListLegacyLoadersAsync(mcVersion, ct), timeoutMs);
+        return loaders.Select(l => new LoaderBuild(l.Version,
+            l.Loader.Stable ? null : "预览版", l.Loader.Stable)).ToList();
+    }
+
+    /// <summary>Legacy Fabric 独立入口：不再借 Fabric 列表为空时隐式回退。</summary>
+    private async Task<List<LoaderBuild>> ListLegacyFabricAsync(string mcVersion, int timeoutMs, CancellationToken ct)
+    {
+        var loaders = await WithTimeout(() => _fabric.ListLegacyLoadersAsync(mcVersion, ct), timeoutMs);
         return loaders.Select(l => new LoaderBuild(l.Version,
             l.Loader.Stable ? null : "预览版", l.Loader.Stable)).ToList();
     }

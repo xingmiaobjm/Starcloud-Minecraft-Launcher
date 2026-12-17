@@ -11,11 +11,9 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk"/>
     <PackageReference Include="xunit.v3"/>
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all"/>
-    <Reference Include="Starcloud.Core"><HintPath>../../src/Starcloud.Core/bin/Debug/net10.0/Starcloud.Core.dll</HintPath></Reference>
-    <!-- 页面源码引用了 Stellaria 框架（动画/令牌）：取启动器输出目录中的包 DLL。 -->
-    <Reference Include="Stellaria.Core"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Core.dll</HintPath></Reference>
-    <Reference Include="Stellaria.Controls"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Controls.dll</HintPath></Reference>
-    <Reference Include="Stellaria.Theming.Fluent"><HintPath>../../src/Starcloud.App/bin/Debug/net10.0/Stellaria.Theming.Fluent.dll</HintPath></Reference>
+    <ProjectReference Include="../../src/Starcloud.Core/Starcloud.Core.csproj" />
+    <!-- 页面源码引用了 Stellaria 框架（动画/令牌）：包引用传递带入 Core 与 Theming.Fluent，版本由 Directory.Packages.props 统一。 -->
+    <PackageReference Include="Stellaria.Controls" />
     <Compile Include="../../src/Starcloud.App/Services/Contracts/ISettingsStore.cs" Link="Services/Contracts/ISettingsStore.cs"/>
     <Compile Include="../../src/Starcloud.App/Services/Contracts/INovaPageServices.cs" Link="Services/Contracts/INovaPageServices.cs"/>
     <Compile Include="../../src/Starcloud.App/Services/Contracts/IFriendsServices.cs" Link="Services/Contracts/IFriendsServices.cs"/>

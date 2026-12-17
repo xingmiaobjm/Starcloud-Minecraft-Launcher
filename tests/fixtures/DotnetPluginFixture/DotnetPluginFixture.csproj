@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    .netplug 加载测试用的真实程序集插件：故意不被测试工程引用（ReferenceOutputAssembly=false），
+    只在运行时由 DotnetPluginLoadContext 从包目录加载，才能证明 ALC 隔离与卸载是真的。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 宿主程序集不复制到插件目录：运行时由默认 ALC 共享，正是生产环境的口径。 -->
+    <ProjectReference Include="..\..\..\src\Starcloud.Core\Starcloud.Core.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\Starcloud.Kernel\Starcloud.Kernel.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

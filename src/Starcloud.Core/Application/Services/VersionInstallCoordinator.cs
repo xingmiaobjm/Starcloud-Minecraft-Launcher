@@ -6,6 +6,7 @@ namespace Starcloud.Core.Application.Services;
 /// <summary>
 /// 下载详情页的安装用例适配器：原版 → Java 判定 → 加载器 → 实例挂接。
 /// 页面只提交 VersionInstallRequest，不再直接调用具体安装服务。
+/// 每次安装都登记到任务中心（可在任务页面看到阶段/进度，并支持取消）。
 /// </summary>
 public sealed class VersionInstallCoordinator(
     Func<LauncherSettings> settings,
@@ -38,13 +39,33 @@ public sealed class VersionInstallCoordinator(
                 : mcVersion
             : request.InstanceId!;
 
-        await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, progress, ct);
+        var task = TaskCenterService.Instance.Begin($"安装版本 {instanceId}");
+        task.CanCancel = true;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
+        var tracked = new TaskCenterProgress(task, progress);
+        tracked.PlanSteps("下载原版 json 文件", "下载原版支持库文件", "下载原版资源文件");
+        if (request.Loader is { } planned) PlanLoaderSteps(tracked, planned);
+        try
+        {
+            await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, tracked, linked.Token);
 
-        string? loaderId = null;
-        if (request.Loader is { } loader)
-            loaderId = (await InstallLoaderAsync(mcVersion, loader, instanceId, progress, ct)).LoaderId;
+            string? loaderId = null;
+            if (request.Loader is { } loader)
+                loaderId = (await InstallLoaderCoreAsync(mcVersion, loader, instanceId, tracked, linked.Token)).LoaderId;
 
-        return new VersionInstallResult(instanceId, loaderId);
+            TaskCenterService.Instance.Complete(task, $"版本 {instanceId} 已就绪");
+            return new VersionInstallResult(instanceId, loaderId);
+        }
+        catch (OperationCanceledException)
+        {
+            TaskCenterService.Instance.Cancel(task);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            TaskCenterService.Instance.Fail(task, ex.Message);
+            throw;
+        }
     }
 
     public async Task<VersionInstallResult> InstallLoaderAsync(
@@ -53,6 +74,36 @@ public sealed class VersionInstallCoordinator(
         string? targetInstanceId = null,
         IProgress<BatchProgress>? progress = null,
         CancellationToken ct = default)
+    {
+        var task = TaskCenterService.Instance.Begin($"安装加载器 {loader.Kind} {loader.Version}");
+        task.CanCancel = true;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
+        var tracked = new TaskCenterProgress(task, progress);
+        PlanLoaderSteps(tracked, loader);
+        try
+        {
+            var result = await InstallLoaderCoreAsync(mcVersion, loader, targetInstanceId, tracked, linked.Token);
+            TaskCenterService.Instance.Complete(task, $"{loader.Kind} {loader.Version} 已就绪");
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            TaskCenterService.Instance.Cancel(task);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            TaskCenterService.Instance.Fail(task, ex.Message);
+            throw;
+        }
+    }
+
+    private async Task<VersionInstallResult> InstallLoaderCoreAsync(
+        string mcVersion,
+        LoaderSelection loader,
+        string? targetInstanceId,
+        IProgress<BatchProgress>? progress,
+        CancellationToken ct)
     {
         var current = settings();
         var dotMc = current.DotMinecraft;
@@ -99,7 +150,13 @@ public sealed class VersionInstallCoordinator(
                     ForgeInstallerService.ForgeInstallerUrl(mcVersion, loader.Version),
                     mcVersion, javaMajor, current, progress, ct);
                 if (targetInstanceId is { Length: > 0 })
+                {
+                    var reporter = progress as ITaskStepReporter;
+                    const string attachStage = "挂接 Forge 到实例";
+                    reporter?.StartStep(attachStage);
                     AttachLoader(dotMc, mcVersion, loader.Version, installed, targetInstanceId, isNeoForge: false);
+                    reporter?.CompleteStep(attachStage);
+                }
                 var loaderId = installed ?? $"{mcVersion}-forge-{loader.Version}";
                 return new VersionInstallResult(targetInstanceId ?? mcVersion, loaderId);
             }
@@ -109,12 +166,49 @@ public sealed class VersionInstallCoordinator(
                     ForgeInstallerService.NeoForgeInstallerUrl(mcVersion, loader.Version),
                     mcVersion, javaMajor, current, progress, ct);
                 if (targetInstanceId is { Length: > 0 })
+                {
+                    var reporter = progress as ITaskStepReporter;
+                    const string attachStage = "挂接 NeoForge 到实例";
+                    reporter?.StartStep(attachStage);
                     AttachLoader(dotMc, mcVersion, loader.Version, installed, targetInstanceId, isNeoForge: true);
+                    reporter?.CompleteStep(attachStage);
+                }
                 var loaderId = installed ?? $"neoforge-{loader.Version}";
                 return new VersionInstallResult(targetInstanceId ?? mcVersion, loaderId);
             }
             default:
                 throw new InvalidOperationException($"不支持的加载器：{loader.Kind}");
+        }
+    }
+
+    private static string LoaderLabel(LoaderSelection loader) => loader.Kind.ToLowerInvariant() switch
+    {
+        "forge" => "Forge",
+        "neoforge" => "NeoForge",
+        "fabric" => "Fabric",
+        "legacyfabric" => "Legacy Fabric",
+        "quilt" => "Quilt",
+        _ => loader.Kind,
+    };
+
+    /// <summary>按加载器类型预登记真实会执行的步骤（未开始显示为等待，不编造不存在的步骤）。</summary>
+    private static void PlanLoaderSteps(ITaskStepReporter reporter, LoaderSelection loader)
+    {
+        var label = LoaderLabel(loader);
+        switch (loader.Kind.ToLowerInvariant())
+        {
+            case "fabric":
+            case "quilt":
+            case "legacyfabric":
+                reporter.PlanSteps(
+                    $"下载 {label} 配置",
+                    $"下载 {label} 支持库文件",
+                    "检查游戏资源文件");
+                break;
+            case "forge":
+            case "neoforge":
+                reporter.PlanSteps($"下载 {label} 安装器", $"分析 {label} 安装包");
+                break;
         }
     }
 

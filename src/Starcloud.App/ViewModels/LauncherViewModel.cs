@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -31,6 +32,7 @@ public sealed class LauncherViewModel : ObservableObject
     private string _accountMode = "microsoft";
     private string? _errorText;
     private string? _statusText;
+    private double? _launchPercent;
     private LocalVersionItem? _selectedVersion;
     private LocalVersionItem? _pendingDeletion;
     private StoredAccount? _selectedAccount;
@@ -68,8 +70,11 @@ public sealed class LauncherViewModel : ObservableObject
         _launch.GameExited += (item, code, log) => Dispatcher.UIThread.Post(async () =>
         {
             if (IsLaunching && item.Id == _activeLaunchId) _activeLaunchExited = true;
-            StatusText = code == 0 ? $"{item.Id} 已退出游戏。" : null;
-            if (code != 0) ErrorText = $"{item.Id} 的游戏进程已退出（代码 {code}）。日志：{log}";
+            // 启动结果统一走左上角提示条，不再占用启动按钮下方的状态区。
+            if (code == 0)
+                Starcloud.App.Ui.Controls.Toast.Show($"{item.Id} 已退出游戏。");
+            else
+                ReportError($"{item.Id} 的游戏进程已退出（代码 {code}）。日志：{log}");
             await RefreshCardHistoryAsync(item.RootDirectory);
         });
     }
@@ -129,11 +134,38 @@ public sealed class LauncherViewModel : ObservableObject
     public bool VersionsIsEmpty => IsInitialized && !IsRefreshing && FilteredVersions.Count == 0;
     public string HomeEmptyTitle => _installed.Count == 0 ? "还没有已安装的版本" : $"还没有{(_homeMode == "pinned" ? "置顶" : "收藏")}版本";
     public string VersionsEmptyTitle => _installed.Count == 0 ? "还没有已安装的版本" : "没有匹配的版本";
-    public string VersionsEmptyHint => _installed.Count == 0 ? "选择游戏目录，或前往下载页安装 Minecraft。" : "试试调整搜索内容或分类筛选。";
+    public string VersionsEmptyHint => _installed.Count == 0
+        ? "选择游戏目录，或前往下载页安装 Minecraft。"
+        : "试试调整搜索内容或分类筛选。";
     public string? ErrorText { get => _errorText; private set { if (SetProperty(ref _errorText, value)) OnPropertyChanged(nameof(HasError)); } }
     public bool HasError => !string.IsNullOrEmpty(ErrorText);
-    public string? StatusText { get => _statusText; private set { if (SetProperty(ref _statusText, value)) OnPropertyChanged(nameof(HasStatus)); } }
+    public string? StatusText
+    {
+        get => _statusText;
+        private set
+        {
+            if (!SetProperty(ref _statusText, value)) return;
+            OnPropertyChanged(nameof(HasStatus));
+            LaunchPercent = TryParsePercent(value);
+        }
+    }
     public bool HasStatus => !string.IsNullOrEmpty(StatusText);
+    /// <summary>启动卡进度条的真实百分比（取自启动协调器回报的进度文案）；null = 当前阶段没有总体百分比，进度条保持不确定态。</summary>
+    public double? LaunchPercent
+    {
+        get => _launchPercent;
+        private set
+        {
+            if (!SetProperty(ref _launchPercent, value)) return;
+            OnPropertyChanged(nameof(HasLaunchPercent));
+            OnPropertyChanged(nameof(LaunchProgressValue));
+            OnPropertyChanged(nameof(LaunchProgressText));
+        }
+    }
+    public bool HasLaunchPercent => _launchPercent is not null;
+    public double LaunchProgressValue => _launchPercent ?? 0;
+    public string LaunchProgressText => _launchPercent is { } percent ? $"{percent:0}%" : "进行中";
+    public string AccountModeLabel => _accountMode switch { "external" => "外置登录", "offline" => "离线登录", _ => "正版登录" };
 
     public string SearchText
     {
@@ -205,7 +237,11 @@ public sealed class LauncherViewModel : ObservableObject
     public string DeletionDescription => PendingDeletion is not { } item ? "" :
         $"将永久删除「{item.Id}」的版本目录{(item.Isolated ? "，包括该实例的存档、模组和配置" : "，共享目录内的存档和模组保留")}。此操作无法撤销。{Environment.NewLine}{Environment.NewLine}{item.VersionDirectory}";
     public void RequestDelete(LocalVersionItem item) { if (!IsBusy) PendingDeletion = item; }
-    public void ReportError(string message) => ErrorText = message;
+    public void ReportError(string message)
+    {
+        ErrorText = message;
+        Starcloud.App.Ui.Controls.Toast.Show(message, Starcloud.App.Ui.Controls.ToastKind.Error);
+    }
 
     public Task InitializeAsync() => _initialization ??= RefreshAsync();
     public Task RefreshAsync() => _refresh is { IsCompleted: false } running ? running : _refresh = RefreshCoreAsync();
@@ -335,7 +371,7 @@ public sealed class LauncherViewModel : ObservableObject
         SelectedVersion = item;
         if (SelectedAccount is null)
         {
-            ErrorText = "当前登录方式没有可用账户，请先在首页选择已有账户，或到账户页添加账户。";
+            ReportError("当前登录方式没有可用账户，请先在首页选择已有账户，或到账户页添加账户。");
             return Task.CompletedTask;
         }
         return LaunchAsync();
@@ -358,18 +394,46 @@ public sealed class LauncherViewModel : ObservableObject
             var session = await _launch.LaunchAsync(
                 item, mode, uuid, progress, _launchCancellation.Token);
             // A process can fail before the launch task returns. Do not overwrite its exit error.
-            if (!session.HasExited && !_activeLaunchExited) StatusText = $"{item.Id} 游戏进程已启动（PID {session.Pid}）。";
+            if (!session.HasExited && !_activeLaunchExited)
+                Starcloud.App.Ui.Controls.Toast.Show($"{item.Id} 游戏进程已启动（PID {session.Pid}）。");
             await RefreshCardHistoryAsync(item.RootDirectory);
         }
-        catch (OperationCanceledException) { StatusText = "已取消启动。"; }
-        catch (AccountLoginRequiredException ex) { ErrorText = ex.Message + "。请到账户页重新登录。"; StatusText = null; }
-        catch (Exception ex) { ErrorText = $"启动失败：{ex.Message}"; StatusText = null; }
+        catch (OperationCanceledException)
+        {
+            Starcloud.App.Ui.Controls.Toast.Show("已取消启动。");
+        }
+        catch (AccountLoginRequiredException ex)
+        {
+            StatusText = null;
+            ReportError(ex.Message + "。请到账户页重新登录。");
+        }
+        catch (Exception ex)
+        {
+            StatusText = null;
+            ReportError($"启动失败：{ex.Message}");
+        }
         finally
         {
             _launchCancellation.Dispose();
             _launchCancellation = null;
+            // 启动结束（成功/取消/失败）后卡片回到正常状态，进度文案与百分比一并清空。
+            StatusText = null;
             IsLaunching = false;
         }
+    }
+
+    /// <summary>从进度文案尾部解析真实百分比（如「正在补全游戏文件… 42%」）；没有百分比返回 null。</summary>
+    private static double? TryParsePercent(string? message)
+    {
+        if (string.IsNullOrEmpty(message)) return null;
+        var end = message.LastIndexOf('%');
+        if (end <= 0) return null;
+        var start = end - 1;
+        while (start >= 0 && (char.IsDigit(message[start]) || message[start] == '.')) start--;
+        return double.TryParse(message.AsSpan(start + 1, end - start - 1),
+            NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value is >= 0 and <= 100
+            ? value
+            : null;
     }
 
     private async Task RefreshCardHistoryAsync(string root)
@@ -477,6 +541,7 @@ public sealed class LauncherViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(AccountName)); OnPropertyChanged(nameof(AccountInitial));
         OnPropertyChanged(nameof(HasAccount)); OnPropertyChanged(nameof(AccountHint));
+        OnPropertyChanged(nameof(AccountModeLabel));
         OnPropertyChanged(nameof(CanLaunch)); LaunchCommand.NotifyCanExecuteChanged();
     }
     private void NotifySelection()

@@ -204,6 +204,57 @@ public class GameLauncherClasspathTests
         Assert.DoesNotContain("${assets_root}", cmd);
     }
 
+    // 真实 Mojang version json 用的是 logging.client.argument = -Dlog4j.configurationFile=${path}，
+    // 配置文件在 logging.client.file。之前把整个参数再套一层 -Dlog4j2.configurationFile=，
+    // JVM 拿到 -Dlog4j2.configurationFile=-Dlog4j.configurationFile=${path}，1.20+ 日志全丢。
+    [Fact]
+    public async Task 官方日志参数把_path_解析为已下载配置文件且不重复套前缀()
+    {
+        using var dotMc = new TempDotMc();
+        dotMc.File("versions/1.20.1/1.20.1.json", """{"id":"1.20.1"}""");
+        dotMc.File("versions/1.20.1/1.20.1.jar", "MC");
+
+        var version = new MinecraftVersion
+        {
+            Id = "1.20.1",
+            MainClass = "net.minecraft.client.main.Main",
+            Arguments = new VersionArguments
+            {
+                Jvm = [Arg("-Dfoo=bar")],
+                Game = [Arg("--username"), Arg("${auth_player_name}")],
+            },
+            Logging = System.Text.Json.JsonDocument.Parse(
+                """{"client":{"argument":"-Dlog4j.configurationFile=${path}","file":{"id":"client-1.12.xml","sha1":"abc","size":10,"url":"https://example/client-1.12.xml"},"type":"log4j2-xml"}}"""
+            ).RootElement,
+        };
+        var options = new LaunchOptions("1.20.1", "Steve", dotMc.Path, dotMc.Path,
+            512, 1024, "/opt/java/bin/java", [], false,
+            Credentials: new LaunchCredentials("uuid-1", "token-1", "msa"));
+
+        var cmd = await new GameLauncher(new InstallerService(null!))
+            .BuildCommandLineAsync(version, options);
+
+        var logPath = System.IO.Path.Combine(dotMc.Path, "assets", "log_configs", "client-1.12.xml");
+        Assert.Contains($"-Dlog4j.configurationFile={logPath}", cmd);
+        Assert.DoesNotContain("${path}", cmd);
+        Assert.DoesNotContain("-Dlog4j2.configurationFile=-D", cmd);
+    }
+
+    [Fact]
+    public void 安装器解析日志配置文件元数据()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(
+            """{"client":{"argument":"-Dlog4j.configurationFile=${path}","file":{"id":"client-1.12.xml","sha1":"abc","size":10,"url":"https://example/client-1.12.xml"}}}""");
+
+        Assert.True(InstallerService.TryGetLoggingClientFile(doc.RootElement,
+            out var id, out var url, out var sha1, out var size));
+        Assert.Equal("client-1.12.xml", id);
+        Assert.Equal("https://example/client-1.12.xml", url);
+        Assert.Equal("abc", sha1);
+        Assert.Equal(10, size);
+        Assert.False(InstallerService.TryGetLoggingClientFile(null, out _, out _, out _, out _));
+    }
+
     // ── 测试基础设施 ──
 
     private static async Task<string> CommandFor(TempDotMc dotMc, string instanceId, string jsonId)

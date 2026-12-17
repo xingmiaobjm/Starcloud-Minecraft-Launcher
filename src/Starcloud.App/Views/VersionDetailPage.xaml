@@ -11,8 +11,6 @@
     <Style Selector="Border.badge"><Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" /><Setter Property="CornerRadius" Value="4" /><Setter Property="Padding" Value="8,2" /></Style>
     <Style Selector="Border.spine"><Setter Property="Width" Value="3" /><Setter Property="Height" Value="14" /><Setter Property="CornerRadius" Value="2" /><Setter Property="Background" Value="{DynamicResource AppAccentBrush}" /></Style>
     <Style Selector="Button.action"><Setter Property="MinWidth" Value="148" /><Setter Property="MinHeight" Value="40" /><Setter Property="Padding" Value="16,6" /><Setter Property="HorizontalContentAlignment" Value="Center" /></Style>
-    <Style Selector="ListBox#NavList > ListBoxItem"><Setter Property="Height" Value="40" /><Setter Property="MinHeight" Value="40" /><Setter Property="Padding" Value="0" /><Setter Property="CornerRadius" Value="10" /><Setter Property="Margin" Value="0" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
-    <Style Selector="ListBox#NavList > ListBoxItem /template/ ContentPresenter"><Setter Property="Margin" Value="0,2" /><Setter Property="Padding" Value="10,0" /><Setter Property="CornerRadius" Value="10" /></Style>
   </UserControl.Styles>
   <ScrollViewer Margin="24,24,24,24" MaxWidth="1280" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
   <StackPanel Spacing="16" Margin="0,4,0,0">
@@ -33,17 +31,18 @@
         <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA93;" /><TextBlock Text="Mod 管理" /></StackPanel></ListBoxItem>
         <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEC04;" /><TextBlock Text="游戏设置" /></StackPanel></ListBoxItem>
         <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA6D;" /><TextBlock Text="启动参数" /></StackPanel></ListBoxItem>
+        <ListBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA90;" /><TextBlock Text="备份与回档" /></StackPanel></ListBoxItem>
       </ListBox></s:AcrylicBorder>
       <ScrollViewer x:Name="DetailScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Editor" Spacing="16" IsEnabled="False">
         <StackPanel x:Name="SecOverview" Spacing="16">
           <s:AcrylicBorder Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="概览" /></StackPanel><StackPanel Spacing="4"><TextBlock Classes="hint" Text="游戏目录" /><TextBlock x:Name="GameRootText" FontFamily="Consolas" TextTrimming="CharacterEllipsis" /></StackPanel><StackPanel Spacing="4"><TextBlock Classes="hint" Text="上次启动" /><TextBlock x:Name="LastPlayedText" /></StackPanel></StackPanel></s:AcrylicBorder>
           <s:AcrylicBorder Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="个性化" /></StackPanel><StackPanel Spacing="4"><TextBlock Classes="hint" Text="类别" /><TextBox x:Name="CategoryInput" MaxLength="24" Watermark="未分类" AutomationProperties.Name="类别" /></StackPanel><StackPanel Spacing="4"><TextBlock Classes="hint" Text="备注" /><TextBox x:Name="NoteInput" AcceptsReturn="True" MinHeight="72" MaxLength="500" Watermark="给这个版本写点什么…" AutomationProperties.Name="备注" /></StackPanel></StackPanel></s:AcrylicBorder>
           <s:AcrylicBorder Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="快捷方式" /></StackPanel><WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8"><Button Classes="action glow" Tag="version" Click="Folder_Click"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA94;" VerticalAlignment="Center" /><TextBlock Text="版本文件夹" /></StackPanel></Button><Button Classes="action glow" Tag="saves" Click="Folder_Click"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA90;" VerticalAlignment="Center" /><TextBlock Text="存档文件夹" /></StackPanel></Button><Button Classes="action glow" Tag="mods" Click="Folder_Click"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA93;" VerticalAlignment="Center" /><TextBlock Text="模组文件夹" /></StackPanel></Button><Button Classes="action glow" Tag="screenshots" Click="Folder_Click"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock FontFamily="{DynamicResource ScIconFont}" Text="&#xEA90;" VerticalAlignment="Center" /><TextBlock Text="截图文件夹" /></StackPanel></Button></WrapPanel></StackPanel></s:AcrylicBorder>
-          <s:AcrylicBorder Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="高级管理" /></StackPanel><WrapPanel ItemSpacing="8" LineSpacing="8"><Button x:Name="VerifyButton" Classes="action glow" Content="验证文件" Click="Verify_Click" IsEnabled="False" /><Button x:Name="RenameButton" Classes="action glow" Content="重命名" Click="Rename_Click" IsEnabled="False" /><Button x:Name="CopyButton" Classes="action glow" Content="复制版本" Click="Copy_Click" IsEnabled="False" /><Button x:Name="DeleteButton" Classes="action glow" Content="删除版本…" Click="Delete_Click" /></WrapPanel><Expander Header="版本文件"><ListBox x:Name="VersionFiles" MaxHeight="240" Background="Transparent" BorderThickness="0" /></Expander></StackPanel></s:AcrylicBorder>
+          <s:AcrylicBorder Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="高级管理" /></StackPanel><WrapPanel ItemSpacing="8" LineSpacing="8"><Button x:Name="VerifyButton" Classes="action glow" Content="验证文件" Click="Verify_Click" IsEnabled="False" /><Button x:Name="RenameButton" Classes="action glow" Content="重命名" Click="Rename_Click" IsEnabled="False" /><Button x:Name="CopyButton" Classes="action glow" Content="复制版本" Click="Copy_Click" IsEnabled="False" /><Button x:Name="ExportPackButton" Classes="action glow" Content="导出整合包…" Click="ExportPack_Click" IsEnabled="False" /><Button x:Name="DeleteButton" Classes="action glow" Content="删除版本…" Click="Delete_Click" /></WrapPanel><Expander Header="版本文件"><ListBox x:Name="VersionFiles" MaxHeight="240" Background="Transparent" BorderThickness="0" /></Expander></StackPanel></s:AcrylicBorder>
         </StackPanel>
         <StackPanel x:Name="SecContent" Spacing="16" IsVisible="False">
-          <ListBox x:Name="ContentCategories" Classes="segmented" SelectedIndex="0" SelectionChanged="Category_SelectionChanged" AutomationProperties.Name="内容分类"><ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ListBox.ItemsPanel><ListBoxItem Content="模组" /><ListBoxItem Content="资源包" /><ListBoxItem Content="光影包" /><ListBoxItem Content="存档" /></ListBox>
-          <Border Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="本地内容" /></StackPanel><WrapPanel><Button Content="下载内容" Click="Download_Click" Margin="0,0,8,8" /><Button Content="检查更新" IsEnabled="False" ToolTip.Tip="此页暂未接入内容更新。" Margin="0,0,8,8" /><Button x:Name="ConflictButton" Content="冲突扫描" Click="Conflict_Click" Margin="0,0,8,8" /><Button x:Name="RefreshContentButton" Content="刷新" Click="RefreshContent_Click" Margin="0,0,8,8" /><Button Content="打开目录" Tag="content" Click="Folder_Click" Margin="0,0,8,8" /></WrapPanel><TextBlock x:Name="ContentPath" Classes="hint" /><TextBlock x:Name="ContentHint" Classes="hint" /><StackPanel x:Name="ContentRows" Spacing="4" /><TextBlock x:Name="ConflictText" Classes="hint" /><TextBlock Classes="hint" Text="支持本地模组、资源包和光影包启停；存档从文件夹管理。检查更新与拖放安装暂不可用。" /></StackPanel></Border>
+          <ListBox x:Name="ContentCategories" Classes="segmented" SelectedIndex="0" SelectionChanged="Category_SelectionChanged" AutomationProperties.Name="内容分类"><ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ListBox.ItemsPanel><ListBoxItem Content="模组" /><ListBoxItem Content="资源包" /><ListBoxItem Content="光影包" /><ListBoxItem Content="数据包" /><ListBoxItem Content="存档" /></ListBox>
+          <Border Classes="card"><StackPanel Spacing="12"><StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="本地内容" /></StackPanel><WrapPanel><Button Content="下载内容" Click="Download_Click" Margin="0,0,8,8" /><Button x:Name="CheckUpdatesButton" Content="检查更新" Click="CheckUpdates_Click" ToolTip.Tip="检查本地模组是否有 Modrinth 更新" Margin="0,0,8,8" /><Button x:Name="ConflictButton" Content="冲突扫描" Click="Conflict_Click" Margin="0,0,8,8" /><Button x:Name="RefreshContentButton" Content="刷新" Click="RefreshContent_Click" Margin="0,0,8,8" /><Button Content="打开目录" Tag="content" Click="Folder_Click" Margin="0,0,8,8" /></WrapPanel><TextBlock x:Name="ContentPath" Classes="hint" /><TextBlock x:Name="ContentHint" Classes="hint" /><StackPanel x:Name="ContentRows" Spacing="4" /><TextBlock x:Name="ConflictText" Classes="hint" /><TextBlock Classes="hint" Text="支持本地模组、资源包、光影包和数据包启停；存档从文件夹管理。更新检查覆盖 Modrinth 可识别的模组，逐项显示可更新版本。" /></StackPanel></Border>
         </StackPanel>
         <StackPanel x:Name="SecSettings" Spacing="16" IsVisible="False">
           <s:AcrylicBorder Classes="card">
@@ -57,6 +56,13 @@
                 <Grid><TextBlock Classes="group" Text="版本隔离" VerticalAlignment="Center" /><Button x:Name="IsolationReset" Classes="subtle" Content="恢复跟随" HorizontalAlignment="Right" Tag="isolation" Click="ResetMode_Click" /></Grid>
                 <s:RadioButtons x:Name="IsolationInput" SelectionChanged="Mode_SelectionChanged" AutomationProperties.Name="版本隔离模式"><x:String>跟随全局默认</x:String><x:String>共享目录（.minecraft）</x:String><x:String>版本隔离（versions/&lt;版本名&gt;）</x:String></s:RadioButtons>
                 <TextBlock x:Name="GameRootPreview" Classes="hint" FontFamily="Consolas" />
+                <TextBlock Classes="hint" Text="自定义游戏目录（可选）" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBox x:Name="GameDirectoryInput" Watermark="留空则按隔离模式选择目录" AutomationProperties.Name="自定义游戏目录" />
+                  <Button Grid.Column="1" Classes="glow" Content="浏览…" Click="GameDirectoryBrowse_Click" AutomationProperties.Name="浏览游戏目录" />
+                  <Button Grid.Column="2" Classes="subtle" Content="清除" Click="GameDirectoryClear_Click" AutomationProperties.Name="清除自定义游戏目录" />
+                </Grid>
+                <TextBlock x:Name="GameDirectoryHint" Classes="hint" />
               </StackPanel>
               <StackPanel Spacing="8">
                 <Grid><TextBlock Classes="group" Text="内存分配" VerticalAlignment="Center" /><Button x:Name="MemoryReset" Classes="subtle" Content="恢复跟随" HorizontalAlignment="Right" Tag="memory" Click="ResetMode_Click" /></Grid>
@@ -128,6 +134,35 @@
                          AcceptsReturn="True" MinHeight="64" TextWrapping="Wrap" Watermark="每行一个参数" AutomationProperties.Name="额外游戏参数" />
                 <TextBlock Classes="hint" Text="追加到游戏参数区；空行忽略。" />
               </StackPanel>
+            </StackPanel>
+          </s:AcrylicBorder>
+        </StackPanel>
+        <StackPanel x:Name="SecBackup" Spacing="16" IsVisible="False">
+          <s:AcrylicBorder Classes="card">
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="创建备份" /></StackPanel>
+              <TextBlock Classes="hint" Text="备份保存到 .minecraft/starcloud/backups；回档前会自动快照当前状态，避免误覆盖。" />
+              <StackPanel Spacing="4" MaxWidth="420" HorizontalAlignment="Left"><TextBlock Classes="hint" Text="备份名称" /><TextBox x:Name="BackupNameInput" Watermark="例如：更新模组前" MaxLength="48" AutomationProperties.Name="备份名称" /></StackPanel>
+              <WrapPanel ItemSpacing="12" LineSpacing="8">
+                <CheckBox x:Name="BackupVersionCheck" Content="版本目录" IsChecked="True" />
+                <CheckBox x:Name="BackupModsCheck" Content="模组" IsChecked="True" />
+                <CheckBox x:Name="BackupConfigCheck" Content="配置" IsChecked="True" />
+                <CheckBox x:Name="BackupResourcePacksCheck" Content="资源包" />
+                <CheckBox x:Name="BackupShaderPacksCheck" Content="光影包" />
+                <CheckBox x:Name="BackupSavesCheck" Content="存档" />
+              </WrapPanel>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button x:Name="CreateBackupButton" Classes="action glow" Content="立即备份" Click="CreateBackup_Click" />
+                <Button Classes="action" Content="打开备份目录" Tag="backups" Click="Folder_Click" />
+              </WrapPanel>
+              <TextBlock x:Name="BackupStatus" Classes="hint" />
+            </StackPanel>
+          </s:AcrylicBorder>
+          <s:AcrylicBorder Classes="card">
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="spine" /><TextBlock Classes="group" Text="备份历史" /><Button Classes="subtle" Content="刷新" Click="RefreshBackups_Click" Margin="8,0,0,0" /></StackPanel>
+              <StackPanel x:Name="BackupRows" Spacing="4" />
+              <TextBlock x:Name="BackupHint" Classes="hint" Text="此版本暂无备份。" />
             </StackPanel>
           </s:AcrylicBorder>
         </StackPanel>

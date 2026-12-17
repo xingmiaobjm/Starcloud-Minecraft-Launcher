@@ -1,4 +1,5 @@
 using Starcloud.Core.Application.Contracts;
+using Starcloud.Launcher.Contracts;
 using Starcloud.Core.Application.Services;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Stellaria.Kernel.Plugins;
@@ -26,7 +27,7 @@ public sealed class BuiltinVersionInstallPlugin(Func<LauncherSettings> settings)
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ILoaderOptionCatalog), typeof(IVersionInstallCoordinator)],
-        Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
+        Depends = LauncherContractsPlugin.DependsOn((BuiltinDownloadPlugin.PluginId, "^1.0.0")),
         Permissions = ["net.http", "fs.write:minecraft"],
     };
 
@@ -34,7 +35,7 @@ public sealed class BuiltinVersionInstallPlugin(Func<LauncherSettings> settings)
     {
         base.InitializeAsync(context, ct);
         var download = context.Kernel.Get<DownloadService>();
-        var java = new JavaService(download);
+        var java = new JavaService(download, () => JavaService.ResolveProvider(context.Kernel));
         var installer = new InstallerService(download);
         var forge = new ForgeInstallerService(download, java);
         var fabric = new FabricService(download);

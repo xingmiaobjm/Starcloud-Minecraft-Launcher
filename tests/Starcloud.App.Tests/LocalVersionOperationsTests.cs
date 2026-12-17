@@ -323,7 +323,8 @@ public sealed class LocalVersionOperationsTests
         finally
         {
             // Unlink before recursively removing the fixture. Never follow the target.
-            if (directory) Directory.Delete(link);
+            // macOS 上 Directory.Delete 会检查链接目标是否存在，悬空链接必须用 unlink（File.Delete）。
+            if (directory && OperatingSystem.IsWindows()) Directory.Delete(link);
             else File.Delete(link);
         }
     }

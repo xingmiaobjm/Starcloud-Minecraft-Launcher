@@ -1,7 +1,9 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.ViewModels;
+using Starcloud.App.Views;
 using Starcloud.Core.Application.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
@@ -145,6 +147,16 @@ public class DownloadBrowserContractTests
         Assert.Equal("sodium", search.Calls[^1].Query);   // 实际搜索用译文
         Assert.True(vm.HasTranslatedHint);
         Assert.Contains("sodium", vm.TranslatedHint);
+    }
+
+    [AvaloniaFact]
+    public void 下载页不再渲染内联安装进度卡片()
+    {
+        // 开始下载后改由左上角 Toast 提示，进度在任务中心按真实步骤查看；
+        // 页面里不能再残留 ProgressBar 内联进度条。
+        var page = new DownloadPage(Services());
+        Assert.Empty(page.GetLogicalDescendants().OfType<ProgressBar>());
+        Assert.NotNull(page.FindControl<Button>("StartDownloadButton"));
     }
 
     [Fact]

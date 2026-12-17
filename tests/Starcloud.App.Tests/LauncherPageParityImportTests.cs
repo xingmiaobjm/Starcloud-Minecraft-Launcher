@@ -1,7 +1,9 @@
 using System.IO.Compression;
 using System.Text.Json;
-using Avalonia.Headless.XUnit;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views;
@@ -15,7 +17,25 @@ namespace Starcloud.App.Tests;
 public sealed class LauncherPageParityImportTests
 {
     [AvaloniaFact]
-    public void Version_toolbar_renders_its_action_labels_inside_the_button_templates()
+    public void Plain_text_buttons_center_their_content()
+    {
+        // Stellaria 的 Button 主题默认把内容对齐留成 Stretch，纯文字按钮会贴左显示；
+        // App.xaml 的全局 Button 样式必须把它覆盖成居中，这里守住该行为。
+        var button = new Button { Content = "下一步" };
+        var window = new Window { Content = button };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Assert.Equal(HorizontalAlignment.Center, button.HorizontalContentAlignment);
+            var presenter = button.GetVisualDescendants().OfType<ContentPresenter>().First();
+            Assert.Equal(HorizontalAlignment.Center, presenter.HorizontalContentAlignment);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Version_page_renders_directory_actions_inside_the_button_templates()
     {
         var window = new Starcloud.App.MainWindow();
         try
@@ -24,7 +44,8 @@ public sealed class LauncherPageParityImportTests
             window.NavigateToPage("Versions");
             window.UpdateLayout();
             var page = Assert.IsType<VersionsPage>(window.FindControl<ContentControl>("PageHost")!.Content);
-            foreach (var label in new[] { "导入整合包", "刷新", "打开游戏目录" })
+            // 版本页已改成「文件夹列表 + 版本列表」两栏：工具栏的导入/刷新按钮被左栏动作取代。
+            foreach (var label in new[] { "添加 .minecraft 文件夹", "导入整合包" })
             {
                 var text = Assert.Single(page.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == label);
                 Assert.True(text.IsEffectivelyVisible);

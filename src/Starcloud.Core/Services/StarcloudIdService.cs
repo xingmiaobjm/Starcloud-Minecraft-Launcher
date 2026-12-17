@@ -57,6 +57,26 @@ public sealed class StarcloudIdService
         SessionChanged?.Invoke();
     }
 
+    /// <summary>
+    /// 用已经拿到的 api_key 建立会话并落盘（浏览器授权登录走这里）。
+    /// <para>密码登录是「token → api_key」，设备码登录由服务端直接下发 api_key；
+    /// 两者产出的会话完全一致，下游（好友、联机、Nova）不需要区分。</para>
+    /// </summary>
+    public StarcloudSession SaveSession(
+        string apiKey, string userId, string displayName, string? avatarUrl = null)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new InvalidOperationException("登录响应缺少 api_key，请重试。");
+
+        var session = new StarcloudSession(
+            userId, string.IsNullOrWhiteSpace(displayName) ? userId : displayName,
+            apiKey, CloudChannel, DateTime.Now, avatarUrl);
+        Current = session;
+        Persist();
+        SessionChanged?.Invoke();
+        return session;
+    }
+
     /// <summary>登录 Starcloud ID：拿会话令牌，再换（或取回）云 AI API Key。</summary>
     public async Task<StarcloudSession> LoginAsync(
         string starcloudId, string password, CancellationToken ct = default)

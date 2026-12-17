@@ -200,7 +200,7 @@ public sealed class MultiplayerService : IDisposable
 
     // ── 操作 ─────────────────────────────────────────────────────────────
 
-    /// <summary>安装当前提供方的核心；同时登记到调度中心（可在任务中心看到进度/取消）</summary>
+    /// <summary>安装当前提供方的核心；同时登记到任务中心（可在任务中心看到进度/取消）</summary>
     public async Task InstallCoreAsync(IProgress<MultiplayerProgress>? progress, CancellationToken ct)
     {
         var task = TaskCenterService.Instance.Begin($"安装{Active.DisplayName}核心");

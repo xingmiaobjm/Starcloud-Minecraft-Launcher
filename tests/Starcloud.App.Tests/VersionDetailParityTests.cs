@@ -18,22 +18,34 @@ public sealed class VersionDetailCollection;
 public sealed class VersionDetailParityTests
 {
     [AvaloniaFact]
-    public void Construction_and_four_section_navigation_are_safe_before_open()
+    public async Task Construction_and_section_navigation_are_safe_before_open()
     {
         var page = new VersionDetailPage();
         var navigation = page.FindControl<ListBox>("NavList")!;
         Assert.Contains("category-nav", navigation.Classes);
-        Assert.Equal(4, navigation.ItemCount);
+        Assert.Equal(5, navigation.ItemCount);
         Assert.Null(page.FindControl<Button>("SaveButton"));
         Assert.False(page.FindControl<Button>("VerifyButton")!.IsEnabled);
         Assert.False(page.FindControl<Button>("ChangeIconButton")!.IsEnabled);
-        var names = new[] { "SecOverview", "SecContent", "SecSettings", "SecArgs" };
-        for (var i = 0; i < 4; i++)
+        var names = new[] { "SecOverview", "SecContent", "SecSettings", "SecArgs", "SecBackup" };
+        for (var i = 0; i < names.Length; i++)
         {
             navigation.SelectedIndex = i;
-            for (var j = 0; j < 4; j++) Assert.Equal(i == j, page.FindControl<StackPanel>(names[j])!.IsVisible);
+            await WaitForSectionTransitionAsync(page, names);
+            for (var j = 0; j < names.Length; j++) Assert.Equal(i == j, page.FindControl<StackPanel>(names[j])!.IsVisible);
         }
         Assert.Equal(32, page.FindControl<TextBlock>("VersionTitle")!.FontSize);
+    }
+
+    /// <summary>分区切换带过场：等旧分区退场完成后再断言可见性，不做“快速点击”式断言。</summary>
+    private static async Task WaitForSectionTransitionAsync(VersionDetailPage page, string[] names)
+    {
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            if (names.Count(name => page.FindControl<StackPanel>(name)!.IsVisible) <= 1) return;
+            await Task.Delay(20);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]

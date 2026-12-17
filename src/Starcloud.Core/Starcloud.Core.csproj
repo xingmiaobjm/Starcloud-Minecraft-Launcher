@@ -30,10 +30,18 @@
   <ItemGroup>
     <!-- 最小插件内核：独立工程（net10.0，无平台依赖），桌面 / Bridge / 安卓共用 -->
     <ProjectReference Include="..\Starcloud.Kernel\Starcloud.Kernel.csproj" />
+    <!-- 启动器契约插件：独立程序集，所有启动器插件都依赖它 -->
+    <ProjectReference Include="..\Starcloud.LauncherContracts\Starcloud.LauncherContracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Starcloud.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- macOS + LWJGL 2 兼容垫片（native/macos/lwjgl2_surface_fix.c 编译产物） -->
+    <EmbeddedResource Include="Resources\macos\libstarcloud_lwjgl2_fix.dylib"
+                      LogicalName="Starcloud.Core.Resources.macos.libstarcloud_lwjgl2_fix.dylib" />
   </ItemGroup>
 
   <!-- ── CurseForge 内置 API Key（官方分发版本共用；密钥本身不进仓库）──────────

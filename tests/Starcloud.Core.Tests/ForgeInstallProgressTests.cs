@@ -34,6 +34,24 @@ public class ForgeInstallProgressTests
 
         Assert.Contains("50%", text);
         Assert.Contains("重映射", text);
+        Assert.True(ForgeInstallerService.TryParsePercent(text, out var percent));
+        Assert.Equal(50, percent);
+        Assert.False(ForgeInstallerService.TryParsePercent("正在下载依赖库…", out _));
+    }
+
+    [Fact]
+    public void 安装器成功判定接受新版仅打印删除提示的零退出码输出()
+    {
+        // 新版 Forge 安装器输出「You can delete this installer file now if you wish」且 exit 0，
+        // 不再打印 true；不能因此误判为失败并删掉已装好的版本。
+        Assert.True(ForgeInstallerService.IsInstallerSuccess(
+            exitCode: 0, successMarker: false, versionWritten: true, outputReportedSuccess: true));
+        Assert.True(ForgeInstallerService.IsInstallerSuccess(
+            exitCode: 0, successMarker: false, versionWritten: true, outputReportedSuccess: false));
+        Assert.True(ForgeInstallerService.IsInstallerSuccess(
+            exitCode: 1, successMarker: true, versionWritten: false, outputReportedSuccess: false));
+        Assert.False(ForgeInstallerService.IsInstallerSuccess(
+            exitCode: 0, successMarker: false, versionWritten: false, outputReportedSuccess: false));
     }
 
     [Fact]

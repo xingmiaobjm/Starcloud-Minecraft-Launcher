@@ -264,6 +264,10 @@ public sealed class ForgeInstallerService
         Directory.CreateDirectory(tempDir);
         var name = Path.GetFileName(new Uri(installerUrl).LocalPath);
         var installerPath = Path.Combine(tempDir, name);
+        var reporter = progress as ITaskStepReporter;
+        var loaderLabel = installerUrl.Contains("neoforge", StringComparison.OrdinalIgnoreCase) ? "NeoForge" : "Forge";
+        var downloadStage = $"下载 {loaderLabel} 安装器";
+        reporter?.StartStep(downloadStage);
         Report(progress, $"下载 {name}…");
 
         var candidates = ForgeInstallerUrlCandidates(installerUrl, mcVersion);
@@ -292,22 +296,33 @@ public sealed class ForgeInstallerService
             throw new InvalidOperationException(
                 $"下载 Forge 安装器失败：{lastDownloadError?.Message ?? "所有候选地址都不可用"}"
                 + $"（已尝试 {candidates.Count} 种坐标）", lastDownloadError);
+        reporter?.CompleteStep(downloadStage);
 
         // 2.5 分格式：新版安装器（1.12.2 新构建 / 1.13+）认识 --installClient；
         // 旧版安装器（1.7.10 这类 2016 年产物，GTNH 整合包全部命中）只有 install+versionInfo
         // 两个字段，跑 --installClient 直接抛 joptsimple.UnrecognizedOptionException
         //（issue #11）。旧版走解包手工安装，HMCL 的 LegacyForgeInstallTask 同思路。
+        var analyzeStage = $"分析 {loaderLabel} 安装包";
+        reporter?.StartStep(analyzeStage);
         var legacy = TryReadLegacyForgeProfile(installerPath);
         if (legacy is { } profile)
+        {
+            reporter?.CompleteStep(analyzeStage);
             return InstallLegacyForge(installerPath, profile, settings, progress);
+        }
 
         // 1.12.2 的 spec:0 安装器：没有 processors，version.json + 内嵌 maven 目录，
         // 直接解包即可，不需要 Java，也不依赖官方安装器的 --installClient 行为。
-        if (TryReadSpec0ForgeProfile(installerPath) is { } spec0)
+        var spec0 = TryReadSpec0ForgeProfile(installerPath);
+        reporter?.CompleteStep(analyzeStage);
+        if (spec0 is not null)
             return await InstallSpec0ForgeAsync(installerPath, spec0, settings, progress, ct);
 
         // 1. 确定可用的 Java（不满足则自动下载 Adoptium 运行时）——旧版手工安装不需要 Java
+        var javaStage = $"准备 Java {requiredJavaMajor} 运行时";
+        reporter?.StartStep(javaStage);
         var javaExe = await EnsureJavaAsync(requiredJavaMajor, progress, ct);
+        reporter?.CompleteStep(javaStage);
 
         // Forge 官方安装器会先读游戏目录里的 launcher_profiles.json，缺了就直接报
         // “There is no minecraft launcher profile...” 并退出码 1。PCL/HMCL 都在跑安装器前
@@ -315,6 +330,8 @@ public sealed class ForgeInstallerService
         EnsureLauncherProfiles(settings.DotMinecraft);
 
         // 3. 运行官方安装器（--installClient 会写入 versions/<id>-forge-<build> 并补齐库文件）
+        var installerStage = $"运行 {loaderLabel} 官方安装器";
+        reporter?.StartStep(installerStage);
         Report(progress, "正在运行官方安装器（可能需要数分钟）…");
         var psi = new ProcessStartInfo
         {
@@ -343,6 +360,7 @@ public sealed class ForgeInstallerService
         // 安装器最后几行里会打印 "true" 表示成功（PCL 靠这个判定而不是 exit code：
         // 官方安装器在部分路径下 exit code 不可靠）
         var successMarker = false;
+        var outputReportedSuccess = false;
         var recentLines = new Queue<string>();
         var logTask = Task.Run(async () =>
         {
@@ -352,14 +370,28 @@ public sealed class ForgeInstallerService
                 lastLine = line;
                 recentLines.Enqueue(line);
                 while (recentLines.Count > 8) recentLines.Dequeue();
-                if (line.Trim().Equals("true", StringComparison.OrdinalIgnoreCase)) successMarker = true;
-                Report(progress, DescribeInstallStage(line));
+                var trimmed = line.Trim();
+                if (trimmed.Equals("true", StringComparison.OrdinalIgnoreCase)) successMarker = true;
+                if (trimmed.Contains("You can delete this installer file now", StringComparison.OrdinalIgnoreCase) ||
+                    trimmed.Contains("Successfully installed", StringComparison.OrdinalIgnoreCase))
+                    outputReportedSuccess = true;
+                var stage = DescribeInstallStage(line);
+                Report(progress, stage);
+                if (TryParsePercent(stage, out var percent))
+                    reporter?.UpdateStepProgress(percent / 100.0);
             }
         }, ct);
         await p.WaitForExitAsync(ct);
         try { await logTask; } catch (OperationCanceledException) { }
 
-        if (p.ExitCode != 0 || !successMarker)
+        // 以"安装后新增的版本目录"为准；推断值只作为兜底
+        var after = SnapshotVersions(versionsDir);
+        var created = after.FirstOrDefault(id => !before.Contains(id));
+        var targetJson = targetVersionDir is not null && targetVersionId is not null
+            ? Path.Combine(targetVersionDir, targetVersionId + ".json")
+            : null;
+        var versionWritten = !string.IsNullOrEmpty(created) || (targetJson is not null && File.Exists(targetJson));
+        if (!IsInstallerSuccess(p.ExitCode, successMarker, versionWritten, outputReportedSuccess))
         {
             var err = await stdErrTask;
             // 失败清理：把半成品的版本目录删掉，别留一个坏版本在列表里
@@ -372,13 +404,11 @@ public sealed class ForgeInstallerService
                 $"安装器执行失败（exit {p.ExitCode}）：{detail}");
         }
         Report(progress, $"安装器执行完成（{mcVersion}）");
+        reporter?.CompleteStep(installerStage);
         // 原版只在列表里隐藏、不删文件：Forge 版本启动仍可能引用它的 JSON 与 client jar。
         // 列表里只留 Forge 版本，用户不会再误选原版。
         VersionVisibility.MarkDependency(settings.DotMinecraft, mcVersion);
 
-        // 以"安装后新增的版本目录"为准；推断值只作为兜底
-        var after = SnapshotVersions(versionsDir);
-        var created = after.FirstOrDefault(id => !before.Contains(id));
         if (!string.IsNullOrEmpty(created))
         {
             LauncherLog.Write("forge", $"安装器生成了版本目录：{created}");
@@ -386,6 +416,13 @@ public sealed class ForgeInstallerService
         }
         return string.IsNullOrEmpty(targetVersionId) ? null : targetVersionId;
     }
+
+    /// <summary>
+    /// 官方安装器是否成功：明确打印 true 视为成功（部分路径 exit code 不可靠）；
+    /// exit 0 时，只要写出了版本目录/JSON 或输出报告成功也算成功。
+    /// </summary>
+    internal static bool IsInstallerSuccess(int exitCode, bool successMarker, bool versionWritten, bool outputReportedSuccess)
+        => successMarker || (exitCode == 0 && (versionWritten || outputReportedSuccess));
 
     private static HashSet<string> SnapshotVersions(string versionsDir)
     {
@@ -469,6 +506,9 @@ public sealed class ForgeInstallerService
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var versionId = profile.VersionId;
         var versionDir = Path.Combine(settings.DotMinecraft, "versions", versionId);
+        var reporter = progress as ITaskStepReporter;
+        const string legacyStage = "解包安装 Forge";
+        reporter?.StartStep(legacyStage);
         Report(progress, "旧版 Forge 安装器：解包安装（无需运行安装程序）…");
         LauncherLog.Write("forge",
             $"旧版安装器（install_profile 无 processors）：解包安装 {versionId}"
@@ -524,7 +564,8 @@ public sealed class ForgeInstallerService
         }
 
         sw.Stop();
-        Report(null, $"Forge {versionId} 安装完成");
+        reporter?.CompleteStep(legacyStage);
+        Report(progress, $"Forge {versionId} 安装完成");
         LauncherLog.Write("forge", $"旧版 Forge 安装完成：{versionId}，共 {sw.Elapsed.TotalSeconds:F1}s");
         // 原版只在列表里隐藏、不删文件（同新版路径的收尾）
         if (profile.Minecraft.Length > 0)
@@ -604,6 +645,10 @@ public sealed class ForgeInstallerService
         var jsonTarget = Path.Combine(versionDir, profile.VersionId + ".json");
         var librariesRoot = Path.Combine(dotMc, "libraries");
         Directory.CreateDirectory(versionDir);
+        var reporter = progress as ITaskStepReporter;
+        const string unpackStage = "解包 Forge 版本与支持库";
+        const string depsStage = "下载 Forge 依赖库";
+        reporter?.StartStep(unpackStage);
         Report(progress, "Forge 1.12.2 安装器：解包版本 JSON 与内嵌库…");
 
         try
@@ -649,11 +694,14 @@ public sealed class ForgeInstallerService
             }
 
             files = files.DistinctBy(f => f.Dest, PlatformInfo.PathComparer).ToList();
+            reporter?.CompleteStep(unpackStage);
             if (files.Count > 0)
             {
+                reporter?.StartStep(depsStage);
                 Report(progress, "下载 Forge 依赖库…");
-                await _downloader.DownloadBatchAsync(files, "下载 Forge 依赖",
+                await _downloader.DownloadBatchAsync(files, depsStage,
                     settings.DownloadConcurrency, settings.DownloadMaxRetries, progress, ct);
+                reporter?.CompleteStep(depsStage);
             }
 
             Report(progress, $"Forge {profile.VersionId} 安装完成");
@@ -729,6 +777,15 @@ public sealed class ForgeInstallerService
         var start = idx;
         while (start > 0 && char.IsDigit(text[start - 1])) start--;
         return text[start..(idx + 1)];
+    }
+
+    /// <summary>从阶段文本里解析百分比数值（0~100）；解析不到返回 false。</summary>
+    internal static bool TryParsePercent(string text, out double percent)
+    {
+        percent = 0;
+        var raw = ExtractPercent(text);
+        if (raw.Length < 2) return false;
+        return double.TryParse(raw[..^1], out percent) && percent is >= 0 and <= 100;
     }
 
     /// <summary>

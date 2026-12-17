@@ -345,6 +345,91 @@ public class ProjectionTests
     }
 
     [Fact]
+    public void 结构nbt与SpongeSchem互转保留方块与属性()
+    {
+        var dir = TempDir();
+        try
+        {
+            // 3×1×2：4 个石头 + 2 个带属性的橡木原木
+            var blocks = new NbtList { Name = "blocks", ItemType = Nbt.TagCompound };
+            (int X, int Y, int Z, int State)[] cells =
+            [
+                (0, 0, 0, 0), (1, 0, 0, 0), (2, 0, 0, 1), (0, 0, 1, 0), (1, 0, 1, 0), (2, 0, 1, 1),
+            ];
+            foreach (var c in cells)
+            {
+                var b = new NbtCompound();
+                b.Items.Add(new NbtList
+                {
+                    Name = "pos",
+                    ItemType = Nbt.TagInt,
+                    Items = [new NbtInt { Value = c.X }, new NbtInt { Value = c.Y }, new NbtInt { Value = c.Z }],
+                });
+                b.Items.Add(new NbtInt { Name = "state", Value = c.State });
+                blocks.Items.Add(b);
+            }
+
+            var root = new NbtCompound();
+            root.Items.Add(new NbtInt { Name = "DataVersion", Value = 3953 });
+            root.Items.Add(new NbtList
+            {
+                Name = "size",
+                ItemType = Nbt.TagInt,
+                Items = [new NbtInt { Value = 3 }, new NbtInt { Value = 1 }, new NbtInt { Value = 2 }],
+            });
+            root.Items.Add(new NbtList
+            {
+                Name = "palette",
+                ItemType = Nbt.TagCompound,
+                Items =
+                [
+                    (NbtTag)new NbtCompound { Items = [new NbtString { Name = "Name", Value = "minecraft:stone" }] },
+                    new NbtCompound
+                    {
+                        Items =
+                        [
+                            new NbtString { Name = "Name", Value = "minecraft:oak_log" },
+                            new NbtCompound { Name = "Properties", Items = [new NbtString { Name = "axis", Value = "y" }] },
+                        ],
+                    },
+                ],
+            });
+            root.Items.Add(blocks);
+            var nbtPath = Path.Combine(dir, "sample.nbt");
+            Nbt.WriteFile(nbtPath, root);
+
+            // 结构 → Sponge .schem
+            var schemPath = Path.Combine(dir, "converted.schem");
+            ProjectionWriter.StructureNbtToSpongeSchem(nbtPath, schemPath);
+            var asSchem = ProjectionReader.Read(schemPath);
+            Assert.Equal(ProjectionFormat.SpongeSchem, asSchem.Format);
+            Assert.Equal((3, 1, 2), asSchem.Size);
+            Assert.Equal(6, asSchem.TotalBlocks);
+            Assert.Equal(4, asSchem.TopBlocks.First(b => b.BlockId == "minecraft:stone").Count);
+            Assert.Equal(2, asSchem.TopBlocks.First(b => b.BlockId == "minecraft:oak_log[axis=y]").Count);
+
+            // .schem → litematic
+            var litematicPath = Path.Combine(dir, "converted.litematic");
+            ProjectionWriter.SpongeSchemToLitematic(schemPath, litematicPath);
+            var asLitematic = ProjectionReader.Read(litematicPath);
+            Assert.Equal(ProjectionFormat.Litematic, asLitematic.Format);
+            Assert.Equal((3, 1, 2), asLitematic.Size);
+            Assert.Equal(6, asLitematic.TotalBlocks);
+            Assert.Equal(2, asLitematic.TopBlocks.First(b => b.BlockId == "minecraft:oak_log[axis=y]").Count);
+
+            // .schem → 结构 nbt
+            var backPath = Path.Combine(dir, "back.nbt");
+            ProjectionWriter.SpongeSchemToStructureNbt(schemPath, backPath);
+            var back = ProjectionReader.Read(backPath);
+            Assert.Equal(ProjectionFormat.StructureNbt, back.Format);
+            Assert.Equal((3, 1, 2), back.Size);
+            Assert.Equal(6, back.TotalBlocks);
+            Assert.Equal(2, back.TopBlocks.First(b => b.BlockId == "minecraft:oak_log[axis=y]").Count);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void 方块状态带属性时调色板保留属性()
     {
         var dir = TempDir();

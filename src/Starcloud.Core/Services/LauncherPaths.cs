@@ -2,6 +2,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Starcloud.Core.Plugins.Market;
 
 namespace Starcloud.Core.Services;
 
@@ -162,9 +163,13 @@ public sealed class LauncherSettings
     [JsonPropertyName("dot_minecraft")]
     public string DotMinecraft { get; set; } = PlatformInfo.DefaultDotMinecraft;
 
-    /// <summary>最近用过的 .minecraft 目录（版本页顶部下拉切换用；<see cref="DotMinecraft"/> 是当前生效的那个）</summary>
+    /// <summary>最近用过的 .minecraft 目录（版本页左栏切换用；<see cref="DotMinecraft"/> 是当前生效的那个）</summary>
     [JsonPropertyName("known_dot_minecraft_dirs")]
     public List<string> KnownDotMinecraftDirs { get; set; } = [];
+
+    /// <summary>已保存目录的自定义备注名（完整路径 → 备注）；未设置的显示目录名。</summary>
+    [JsonPropertyName("directory_names")]
+    public Dictionary<string, string> DirectoryNames { get; set; } = [];
 
     [JsonPropertyName("language")]
     public string Language { get; set; } = "zh_CN";
@@ -212,6 +217,14 @@ public sealed class LauncherSettings
 
     [JsonPropertyName("version_isolated")]
     public bool VersionIsolated { get; set; } = true;
+
+    /// <summary>版本页是否显示用户主动隐藏的版本（隐藏状态存版本档案）</summary>
+    [JsonPropertyName("show_hidden_versions")]
+    public bool ShowHiddenVersions { get; set; }
+
+    /// <summary>服务提供者选择：契约全名 → 插件 id。启动时注入内核，重启后仍生效。</summary>
+    [JsonPropertyName("provider_selections")]
+    public Dictionary<string, string> ProviderSelections { get; set; } = new(StringComparer.Ordinal);
 
     [JsonPropertyName("last_username")]
     public string? LastUsername { get; set; }
@@ -435,6 +448,26 @@ public sealed class LauncherSettings
     [JsonPropertyName("show_game_log_on_launch")]
     public bool ShowGameLogOnLaunch { get; set; } = false;
 
+    // ── 插件边车启动后端（设计：插件化Java运行时与HMCL核心计划 §Phase 4） ──
+    /// <summary>
+    /// 启用的边车启动后端 id（插件 manifest contributes.sidecar.id）。
+    /// 为空时不注册 launch.sidecar 后端，默认走 launch.process；修改后重启生效。
+    /// </summary>
+    [JsonPropertyName("launch_sidecar_id")]
+    public string LaunchSidecarId { get; set; } = "";
+
+    /// <summary>额外传给边车进程的参数（追加在 manifest args 之后，每行一项）</summary>
+    [JsonPropertyName("launch_sidecar_args")]
+    public List<string> LaunchSidecarArgs { get; set; } = [];
+
+    // ── 插件市场仓库来源（设计：插件化Java运行时与HMCL核心计划 §Phase 5） ──
+    /// <summary>
+    /// 插件市场仓库列表（id / name / url / enabled）；为空时回落到官方仓库。
+    /// 名称由用户自定义，持久化到 settings.json。
+    /// </summary>
+    [JsonPropertyName("plugin_market_sources")]
+    public List<PluginMarketSource> PluginMarketSources { get; set; } = [];
+
     // ── 自定义背景与外观（设计：custom-background-theme-design.md §4.1） ──
     /// <summary>背景来源：none（仅毛玻璃）/ file（本地图片）；旧配置的 builtin 在钳制时归为 none</summary>
     [JsonPropertyName("background_mode")]
@@ -493,6 +526,10 @@ public sealed class LauncherSettings
     /// <summary>首次启动向导是否已完成（跳过也算完成，避免每次都弹）</summary>
     [JsonPropertyName("onboarding_done")]
     public bool OnboardingDone { get; set; } = false;
+
+    /// <summary>账户界面“关于本地皮肤”提示是否已展示过</summary>
+    [JsonPropertyName("account_skin_hint_shown")]
+    public bool AccountSkinHintShown { get; set; }
 
     /// <summary>下载 P2P 加速：优先从局域网同账号设备取已下载文件（只认 SHA1，校验不过回退公网）</summary>
     [JsonPropertyName("p2p_download_enabled")]

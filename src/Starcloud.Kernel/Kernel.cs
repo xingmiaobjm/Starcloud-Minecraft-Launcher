@@ -56,6 +56,13 @@ public sealed class KernelOptions
     /// </summary>
     public IReadOnlySet<Type> TrustedContracts { get; init; } =
         new HashSet<Type>();
+
+    /// <summary>
+    /// 仅限官方签名插件提供的领域契约。未通过验签的插件登记时会被内核
+    /// 从 <see cref="PluginDescriptor.Provides"/> 中剔除，因此不可能成为这些领域的提供者。
+    /// </summary>
+    public IReadOnlySet<Type> OfficialOnlyContracts { get; init; } =
+        new HashSet<Type>();
 }
 
 /// <summary>
@@ -86,6 +93,9 @@ public interface IKernel
     /// <summary>登记一个内置插件（外部插件由沙箱宿主另行登记）</summary>
     void Register(PluginDescriptor descriptor, Func<IPluginContext, IPlugin> factory);
 
+    /// <summary>注销一个插件（卸载外部插件时用；必须先停用）。</summary>
+    void Unregister(string pluginId);
+
     /// <summary>按契约取实现；提供者还没激活就先激活它（懒加载的关键）</summary>
     T Get<T>() where T : class;
 
@@ -112,6 +122,9 @@ public interface IKernel
 
     /// <summary>某个能力契约当前可选的提供者（诊断/设置页用）。</summary>
     IReadOnlyList<string> Providers(string contract);
+
+    /// <summary>用户显式选择的提供者 id；null = 自动（唯一提供者 / 最后注册者）。</summary>
+    string? SelectedProvider(Type contract);
 
     Task StartAsync(CancellationToken ct = default);
     Task StopAsync(CancellationToken ct = default);
@@ -182,9 +195,48 @@ public sealed class KernelHost : IKernel
                 throw new KernelException(
                     $"插件 {descriptor.Id} 的 apiVersion {descriptor.ApiVersion} " +
                     $"与内核 {KernelVersion.ApiVersion} 不兼容");
-            _plugins.Add(new PluginRuntime(descriptor));
+
+            // 门控：官方限定领域不对未验签插件开放。这里直接剔除对应契约，
+            // 而不是只靠 UI 文案——ProviderOf / Plan / Get 都看不到它。
+            var effective = descriptor;
+            if (descriptor.Trust != PluginTrust.Verified && _options.OfficialOnlyContracts.Count > 0)
+            {
+                var blocked = descriptor.Provides.Where(_options.OfficialOnlyContracts.Contains).ToArray();
+                if (blocked.Length > 0)
+                {
+                    effective = descriptor with
+                    {
+                        Provides = [.. descriptor.Provides.Except(blocked)],
+                    };
+                    KernelLog.Write("kernel",
+                        $"插件 {descriptor.Id} 未通过官方签名，已剔除官方限定领域契约：" +
+                        string.Join(" / ", blocked.Select(t => t.Name)));
+                }
+            }
+
+            _plugins.Add(new PluginRuntime(effective));
             _factories[descriptor.Id] = factory;
         }
+    }
+
+    public void Unregister(string pluginId)
+    {
+        PluginRuntime? runtime;
+        lock (_gate)
+        {
+            runtime = _plugins.FirstOrDefault(p => p.Descriptor.Id == pluginId);
+            if (runtime is null) return;
+            if (runtime.State is PluginState.Active or PluginState.Activating)
+                throw new KernelException($"插件 {pluginId} 正在运行，必须先停用再注销。");
+            _plugins.Remove(runtime);
+            _factories.Remove(pluginId);
+            _instances.Remove(pluginId);
+            _contexts.Remove(pluginId);
+        }
+        _contributions.RemoveByPlugin(pluginId);
+        _services.RemoveByProvider(pluginId);
+        KernelLog.Write("kernel", $"插件已注销：{runtime.Descriptor.Name}（{pluginId}）");
+        PluginChanged?.Invoke(runtime);
     }
 
     /// <summary>停用并标记禁用（不可用）；重新启用走 <see cref="Enable"/> + 激活。</summary>
@@ -240,6 +292,8 @@ public sealed class KernelHost : IKernel
         }
     }
 
+    public string? SelectedProvider(Type contract) => SelectedProviderId(contract);
+
     public async Task StartAsync(CancellationToken ct = default)
     {
         var plan = Plan();
@@ -283,6 +337,11 @@ public sealed class KernelHost : IKernel
         if (runtime is null) throw new KernelException($"没有登记插件 {pluginId}");
         if (runtime.State is PluginState.Active) return true;
         if (runtime.State is PluginState.Disabled or PluginState.Failed or PluginState.Unavailable) return false;
+        if (runtime.Descriptor.Trust == PluginTrust.Invalid)
+        {
+            Fail(runtime, "签名与内容不一致，内核拒绝加载该插件");
+            return false;
+        }
         // 循环依赖保护：状态必须在**递归激活依赖之前**置为 Activating，
         // 否则 A→B→A 的依赖会让 ActivateAsync 无限递归到栈溢出（单测抓到过）
         if (runtime.State is PluginState.Activating) return false;

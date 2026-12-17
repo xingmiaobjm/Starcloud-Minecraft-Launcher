@@ -86,4 +86,5 @@ public interface IPluginPaths
 }
 
 /// <summary>内核层错误（契约缺失、依赖不满足、状态非法）</summary>
-public sealed class KernelException(string message) : Exception(message);
+public sealed class KernelException(string message, Exception? innerException = null)
+    : Exception(message, innerException);

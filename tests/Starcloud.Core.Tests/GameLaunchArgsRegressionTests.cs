@@ -136,4 +136,98 @@ public class GameLaunchArgsRegressionTests
         Assert.Equal(1, value.Split(',').Count(t => t == "26.3-4.jar"));
         Assert.Equal(2, value.Split(',').Length);
     }
+
+    // ── Java 主版本解析与「先定 Java 再建参数」──
+
+    [Theory]
+    [InlineData("1.8.0_514", 8)]
+    [InlineData("1.8.0", 8)]
+    [InlineData("17.0.21", 17)]
+    [InlineData("21.0.4+7", 21)]
+    [InlineData("26.0.1", 26)]
+    public void Java版本串解析主版本(string version, int expected)
+    {
+        Assert.True(GameLauncher.TryParseJavaMajor(version, out var major));
+        Assert.Equal(expected, major);
+    }
+
+    [Fact]
+    public void 无效Java版本串解析失败()
+    {
+        Assert.False(GameLauncher.TryParseJavaMajor("", out _));
+        Assert.False(GameLauncher.TryParseJavaMajor("jdk", out _));
+    }
+
+    [Fact]
+    public void Java8的JDK与内嵌JRE都能解析出主版本8()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "starcloud-javamajor-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var jdkRelease = Path.Combine(root, "jdk8", "release");
+            Directory.CreateDirectory(Path.GetDirectoryName(jdkRelease)!);
+            File.WriteAllText(jdkRelease, "JAVA_VERSION=\"1.8.0_514\"\n");
+
+            // JDK 自带 JRE：…/jdk8/jre/bin/java，release 在 jdk8 根
+            Assert.Equal(8, GameLauncher.ResolveJavaMajor(
+                Path.Combine(root, "jdk8", "jre", "bin", "java")));
+            Assert.Equal(8, GameLauncher.ResolveJavaMajor(
+                Path.Combine(root, "jdk8", "bin", "java")));
+
+            // 无 release 的路径回退 17（保守 G1GC）
+            Assert.Equal(17, GameLauncher.ResolveJavaMajor(
+                Path.Combine(root, "unknown", "bin", "java")));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task 自动选择Java8后构建参数用G1GC而不是UseZGC()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "starcloud-auto-java-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var javaExe = Path.Combine(root, "jdk8", "bin", "java");
+            Directory.CreateDirectory(Path.GetDirectoryName(javaExe)!);
+            File.WriteAllText(Path.Combine(root, "jdk8", "release"),
+                "JAVA_VERSION=\"1.8.0_514\"\n");
+
+            var dotMc = Path.Combine(root, "mc");
+            var jar = Path.Combine(dotMc, "versions", "1.12.2", "1.12.2.jar");
+            Directory.CreateDirectory(Path.GetDirectoryName(jar)!);
+            File.WriteAllText(jar, "");
+
+            var version = new MinecraftVersion
+            {
+                Id = "1.12.2",
+                MainClass = "net.minecraft.client.main.Main",
+                MinecraftArguments = "-cp ${classpath} --username ${auth_player_name}",
+                Libraries =
+                [
+                    Lib("org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209"),
+                    Lib("org.lwjgl.lwjgl:lwjgl_util:2.9.4-nightly-20150209"),
+                ],
+            };
+            var options = new LaunchOptions("1.12.2", "Steve", dotMc, dotMc, 512, 1024,
+                null, [], true,
+                Credentials: new LaunchCredentials("uuid-1", "token-1", "msa"));
+            var launcher = new GameLauncher(new InstallerService(null!), null,
+                (_, _, _) => Task.FromResult(javaExe));
+
+            var cmd = await launcher.BuildCommandLineAsync(version, options);
+
+            Assert.Contains(javaExe, cmd);
+            Assert.Contains("-XX:+UseG1GC", cmd);
+            Assert.DoesNotContain("UseZGC", cmd);
+            Assert.DoesNotContain("--add-opens", cmd);
+            Assert.DoesNotContain("--sun-misc-unsafe-memory-access", cmd);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
 }

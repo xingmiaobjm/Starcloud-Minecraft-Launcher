@@ -9,5 +9,20 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../src/Starcloud.App/Starcloud.App.csproj" />
+    <!-- 只构建、不引用：.netplug 测试必须在测试进程之外拿到一个真实程序集。 -->
+    <ProjectReference Include="../fixtures/DotnetPluginFixture/DotnetPluginFixture.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <None Include="../fixtures/DotnetPluginFixture/bin/$(Configuration)/net10.0/DotnetPluginFixture.dll"
+          Link="fixtures/DotnetPluginFixture.dll" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 边车协议测试桩：真实独立进程，`dotnet exec` 或作插件 command 由生产 SidecarClient 启动。 -->
+    <ProjectReference Include="../fixtures/MockSidecar/MockSidecar.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <None Include="../fixtures/MockSidecar/bin/$(Configuration)/net10.0/MockSidecar.exe"
+          Condition="$([MSBuild]::IsOSPlatform('Windows'))"
+          Link="fixtures/MockSidecar.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/MockSidecar/bin/$(Configuration)/net10.0/MockSidecar.dll"
+          Link="fixtures/MockSidecar.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/MockSidecar/bin/$(Configuration)/net10.0/MockSidecar.runtimeconfig.json"
+          Link="fixtures/MockSidecar.runtimeconfig.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

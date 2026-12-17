@@ -1,19 +1,68 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:web="using:Avalonia.Controls"
-             x:Class="Starcloud.App.Views.SeedMapPage">
-  <Grid>
-    <web:NativeWebView x:Name="Web" Background="#0B1220" IsVisible="False" />
-    <Border x:Name="ErrorPanel" Background="#0F1628">
-      <Border Background="#C23B4776" BorderBrush="#26FFFFFF" BorderThickness="1"
-              CornerRadius="18" Padding="24" MaxWidth="560"
-              VerticalAlignment="Center" HorizontalAlignment="Center">
-        <StackPanel Spacing="10">
-          <TextBlock Text="种子地图" FontSize="18" FontWeight="SemiBold" Foreground="White" />
-          <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap"
-                     LineHeight="19" Foreground="#B9C5DF" />
-        </StackPanel>
-      </Border>
+             x:Class="Starcloud.App.Views.SeedMapPage"
+             x:CompileBindings="False"
+             Foreground="{DynamicResource AppTextBrush}">
+  <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Background="{DynamicResource AppSurfaceBrush}"
+            BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
+            CornerRadius="10" Padding="10" Margin="0,0,0,8">
+      <StackPanel Spacing="8">
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock Text="种子" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4"/>
+          <TextBox x:Name="SeedBox" Text="0" Width="150" Margin="0,0,8,4"/>
+          <Button x:Name="ApplySeedButton" Content="加载" Margin="0,0,16,4"/>
+
+          <TextBlock Text="版本" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4"/>
+          <ComboBox x:Name="VersionBox" MinWidth="196" Margin="0,0,16,4"/>
+
+          <TextBlock Text="维度" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,4"/>
+          <ComboBox x:Name="DimBox" MinWidth="96" Margin="0,0,16,4"/>
+
+          <Button x:Name="ZoomOutButton" Content="&#x2212;" Width="34" Margin="0,0,4,4"/>
+          <TextBlock x:Name="ZoomText" Text="4 方块/像素" FontSize="12"
+                     VerticalAlignment="Center" MinWidth="96" Margin="0,0,4,4"/>
+          <Button x:Name="ZoomInButton" Content="+" Width="34" Margin="0,0,16,4"/>
+
+          <CheckBox x:Name="StructureBox" Content="结构" IsChecked="True" Margin="0,0,12,4"/>
+          <CheckBox x:Name="SlimeBox" Content="史莱姆" Margin="0,0,16,4"/>
+          <TextBlock x:Name="CapabilityText" FontSize="11" VerticalAlignment="Center"
+                     Foreground="{DynamicResource AppSecondaryTextBrush}" Margin="0,0,0,4"/>
+        </WrapPanel>
+        <TextBlock x:Name="StatusText" FontSize="11" Text="就绪"
+                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                   TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
     </Border>
+
+    <Grid Grid.Row="1">
+      <Border CornerRadius="10" ClipToBounds="True" Background="#0B1220">
+        <ContentControl x:Name="MapHost"/>
+      </Border>
+
+      <web:NativeWebView x:Name="Web" Background="#0B1220" IsVisible="False"/>
+
+      <Border x:Name="ErrorPanel" IsVisible="False" Background="#0F1628">
+        <Border Background="#C23B4776" BorderBrush="#26FFFFFF" BorderThickness="1"
+                CornerRadius="18" Padding="24" MaxWidth="560"
+                VerticalAlignment="Center" HorizontalAlignment="Center">
+          <StackPanel Spacing="10">
+            <TextBlock Text="种子地图" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
+            <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap"
+                       LineHeight="19" Foreground="#B9C5DF"/>
+            <Button x:Name="LegacyButton" Content="使用兼容 WebView" IsVisible="False"
+                    HorizontalAlignment="Left" Click="Legacy_Click"/>
+          </StackPanel>
+        </Border>
+      </Border>
+
+      <Border x:Name="HudPanel" IsVisible="False" HorizontalAlignment="Left"
+              VerticalAlignment="Bottom" Margin="10" Padding="8,5"
+              CornerRadius="8" Background="#CC0B1220"
+              BorderBrush="#33FFFFFF" BorderThickness="1" IsHitTestVisible="False">
+        <TextBlock x:Name="HudText" FontSize="11" Foreground="#C8D4EE"/>
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>

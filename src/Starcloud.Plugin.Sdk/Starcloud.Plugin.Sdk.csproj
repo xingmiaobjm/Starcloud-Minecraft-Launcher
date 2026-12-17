@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Starcloud 插件开发 SDK（源码工程，不发布到 NuGet）：
+    对外只做「宿主契约的稳定引用面」——插件工程通过 StarcloudRoot 指向本仓库，
+    ProjectReference 到这里即可拿到 Starcloud.Stellaria（内核）与 Starcloud.Core（领域契约）。
+    R1 仓库 starcloud-java-runtime-macos 的构建说明见该仓库 README。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Starcloud.Kernel\Starcloud.Kernel.csproj" />
+    <ProjectReference Include="..\Starcloud.Core\Starcloud.Core.csproj" />
+  </ItemGroup>
+
+</Project>

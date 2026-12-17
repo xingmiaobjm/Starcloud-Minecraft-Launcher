@@ -133,6 +133,10 @@ public static partial class Program
                 if (p.TryGetProperty("updateManifestUrl", out var umu))
                     _settings.UpdateManifestUrl = umu.GetString() ?? "";
                 _settings.Save();
+                // 开关改动即时生效：与 App 侧 ApplyP2PSettings 保持一致。
+                if (_settings.DeviceLinkEnabled) _deviceLink.Start(); else _deviceLink.Stop();
+                if (_settings.P2pInternetEnabled) _ = Task.Run(_internetP2P.Start);
+                else _ = Task.Run(_internetP2P.Stop);
                 return SnapshotSettings();
             }
 

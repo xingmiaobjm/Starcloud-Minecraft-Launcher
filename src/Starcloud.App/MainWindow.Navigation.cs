@@ -16,6 +16,7 @@ public partial class MainWindow
     private int _shellInputLocks;
     private bool _shellHostWasEnabled;
     private IDisposable? _pendingTransitionSnapshot;
+    private string? _lastReturnPageId;
 
     /// <summary>
     /// All shell entry points share this boundary. A rejected transition leaves the
@@ -95,16 +96,22 @@ public partial class MainWindow
             if (_shellClosePending || _windowLifetime.IsCancellationRequested) return;
 
             if (route?.Id == "Logs" && context == "game") LogsPage.OpenGameSourceOnNextLoad = true;
-            // 版本详情等非侧栏页面属于"内容页"，用横向展开过渡；回到侧栏页面则反向收起。
-            var transitionKind = route is null
+            // 内容页（版本详情、侧栏之外的快捷页如任务中心）用横向展开过渡：新页从右侧滑入；
+            // 从内容页回到侧栏页面则反向收起；其余一级页面维持纵向。
+            var leavingContent = oldDetail is not null ||
+                _routes.FirstOrDefault(r => r.Id.Equals(CurrentPage, StringComparison.OrdinalIgnoreCase)) is { InNav: false };
+            var transitionKind = route is null || !route.InNav
                 ? PageTransitionKind.ContentIn
-                : oldDetail is not null ? PageTransitionKind.ContentOut : PageTransitionKind.Vertical;
+                : leavingContent ? PageTransitionKind.ContentOut : PageTransitionKind.Vertical;
             AnimatePageTransition(target, IsForwardNavigation(route?.Id), transitionKind);
             CurrentPage = route?.Id ?? "VersionDetail";
+            if (route is not null && route.InNav &&
+                !string.Equals(route.Id, "Tasks", StringComparison.OrdinalIgnoreCase))
+                _lastReturnPageId = route.Id;
             if (route is not null)
             {
-                _committedNavigation = _routes[..^2].Contains(route) ? route : null;
-                _committedFooter = _routes[^2..].Contains(route) ? route : null;
+                _committedNavigation = IsNavRoute(route) ? route : null;
+                _committedFooter = IsFooterRoute(route.Id) ? route : null;
                 RestoreCommittedSelection();
             }
             if (!ReferenceEquals(oldDetail, target)) oldDetail?.CancelAutoSave();
@@ -169,6 +176,18 @@ public partial class MainWindow
         var snapshot = _pendingTransitionSnapshot;
         _pendingTransitionSnapshot = null;
         PageTransitionAnimator.Play(this, _pageHost, _pageHost.Content as Control, newContent, forward, kind, snapshot);
+    }
+
+    /// <summary>任务中心所有任务结束后自动返回进入前的页面（没有记录时回首页）。</summary>
+    public void ExitTaskCenter()
+    {
+        if (!string.Equals(CurrentPage, "Tasks", StringComparison.OrdinalIgnoreCase)) return;
+        var target = _lastReturnPageId;
+        if (string.IsNullOrEmpty(target) ||
+            string.Equals(target, "Tasks", StringComparison.OrdinalIgnoreCase) ||
+            _routes.All(r => !r.Id.Equals(target, StringComparison.OrdinalIgnoreCase)))
+            target = _routes.FirstOrDefault(r => r.InNav && !IsFooterRoute(r.Id))?.Id ?? "Home";
+        NavigateToPage(target);
     }
 
     /// <summary>目标路由在侧栏中位于当前页之下 → 正向（向下）切换。</summary>

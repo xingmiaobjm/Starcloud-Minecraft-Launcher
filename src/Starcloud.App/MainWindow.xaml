@@ -3,6 +3,7 @@
         xmlns:local="using:Starcloud.App"
         xmlns:vm="using:Starcloud.App.ViewModels"
         xmlns:ctrl="using:Starcloud.App.Views.Controls"
+        xmlns:toast="using:Starcloud.App.Ui.Controls"
         xmlns:sc="using:Stellaria.Controls.Controls"
         x:Class="Starcloud.App.MainWindow"
         Title="Starcloud Minecraft Launcher" Width="1280" Height="800" MinWidth="920" MinHeight="620"
@@ -54,6 +55,46 @@
         </ControlTemplate>
       </Setter>
     </Style>
+    <Style Selector="Button.titleAction">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <sc:HoverSurface Width="36" Height="32" CornerRadius="8"
+                             Background="{DynamicResource AppPaneBackgroundBrush}"
+                             PointerSource="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </sc:HoverSurface>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- 账户头像只用背景高亮，不加光晕/阴影，避免阴影落到头像上。 -->
+    <Style Selector="Button.avatarAction">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Background="Transparent">
+            <Border Name="AvatarHover" Width="36" Height="36" CornerRadius="18" Background="Transparent">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.avatarAction:pointerover /template/ Border#AvatarHover">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+    </Style>
     <Style Selector="TextBlock.navigation-label">
       <Setter Property="IsVisible" Value="False" />
     </Style>
@@ -92,6 +133,8 @@
          内容区保留半透明 LayerFillColor 轻纱，卡片与文字仍可读。标题栏与导航栏保持实心（见下方 TitleBar/NavigationPane）。 -->
     <sc:AcrylicBackdrop x:Name="CardBackdrop" Grid.RowSpan="2" IsHitTestVisible="False">
       <Grid RowDefinitions="48,*" ColumnDefinitions="48,*">
+        <!-- 无原生模糊（Linux Wayland/XWayland）时的不透明主题底：由 ApplyBackdropSurface 填色，避免桌面直接透出。 -->
+        <Border x:Name="BackdropBase" Grid.RowSpan="2" Grid.ColumnSpan="2"/>
         <Border x:Name="WallpaperLayer" Grid.RowSpan="2" Grid.ColumnSpan="2"/>
         <Border x:Name="WallpaperMask" Grid.RowSpan="2" Grid.ColumnSpan="2"/>
         <Border x:Name="ContentVeil" Grid.Row="1" Grid.Column="1" Background="{DynamicResource LayerFillColorDefaultBrush}"/>
@@ -108,10 +151,10 @@
         <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Nova" Click="Shortcut_Click" ToolTip.Tip="Nova">
           <Border Width="32" Height="32" CornerRadius="8" Background="#40FFFFFF" BorderBrush="#A0FFFFFF" BorderThickness="1"><ctrl:BrandMark Small="True" Width="15" Height="15" /></Border>
         </Button>
-        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Tasks" Click="Shortcut_Click" ToolTip.Tip="调度中心" VerticalContentAlignment="Center">
+        <Button Classes="titleAction" Width="44" Height="36" Padding="0" Margin="0,0,6,0" Tag="Tasks" Click="Shortcut_Click" ToolTip.Tip="任务中心" VerticalContentAlignment="Center">
           <Border Width="32" Height="32" CornerRadius="8" Background="#40FFFFFF" BorderBrush="#14000000" BorderThickness="1"><TextBlock FontFamily="{StaticResource ScIconFont}" Text="&#xEC89;" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
         </Button>
-        <Button Classes="subtle" Width="44" Height="36" Padding="0" Margin="0,0,8,0" Tag="Accounts" Click="Shortcut_Click" ToolTip.Tip="账户" VerticalContentAlignment="Center">
+        <Button Classes="avatarAction" Width="44" Height="36" Padding="0" Margin="0,0,8,0" Tag="Accounts" Click="Shortcut_Click" ToolTip.Tip="账户" VerticalContentAlignment="Center">
           <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
             <Grid x:Name="ShellAccount" x:DataType="vm:ShellAccountViewModel">
               <TextBlock FontFamily="{StaticResource ScIconFont}" Text="&#xEB8F;" FontSize="15" IsVisible="{Binding !HasSession}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -145,6 +188,8 @@
         <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
       </Grid>
       <Border x:Name="NavigationDismissLayer" Grid.Column="1" ZIndex="1" Background="Transparent" IsVisible="False" PointerPressed="NavigationDismiss_PointerPressed" />
+      <!-- 外壳级提示条：所有页面/ViewModel 统一走 Toast.Show，由外壳承载，位置与样式全局一致。 -->
+      <toast:ToastHost x:Name="ShellToastHost" Grid.Column="1" ZIndex="1" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,12,0,0" />
     </Grid>
     <ContentControl x:Name="ModalOverlayHost" Grid.RowSpan="2" ZIndex="10" IsVisible="False" KeyboardNavigation.TabNavigation="Cycle" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
   </Grid>

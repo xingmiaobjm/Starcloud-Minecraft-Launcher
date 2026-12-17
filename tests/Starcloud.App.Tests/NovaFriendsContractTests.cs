@@ -158,6 +158,10 @@ public class NovaFriendsContractTests
             SessionChanged?.Invoke();
             return Task.CompletedTask;
         }
+        public Task<DeviceCodeTicket> RequestStarcloudDeviceCodeAsync(string? clientVersion, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<StarcloudSession> PollStarcloudDeviceLoginAsync(DeviceCodeTicket ticket, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> SendStarcloudEmailCodeAsync(string email, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task RegisterStarcloudAsync(string id, string password, string email, string code, CancellationToken ct = default) => throw new NotSupportedException();
         public void LogoutStarcloud() { CurrentSession = null; SessionChanged?.Invoke(); }
         public void SetSession(StarcloudSession? session) => CurrentSession = session;
         public void RaiseSessionChanged() => SessionChanged?.Invoke();

@@ -69,7 +69,14 @@ public sealed class MultiplayerPanelModel : ObservableObject, IDisposable
     public string Error
     {
         get => _error;
-        private set { if (SetProperty(ref _error, value)) OnPropertyChanged(nameof(HasError)); }
+        private set
+        {
+            if (!SetProperty(ref _error, value)) return;
+            OnPropertyChanged(nameof(HasError));
+            // 错误统一走框架层 Toast，面板里不再留行内红字。
+            if (value.Length > 0)
+                Starcloud.App.Ui.Controls.Toast.Show(value, Starcloud.App.Ui.Controls.ToastKind.Error);
+        }
     }
     public bool HasError => Error.Length > 0;
 
@@ -77,7 +84,11 @@ public sealed class MultiplayerPanelModel : ObservableObject, IDisposable
     public string Status
     {
         get => _status;
-        private set { if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(HasStatus)); }
+        private set
+        {
+            if (!SetProperty(ref _status, value)) return;
+            OnPropertyChanged(nameof(HasStatus));
+        }
     }
     public bool HasStatus => Status.Length > 0;
 

@@ -2,6 +2,8 @@
 
 using System.Diagnostics;
 using System.IO.Compression;
+using Starcloud.Stellaria.Kernel;
+using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Core.Services;
 
@@ -11,8 +13,32 @@ public sealed record JavaRuntime(string Executable, int MajorVersion, string Ver
 public sealed class JavaService
 {
     private readonly DownloadService _downloader;
+    private readonly Func<IJavaRuntimeProvider?>? _providerResolver;
 
-    public JavaService(DownloadService downloader) => _downloader = downloader;
+    public JavaService(DownloadService downloader, Func<IJavaRuntimeProvider?>? providerResolver = null)
+    {
+        _downloader = downloader;
+        _providerResolver = providerResolver;
+    }
+
+    /// <summary>
+    /// 从内核解析当前选中的 Java 运行时提供者；未登记/未选择/解析失败返回 null（调用方回落内置 Temurin）。
+    /// </summary>
+    public static IJavaRuntimeProvider? ResolveProvider(IKernel? kernel)
+    {
+        if (kernel is null) return null;
+        try
+        {
+            return kernel.Get<IJavaRuntimeProvider>();
+        }
+        catch (Exception ex)
+        {
+            if (kernel.ProviderOf(typeof(IJavaRuntimeProvider)) is not null ||
+                kernel.SelectedProvider(typeof(IJavaRuntimeProvider)) is not null)
+                LauncherLog.Write("java", $"解析 Java 运行时提供者失败，使用内置 Temurin：{ex.Message}");
+            return null;
+        }
+    }
 
     /// <summary>
     /// 列出可用 Java：启动器已下载 + 官方启动器运行时（<c>.minecraft/runtime</c>）
@@ -54,14 +80,16 @@ public sealed class JavaService
             result.Add(new JavaRuntime(exe, major, version, true, source));
         }
 
-        // ① 已下载：java/<major>/bin/java（目录名即主版本，省一次探测）
+        // ① 已下载：java/<major> 或 java/<major>-jre（目录名即主版本，省一次探测）
         foreach (var dir in SafeEnumerateDirectories(LauncherPaths.JavaDir))
         {
             var exe = Path.Combine(dir, "bin", PlatformInfo.JavaExeName);
             if (!File.Exists(exe) || !seen.Add(NormalizeExe(exe))) continue;
-            var major = Path.GetFileName(dir);
-            var version = await GetJavaVersionStringAsync(exe, ct) ?? $"Java {major}";
-            result.Add(new JavaRuntime(exe, int.TryParse(major, out var m) ? m : 0, version, true, "launcher"));
+            var dirName = Path.GetFileName(dir);
+            var version = await GetJavaVersionStringAsync(exe, ct) ?? $"Java {dirName}";
+            var major = ParseRuntimeDirMajor(dirName);
+            if (major <= 0) major = ParseMajorVersion(version);
+            result.Add(new JavaRuntime(exe, major, version, true, "launcher"));
         }
 
         // ② 官方启动器运行时（.minecraft/runtime/java-runtime-* 等）
@@ -370,7 +398,19 @@ public sealed class JavaService
         return JavaExesIn(path).Any();
     }
 
-    /// <summary>下载并解压 Adoptium JDK 到 java/&lt;major&gt;/（Windows zip，unix tar.gz）</summary>
+    /// <summary>运行时目录名 → 主版本：<c>21</c> / <c>21-jre</c> → 21；解析不到返回 0。</summary>
+    internal static int ParseRuntimeDirMajor(string dirName)
+    {
+        var dash = dirName.IndexOf('-');
+        var head = dash >= 0 ? dirName[..dash] : dirName;
+        return int.TryParse(head, out var major) ? major : 0;
+    }
+
+    /// <summary>
+    /// 下载并安装 Java 运行时到 java/&lt;major&gt;（或 JRE 优先时的 java/&lt;major&gt;-jre）。
+    /// 先问内核当前选中的 <see cref="IJavaRuntimeProvider"/>（非内置提供者失败则回落），
+    /// 未选/不可用/失败时走内置 Temurin（Adoptium）安装器。
+    /// </summary>
     public async Task<string> DownloadRuntimeAsync(int majorVersion,
         IProgress<BatchProgress>? progress, CancellationToken ct = default)
     {
@@ -379,52 +419,49 @@ public sealed class JavaService
         try
         {
             LauncherPaths.EnsureDataDir();
-            string url;
-            // ① 国内镜像优先：Temurin 的包本体在 GitHub，直连常被拒（"目标计算机积极拒绝 github.com:443"），
-            //    清华镜像的目录页不走 GitHub，实测稳定可达。
-            var mirror = await TemurinMirror.TryGetUrlAsync(majorVersion,
-                PlatformInfo.AdoptiumOs, PlatformInfo.AdoptiumArch, ct);
-            if (mirror is { Length: > 0 })
-            {
-                url = mirror;
-                LauncherLog.Write("java", $"Java {majorVersion}：使用国内镜像（Temurin）");
-            }
-            else
+            var request = new JavaRuntimeRequest(
+                majorVersion,
+                PlatformInfo.AdoptiumOs,
+                PlatformInfo.AdoptiumArch,
+                LauncherPaths.JavaDir,
+                PreferJre: PlatformInfo.IsMacOS);
+
+            // ① 用户选择的第三方提供者（内置 java.temurin 走下方内置安装器，避免重复与递归）
+            IJavaRuntimeProvider? provider = null;
+            try { provider = _providerResolver?.Invoke(); }
+            catch (Exception ex) { LauncherLog.Write("java", $"解析 Java 运行时提供者失败：{ex.Message}"); }
+
+            if (provider is not null &&
+                provider.Id != TemurinRuntimeProvider.ProviderId &&
+                provider.CanProvide(request))
             {
                 try
                 {
-                    url = await _downloader.GetAdoptiumDownloadUrlAsync(majorVersion, ct);
+                    taskCenter.Update(dlTask, detail: $"使用 {provider.DisplayName} 安装 Java {majorVersion}…");
+                    var install = await provider.EnsureRuntimeAsync(request, progress, ct).ConfigureAwait(false);
+                    ValidateProviderInstall(install, request);
+                    taskCenter.Complete(dlTask, $"已安装到 {Path.GetDirectoryName(install.Executable)}");
+                    return install.Executable;
                 }
-                catch (OperationCanceledException) { throw; }
+                catch (OperationCanceledException)
+                {
+                    taskCenter.Fail(dlTask, "已取消");
+                    throw;
+                }
                 catch (Exception ex)
                 {
-                    // Adoptium 没有这个大版本（新版本 GA 前后常见，用户看到的「找不到可用版本」
-                    // 就是这里抛的）：换龙井（Alibaba Dragonwell 的 GitHub Release）兜底
-                    LauncherLog.Write("java", $"Adoptium 无 Java {majorVersion}（{ex.Message}），尝试龙井…");
-                    url = await GetDragonwellUrlAsync(majorVersion, ct)
-                        ?? throw new InvalidOperationException(
-                            $"找不到可用的 Java {majorVersion} 运行时（Temurin 与龙井都没有）");
+                    taskCenter.Update(dlTask, detail: $"提供者 {provider.Id} 失败，回落内置 Temurin…");
+                    LauncherLog.Write("java",
+                        $"提供者 {provider.Id} 安装 Java {majorVersion} 失败，回落内置 Temurin：{ex.Message}");
                 }
             }
 
+            // ② 内置 Temurin 安装器（独立实现，不回调 DownloadRuntimeAsync）
             taskCenter.Update(dlTask, detail: "已取得下载地址，开始下载…");
-            var archivePath = Path.Combine(LauncherPaths.JavaDir,
-                $"java-{majorVersion}{PlatformInfo.JavaArchiveExtension}");
-            // 龙井的安装包托管在 GitHub Releases（github.com）：国内网络/代理半开时直连会被拒
-            //（issue 反馈的「由于目标计算机积极拒绝（github.com:443）」就是这里）。
-            // 与陶瓦核心同样的做法：先试 gh 镜像前缀，失败再直连；全失败才报错。
-            await DownloadWithMirrorsAsync(_downloader, url, archivePath, ct);
-            taskCenter.Update(dlTask, detail: "下载完成，解压安装中…");
-            var dest = Path.Combine(LauncherPaths.JavaDir, majorVersion.ToString());
-            if (Directory.Exists(dest)) Directory.Delete(dest, recursive: true);
-            Directory.CreateDirectory(dest);
-            ExtractRuntimeArchive(archivePath, dest);
-            File.Delete(archivePath);
-            PromoteJavaHome(dest);
-            MakeRuntimeExecutable(dest);
-            var exe = Path.Combine(dest, "bin", PlatformInfo.JavaExeName);
-            taskCenter.Complete(dlTask, $"已安装到 {dest}");
-            return exe;
+            var builtin = new TemurinRuntimeInstaller(_downloader);
+            var result = await builtin.InstallAsync(request, progress, ct).ConfigureAwait(false);
+            taskCenter.Complete(dlTask, $"已安装到 {Path.GetDirectoryName(result.Executable)}");
+            return result.Executable;
         }
         catch (OperationCanceledException)
         {
@@ -440,6 +477,18 @@ public sealed class JavaService
                 + "启动器会先试 Temurin（Adoptium），失败后兜底龙井（安装包在 GitHub Releases）；"
                 + "连不上 GitHub 时请检查代理/加速器是否正常，或在设置里手动指定已安装的 Java。", ex);
         }
+    }
+
+    /// <summary>校验第三方提供者返回的安装结果（可执行文件存在、主版本匹配）。</summary>
+    private static void ValidateProviderInstall(JavaRuntimeInstall install, JavaRuntimeRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(install.Executable) || !File.Exists(install.Executable))
+            throw new JavaRuntimeException(
+                $"提供者返回的 Java 可执行文件不存在：{install.Executable}", installPath: install.Executable);
+        if (install.MajorVersion != request.MajorVersion)
+            throw new JavaRuntimeException(
+                $"提供者安装的 Java 主版本不符：期望 {request.MajorVersion}，实际 {install.MajorVersion}（{install.VersionString}）",
+                installPath: install.Executable);
     }
 
     /// <summary>
@@ -480,7 +529,7 @@ public sealed class JavaService
     }
 
     /// <summary>龙井兜底：alibaba/dragonwell&lt;major&gt; 的 latest release 里挑平台压缩包。</summary>
-    private static async Task<string?> GetDragonwellUrlAsync(int major, CancellationToken ct)
+    internal static async Task<string?> GetDragonwellUrlAsync(int major, CancellationToken ct)
     {
         try
         {
@@ -500,13 +549,16 @@ public sealed class JavaService
     /// 归档根可能带一层目录（jdk-21.0.x+y），macOS 归档还会多两层（Contents/Home）：
     /// 定位含 bin/java 的目录并把内容上提到 dest 顶层（java/&lt;major&gt;/bin/java 即运行时主目录）。
     /// </summary>
-    internal static void PromoteJavaHome(string dest)
+    /// <param name="dest">解压目标目录</param>
+    /// <param name="javaExeName">目标平台的 Java 可执行文件名（默认当前平台；跨平台单测可显式指定）</param>
+    internal static void PromoteJavaHome(string dest, string? javaExeName = null)
     {
-        var exe = Path.Combine(dest, "bin", PlatformInfo.JavaExeName);
+        var exeName = string.IsNullOrWhiteSpace(javaExeName) ? PlatformInfo.JavaExeName : javaExeName;
+        var exe = Path.Combine(dest, "bin", exeName);
         if (File.Exists(exe)) return;
-        var home = FindJavaHomeDir(dest)
+        var home = FindJavaHomeDir(dest, exeName)
             ?? throw new InvalidOperationException(
-                $"Java 解压后未找到 bin/{PlatformInfo.JavaExeName}");
+                $"Java 解压后未找到 bin/{exeName}");
         if (string.Equals(home, dest)) return;
         // 经 staging 平铺再整体替换，避免搬移过程与旧目录壳互相干扰
         var staging = dest + ".promote";
@@ -522,23 +574,23 @@ public sealed class JavaService
     }
 
     /// <summary>在解压目录内定位 JAVA_HOME（含 bin/java 的目录）；最多下探三层（jdk-x/Contents/Home 布局）</summary>
-    private static string? FindJavaHomeDir(string root, int depth = 0)
+    private static string? FindJavaHomeDir(string root, string exeName, int depth = 0)
     {
-        if (File.Exists(Path.Combine(root, "bin", PlatformInfo.JavaExeName))) return root;
+        if (File.Exists(Path.Combine(root, "bin", exeName))) return root;
         if (depth >= 3) return null;
         foreach (var dir in SafeEnumerateDirectories(root))
         {
-            var found = FindJavaHomeDir(dir, depth + 1);
+            var found = FindJavaHomeDir(dir, exeName, depth + 1);
             if (found is not null) return found;
         }
         return null;
     }
 
-    /// <summary>按平台解压 Adoptium 归档（Windows zip；unix tar.gz，TarFile 不保留执行位，解压后补 chmod）</summary>
+    /// <summary>按归档扩展名解压（.zip → ZipFile；其余按 tar.gz，TarFile 不保留执行位，解压后补 chmod）</summary>
     internal static void ExtractRuntimeArchive(string archivePath, string dest)
     {
         Directory.CreateDirectory(dest);
-        if (OperatingSystem.IsWindows())
+        if (archivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             ZipFile.ExtractToDirectory(archivePath, dest, overwriteFiles: true);
             return;

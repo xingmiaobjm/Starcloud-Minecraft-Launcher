@@ -3,6 +3,7 @@
 // 链路（DeviceLinkService）负责发现与加密连接，本插件只暴露"推/拉/列清单"三件事；
 // 换同步策略（整实例同步、云盘中转）只换这条契约的实现。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 
 namespace Starcloud.Stellaria.Kernel.Plugins;
@@ -21,9 +22,11 @@ public sealed class BuiltinSaveSyncPlugin(ISaveSync saveSync) : PluginBase
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.DeviceSync],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ISaveSync)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = ["net.outbound", "fs.read:minecraft", "fs.write:minecraft"],
     };
 

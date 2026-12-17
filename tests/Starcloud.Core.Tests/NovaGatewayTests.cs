@@ -165,7 +165,8 @@ public class NovaGatewayTests
     public void 重置时间文案带日期不带时说每周一()
     {
         var reset = new DateTimeOffset(2026, 9, 28, 0, 0, 0, TimeSpan.FromHours(8));
-        Assert.Contains("9月28日", NovaGatewayClient.ResetText(reset));
+        // ResetText 按运行环境本地时区显示：CI Runner 是 UTC，不能把 +08:00 的日期写死成「9月28日」。
+        Assert.Contains(reset.ToLocalTime().ToString("M月d日"), NovaGatewayClient.ResetText(reset));
         Assert.Contains("每周一", NovaGatewayClient.ResetText(null));
     }
 

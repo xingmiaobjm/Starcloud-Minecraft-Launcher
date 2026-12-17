@@ -19,6 +19,12 @@ namespace Starcloud.Bridge;
 
 public static partial class Program
 {
+    private static ProjectionCommunityService? _projectionCommunity;
+
+    /// <summary>投影社区服务：源按当前设置即时重建，所以这里只保留一个实例即可。</summary>
+    private static ProjectionCommunityService ProjectionCommunity =>
+        _projectionCommunity ??= new ProjectionCommunityService(() => _settings, _download);
+
     private static async Task<object?> DispatchLabAsync(TextWriter stdout, string method, JsonElement p)
     {
         switch (method)
@@ -142,6 +148,52 @@ public static partial class Program
                     _ => McText.Solid(text, hex, legacy, style),
                 };
                 return new { ok = true, text = result };
+            }
+
+            case "lab.projectionCommunitySearch":
+            {
+                var query = p.TryGetProperty("query", out var qEl) ? qEl.GetString() ?? "" : "";
+                var force = p.TryGetProperty("forceRefresh", out var fEl) && fEl.ValueKind == JsonValueKind.True;
+                var (items, failed) = await ProjectionCommunity.SearchAsync(query, force);
+                return new
+                {
+                    ok = true,
+                    sources = ProjectionCommunity.SourceNames,
+                    githubBase = ProjectionCommunity.GitHub.CurrentBaseLabel,
+                    failedSources = failed,
+                    items = items.Select(i => new
+                    {
+                        i.Source, i.Name, i.Author, i.Description, i.Stars,
+                        updatedAt = i.UpdatedAt == DateTime.MinValue ? (DateTime?)null : i.UpdatedAt,
+                        i.FullName, i.HtmlUrl, i.ImageUrl,
+                    }),
+                };
+            }
+
+            case "lab.projectionCommunityFiles":
+            {
+                var source = p.TryGetProperty("source", out var sEl) ? sEl.GetString() ?? "" : "";
+                var fullName = p.TryGetProperty("fullName", out var fnEl) ? fnEl.GetString() ?? "" : "";
+                if (source.Length == 0 || fullName.Length == 0)
+                    throw new Exception("缺少 source / fullName");
+                var item = new CommunityProjection(source, "", "", "", 0, DateTime.MinValue, fullName, "", "");
+                var files = await ProjectionCommunity.ListFilesAsync(item);
+                return new { ok = true, files = files.Select(f => new { f.Name, f.SizeBytes, f.SizeText, f.DownloadUrl }) };
+            }
+
+            case "lab.projectionCommunityDownload":
+            {
+                var url = p.TryGetProperty("url", out var uEl) ? uEl.GetString() ?? "" : "";
+                var name = p.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? "" : "";
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    throw new Exception("下载地址无效");
+                if (string.IsNullOrWhiteSpace(name)) name = Path.GetFileName(uri.LocalPath);
+                if (string.IsNullOrWhiteSpace(name)) throw new Exception("无法确定文件名");
+                // 只写启动器的全局投影目录，避免 Bridge 被当成任意路径写入器
+                var directory = Path.Combine(_settings.DotMinecraft, "schematics");
+                var path = await ProjectionCommunity.DownloadAsync(new CommunityFile(name, 0, url), directory);
+                return new { ok = true, path };
             }
 
             default:

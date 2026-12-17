@@ -218,9 +218,9 @@ public class ChunkedFileDownloaderTests
         try
         {
             // 吞吐是墙钟量测：构建/其它测试抢 CPU 时单次结果可能被压低。
-            // 取三次里最好的一次（真出问题时三次都过不了），避免把偶发抖动当成并行失效。
+            // 取五次里最好的一次（真出问题时五次都过不了），避免把偶发抖动当成并行失效。
             var best = 0.0;
-            for (var attempt = 0; attempt < 3; attempt++)
+            for (var attempt = 0; attempt < 5; attempt++)
             {
                 TryDelete(dest);
                 var sw = Stopwatch.StartNew();
@@ -496,7 +496,7 @@ public class ChunkedFileDownloaderTests
                     var head = ranged
                         ? $"HTTP/1.1 206 Partial Content\r\nContent-Length: {length}\r\n" +
                           $"Content-Range: bytes {start}-{end}/{_payload.Length}\r\nAccept-Ranges: bytes\r\n" +
-                          "Content-Type: application/octet-stream\r\nConnection: keep-alive\r\n\r\n"
+                          "Content-Type: application/octet-stream\r\nConnection: close\r\n\r\n"
                         : $"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n" +
                           "Content-Type: application/octet-stream\r\nConnection: close\r\n\r\n";
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(head));

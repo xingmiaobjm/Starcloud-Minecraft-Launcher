@@ -196,7 +196,12 @@ public sealed class SavesLibraryViewModel : ObservableObject
         catch (Exception ex) { ReportError($"启动失败：{ex.Message}"); }
         finally { _launching = false; NotifyActions(); }
     }
-    public void ReportError(string message) { StatusText = null; ErrorText = message; }
+    public void ReportError(string message)
+    {
+        StatusText = null;
+        ErrorText = message;
+        Starcloud.App.Ui.Controls.Toast.Show(message, Starcloud.App.Ui.Controls.ToastKind.Error);
+    }
     private void NotifyEmpty()
     {
         OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(EmptyTitle)); OnPropertyChanged(nameof(EmptyHint));

@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Starcloud.App.Views.LabCommandTool" x:CompileBindings="False" Foreground="{DynamicResource AppTextBrush}">
+    <UserControl.Styles>
+        <Style Selector="Border.labCard"><Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+        <Style Selector="TextBlock.labHint"><Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style Selector="Border.labSpine"><Setter Property="Width" Value="3"/><Setter Property="Height" Value="14"/><Setter Property="CornerRadius" Value="2"/><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/></Style>
+        <Style Selector="ListBox.labTemplates ListBoxItem"><Setter Property="MinHeight" Value="34"/><Setter Property="Padding" Value="8,2"/><Setter Property="Margin" Value="0,1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1280" Spacing="16">
+            <Border Classes="labCard">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Classes="labSpine"/>
+                        <TextBlock Text="指令助手" FontWeight="SemiBold"/>
+                        <TextBlock Text="选择模板 → 填写参数 → 复制到游戏" Classes="labHint" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="与 Nova 的 generate_command 工具共用同一份模板库；常用值会作为输入提示，缺省值可直接使用。" Classes="labHint"/>
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnDefinitions="220,16,*">
+                <Border Classes="labCard" Padding="10">
+                    <StackPanel Spacing="8">
+                        <ComboBox x:Name="CategoryBox" HorizontalAlignment="Stretch" SelectionChanged="Category_SelectionChanged"/>
+                        <ListBox x:Name="TemplateList" Classes="labTemplates" Background="Transparent" SelectionChanged="Template_SelectionChanged"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Classes="labCard">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="TemplateTitle" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock x:Name="TemplateNote" Classes="labHint" IsVisible="False"/>
+                        </StackPanel>
+                        <StackPanel x:Name="ParamHost" Spacing="8"/>
+                        <Border Height="1" Background="{DynamicResource AppBorderBrush}"/>
+                        <TextBlock Text="生成结果" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBox x:Name="CommandBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" FontFamily="Consolas, Cascadia Mono, monospace" TextChanged="Command_TextChanged"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="CopyButton" Content="复制命令" Classes="accent" Click="Copy_Click"/>
+                            <Button Content="恢复默认参数" Click="Reset_Click"/>
+                            <TextBlock x:Name="CommandStatus" Classes="labHint" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

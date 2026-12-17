@@ -73,6 +73,77 @@ public sealed class LauncherKernelServiceGraphTests
     }
 
     [Fact]
+    public async Task Sidecar_backend_plugin_is_registered_in_desktop_kernel_graph()
+    {
+        var settings = new LauncherSettings { LaunchSidecarId = "does-not-exist" };
+        await using var graph = await LauncherKernelServices.StartAsync(KernelScopeData.Root, () => settings);
+        Assert.Contains(graph.Kernel.Plugins, p => p.Descriptor.Id == BuiltinSidecarLaunchPlugin.PluginId);
+        // 边车 id 找不到对应插件时不能顶替默认 launch.process。
+        Assert.Equal(BuiltinLaunchProcessPlugin.PluginId, graph.Kernel.Get<IGameLaunchBackend>().Id);
+    }
+
+    [Fact]
+    public async Task Configured_sidecar_plugin_takes_over_desktop_kernel_launch_backend()
+    {
+        var pluginDir = Path.Combine(KernelScopeData.Root, "plugins", "unpacked", "com.test.sidecar");
+        var statePath = Path.Combine(KernelScopeData.Root, "plugins", "plugin-state.json");
+        var originalState = File.ReadAllText(statePath);
+        Directory.CreateDirectory(pluginDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(pluginDir, "mock-sidecar.bin"), "");
+            File.WriteAllText(Path.Combine(pluginDir, "manifest.json"), JsonSerializer.Serialize(new
+            {
+                id = "com.test.sidecar",
+                name = "模拟边车插件",
+                version = "1.0.0",
+                apiVersion = "2.0",
+                author = "tests",
+                engines = new { starcloud = ">=0.1.0" },
+                contributes = new
+                {
+                    sidecar = new
+                    {
+                        id = "test.sidecar",
+                        name = "模拟边车",
+                        command = "mock-sidecar.bin",
+                        protocol = "starcloud.launch.v1",
+                    },
+                },
+            }));
+            var settings = new LauncherSettings { LaunchSidecarId = "test.sidecar" };
+
+            // 未启用时未找到边车，必须回落默认 launch.process。
+            await using (var disabledGraph = await LauncherKernelServices.StartAsync(KernelScopeData.Root, () => settings))
+            {
+                Assert.Equal(BuiltinLaunchProcessPlugin.PluginId, disabledGraph.Kernel.Get<IGameLaunchBackend>().Id);
+            }
+
+            File.WriteAllText(statePath, "{\"plugins\":{\"com.test.unreviewed\":{\"enabled\":true,\"version\":\"1.0.0\"}," +
+                "\"com.test.sidecar\":{\"enabled\":true,\"version\":\"1.0.0\"}}}");
+
+            await using (var enabledGraph = await LauncherKernelServices.StartAsync(KernelScopeData.Root, () => settings))
+            {
+                Assert.Equal(Starcloud.Core.Services.Launch.SidecarLaunchBackend.BackendId,
+                    enabledGraph.Kernel.Get<IGameLaunchBackend>().Id);
+            }
+
+            // 禁用后重启内核必须回落 launch.process。
+            File.WriteAllText(statePath, "{\"plugins\":{\"com.test.unreviewed\":{\"enabled\":true,\"version\":\"1.0.0\"}," +
+                "\"com.test.sidecar\":{\"enabled\":false,\"version\":\"1.0.0\"}}}");
+            await using (var disabledAgainGraph = await LauncherKernelServices.StartAsync(KernelScopeData.Root, () => settings))
+            {
+                Assert.Equal(BuiltinLaunchProcessPlugin.PluginId, disabledAgainGraph.Kernel.Get<IGameLaunchBackend>().Id);
+            }
+        }
+        finally
+        {
+            File.WriteAllText(statePath, originalState);
+            Directory.Delete(pluginDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Missing_cross_device_service_stays_registered_without_starting_a_listener()
     {
         await using var graph = await LauncherKernelServices.StartAsync(KernelScopeData.Root, () => new LauncherSettings());
@@ -94,15 +165,16 @@ public sealed class LauncherKernelServiceGraphTests
     }
 
     [Fact]
-    public async Task Startup_does_not_execute_persisted_enabled_third_party_scripts()
+    public async Task Startup_registers_and_restores_persisted_enabled_third_party_plugins()
     {
         var app = AppServices.Instance; await app.InitializeCoreAsync();
-        Assert.Equal(0, app.PluginHost.LoadedCount); Assert.False(app.PluginHost.IsLoaded("com.test.unreviewed"));
+        // 插件页的统一启停状态是权威来源：重启后已启用插件应恢复运行。
+        Assert.True(app.PluginHost.IsLoaded("com.test.unreviewed"));
         Assert.Equal(KernelScopeData.OriginalPluginState, File.ReadAllText(LauncherPaths.PluginStateFile));
         var snapshot = new PluginsPageBackend(LauncherPaths.DataDir, "0.4.0", PluginsPageRuntimeBinding.Current).Scan();
         Assert.Equal(app.Kernel.Plugins.Count, snapshot.KernelRows.Count);
         var plugin = Assert.Single(snapshot.Plugins, p => p.Id == "com.test.unreviewed");
-        Assert.True(plugin.ConfiguredEnabled); Assert.False(plugin.Running); Assert.True(plugin.CanToggle);
+        Assert.True(plugin.ConfiguredEnabled); Assert.True(plugin.Running); Assert.True(plugin.CanToggle);
     }
 
     [Fact]

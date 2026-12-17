@@ -4,6 +4,7 @@
 // 图标缓存插件**依赖**下载插件——内核会先激活依赖，插件之间只通过契约取用
 // （看 BuiltinIconCachePlugin：它从内核拿 DownloadService，不自己 new）。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Models;
 using Starcloud.Core.Services;
@@ -24,10 +25,11 @@ public sealed class BuiltinVersionPlugin : PluginBase
         Kind = PluginKind.Feature,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.VersionManagement],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IVersionCatalog)],
-        Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
+        Depends = LauncherContractsPlugin.DependsOn((BuiltinDownloadPlugin.PluginId, "^1.0.0")),
         Permissions = ["net.http", "fs.write:minecraft"],
     };
 
@@ -70,10 +72,11 @@ public sealed class BuiltinTranslatePlugin : PluginBase
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.SearchTranslate],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ITranslationEngine)],
-        Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
+        Depends = LauncherContractsPlugin.DependsOn((BuiltinDownloadPlugin.PluginId, "^1.0.0")),
         Permissions = ["net.http"],
     };
 
@@ -108,10 +111,11 @@ public sealed class BuiltinIconCachePlugin(Func<LauncherSettings> settings) : Pl
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.IconCache],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(IIconCache)],
-        Depends = new Dictionary<string, string> { [BuiltinDownloadPlugin.PluginId] = "^1.0.0" },
+        Depends = LauncherContractsPlugin.DependsOn((BuiltinDownloadPlugin.PluginId, "^1.0.0")),
         Permissions = ["fs.write:launcher"],
     };
 

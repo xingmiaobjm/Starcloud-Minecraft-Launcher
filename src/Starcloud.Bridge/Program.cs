@@ -13,6 +13,7 @@ using Starcloud.Stellaria.Kernel;
 using Starcloud.Core.Services;
 using Starcloud.Core.Services.Lab;
 using Starcloud.Core.Services.Multiplayer;
+using Starcloud.Core.Services.P2P;
 using Starcloud.Core.Services.Projection;
 
 namespace Starcloud.Bridge;
@@ -47,6 +48,8 @@ public static partial class Program
     private static MultiplayerService _multiplayer = null!;
     private static ProjectionLibrary _projections = null!;
     private static StarcloudIdService _starcloudId = null!;
+    private static DeviceLinkService _deviceLink = null!;
+    private static InternetP2PService _internetP2P = null!;
     private static FriendsService _friends = null!;
     private static CurseForgeService _curseForge = null!;
     private static ForgeInstallerService _forge = null!;
@@ -124,6 +127,20 @@ public static partial class Program
         GameRuntimeMonitor.Instance.Start();
         _saves = new SaveService();
         _saveLibrary = new SaveLibraryService(_manifest, _saves);
+        // 设备互联 + 公网传输优化作为下载管线的两个对等源；未登录/开关关闭时 PeerCount 为 0。
+        _deviceLink = new DeviceLinkService(() => _settings, _starcloudId, _saveLibrary, _saves)
+        {
+            Log = message => LauncherLog.Write("p2p", message),
+        };
+        _internetP2P = new InternetP2PService(() => _settings, _starcloudId)
+        {
+            Log = message => LauncherLog.Write("p2p", message),
+        };
+        _download.PeerSource = () => _deviceLink;
+        _download.InternetPeerSource = () => _internetP2P;
+        _download.FileObtained = _internetP2P.RecordObtained;
+        _deviceLink.Start();
+        _internetP2P.Start();
         _projections = new ProjectionLibrary(() => _settings);
         _modrinth = new ModrinthService(_download);
         _contentLibrary = new ContentLibraryService(
@@ -333,6 +350,8 @@ public static partial class Program
             or "skins.importUrl" or "skins.station.list" or "skins.station.apply"
             or "nova.plan.execute"
             or "lab.load" or "lab.worldEater" or "lab.assets"
+            or "lab.projectionCommunitySearch" or "lab.projectionCommunityFiles"
+            or "lab.projectionCommunityDownload"
             or "projections.scan" or "projections.copy" or "projections.move"
             or "projections.delete"
             or "plugins.invoke"
@@ -539,6 +558,10 @@ public static partial class Program
                 ModPackFormat.CurseForge => await _cfPacks.InstallAsync(effective, _settings, installRoot, null, progress),
                 ModPackFormat.MultiMc => await _multiMcPacks.InstallAsync(effective, _settings, installRoot, null, progress),
                 ModPackFormat.Raw => await InstallPackRawAsync(effective, contentRoot ?? "", installRoot, mcVersion ?? "", progress),
+                ModPackFormat.Packwiz => await PackwizPackInstaller.InstallAsync(
+                    effective,
+                    ReferenceEquals(effective, packPath) ? contentRoot ?? probe.Root : "",
+                    installRoot, _download, progress, CancellationToken.None),
                 _ => await _mrPack.InstallAsync(effective, _settings, installRoot, null, progress),
             };
             var (summary, installedLoaderId) = await EnsurePackGameAndLoaderAsync(result, progress);

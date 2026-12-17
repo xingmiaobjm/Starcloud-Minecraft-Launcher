@@ -68,7 +68,7 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="{Binding Error}" Foreground="#D92D20" TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
+                    <!-- 进度类文案（下载/建房）留在面板内，属于状态而非提示，不能刷 Toast。 -->
                     <TextBlock Text="{Binding Status}" Classes="hint" IsVisible="{Binding HasStatus}"/>
                 </StackPanel>
             </Border>

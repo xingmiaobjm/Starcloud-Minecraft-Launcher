@@ -25,13 +25,16 @@ public static class TemurinMirror
     /// <param name="major">JDK 主版本（8/11/17/21/25…）</param>
     /// <param name="os">windows / linux / mac（Adoptium 口径）</param>
     /// <param name="arch">x64 / aarch64</param>
+    /// <param name="ct">取消令牌</param>
+    /// <param name="imageType">jdk / jre（默认 jdk，保持历史行为）</param>
     public static async Task<string?> TryGetUrlAsync(int major, string os, string arch,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string imageType = "jdk")
     {
         if (os is not ("windows" or "linux" or "mac")) return null;
         if (arch is not ("x64" or "aarch64")) return null;
+        if (imageType is not ("jdk" or "jre")) return null;
 
-        var url = $"{TunaRoot}/{major}/jdk/{arch}/{os}/";
+        var url = $"{TunaRoot}/{major}/{imageType}/{arch}/{os}/";
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
@@ -39,7 +42,7 @@ public static class TemurinMirror
             using var resp = await http.GetAsync(url, ct);
             if (!resp.IsSuccessStatusCode) return null;
             var html = await resp.Content.ReadAsStringAsync(ct);
-            return PickLatest(html, major, os, arch);
+            return PickLatest(html, major, os, arch, imageType);
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
@@ -52,13 +55,15 @@ public static class TemurinMirror
     /// <summary>
     /// 从目录页 HTML 里挑最新的包文件名。
     /// <para>文件名形如 OpenJDK17U-jdk_x64_windows_hotspot_17.0.21_9.zip；
+    /// JRE 则是 OpenJDK17U-jre_x64_windows_hotspot_17.0.21_9.zip。
     /// mac 的扩展名是 .tar.gz，Linux 也是 .tar.gz。用「版本号字典序最大」取最新
     /// （17.0.21_9 &gt; 17.0.21_8 &gt; 17.0.20_9，因为同一段内补丁号优先比构建号）。</para>
     /// </summary>
-    internal static string? PickLatest(string html, int major, string os, string arch)
+    internal static string? PickLatest(string html, int major, string os, string arch, string imageType = "jdk")
     {
+        if (imageType is not ("jdk" or "jre")) return null;
         var ext = os == "windows" ? "zip" : "tar.gz";
-        var pattern = $"OpenJDK{major}U-jdk_{arch}_{os}_hotspot_([0-9._]+)\\.{Regex.Escape(ext)}";
+        var pattern = $"OpenJDK{major}U-{imageType}_{arch}_{os}_hotspot_([0-9._]+)\\.{Regex.Escape(ext)}";
         string? bestFile = null;
         string? bestVersion = null;
         foreach (Match m in Regex.Matches(html, pattern))
@@ -71,7 +76,7 @@ public static class TemurinMirror
                 bestVersion = version;
             }
         }
-        return bestFile is null ? null : $"{TunaRoot}/{major}/jdk/{arch}/{os}/{bestFile}";
+        return bestFile is null ? null : $"{TunaRoot}/{major}/{imageType}/{arch}/{os}/{bestFile}";
     }
 
     /// <summary>比较两个点分版本串（17.0.21_9 &gt; 17.0.21_8 &gt; 17.0.9_1）。</summary>

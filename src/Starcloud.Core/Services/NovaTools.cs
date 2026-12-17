@@ -238,6 +238,7 @@ public sealed partial class NovaToolRegistry
         // 没有内核（Core 单测/Bridge 最小宿主）时退回 id 前缀。
         var lower = versionId.ToLowerInvariant();
         if (lower.Contains("neoforge")) return LoaderKinds.NeoForge;
+        if (lower.Contains("legacyfabric")) return LoaderKinds.LegacyFabric;
         if (lower.Contains("forge")) return LoaderKinds.Forge;
         if (lower.Contains("fabric")) return LoaderKinds.Fabric;
         if (lower.Contains("quilt")) return LoaderKinds.Quilt;

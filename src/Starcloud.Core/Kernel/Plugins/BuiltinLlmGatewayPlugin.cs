@@ -3,6 +3,7 @@
 // 与「自接模型」并存：这个插件管云端中转，用户自己的模型走 LauncherSettings 里的 profile，
 // 两条路互不替代（HasOwnModel 为真时云端只做兜底）。
 
+using Starcloud.Launcher.Contracts;
 using Starcloud.Stellaria.Kernel.Contracts;
 using Starcloud.Core.Services;
 
@@ -22,9 +23,11 @@ public sealed class BuiltinLlmGatewayPlugin(Func<LauncherSettings> settings) : P
         Kind = PluginKind.Engine,
         Activation = PluginActivation.Eager,
         Builtin = true,
+        Domains = [PluginDomains.AiGateway],
         // 随启动器分发的官方插件：星云创新签名（构建期注入公钥校验）。
         Trust = PluginTrust.Verified,
         Provides = [typeof(ILlmGateway)],
+        Depends = LauncherContractsPlugin.DependsOn(),
         Permissions = ["net.outbound"],
     };
 
