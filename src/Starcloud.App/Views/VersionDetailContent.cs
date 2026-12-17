@@ -124,9 +124,15 @@ public static class VersionDetailContent
         var path = Path.GetFullPath(entry.Path);
         if (!PlatformInfo.PathComparer.Equals(Path.GetDirectoryName(path), directory))
             throw new InvalidOperationException("内容路径超出当前分类目录。");
-        // Reject linked ancestors as well as linked files; a lexical child path alone is insufficient.
+        // 只检查到游戏目录为止：macOS 上 /var、/tmp 等系统目录本身是符号链接，
+        // 继续向上会误伤所有位于临时目录/符号链接路径下的合法游戏目录。
+        var rootFull = Path.GetFullPath(currentRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         for (var ancestor = new DirectoryInfo(directory); ancestor is not null; ancestor = ancestor.Parent)
+        {
             if ((ancestor.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("链接目录中的内容请在文件管理器中处理。");
+            var full = ancestor.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (PlatformInfo.PathComparer.Equals(full, rootFull)) break;
+        }
         var info = new FileInfo(path);
         if (!info.Exists || info.Length != entry.Size || info.LastWriteTimeUtc != entry.Modified || (info.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new IOException("文件已改变或为链接，请刷新后重试。");

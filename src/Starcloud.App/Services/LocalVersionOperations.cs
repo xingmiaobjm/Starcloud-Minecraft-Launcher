@@ -24,9 +24,9 @@ public static class LocalVersionOperations
         if (!PlatformInfo.PathComparer.Equals(root, Path.GetFullPath(settings.DotMinecraft)))
             throw new InvalidOperationException("游戏目录已改变，请刷新版本列表。");
         var directory = Path.Combine(root, "versions", id);
-        RejectLinkedAncestors(directory);
+        RejectLinkedAncestors(directory, root);
         RejectLinkedTree(directory);
-        RejectLinkedAncestors(Path.Combine(root, "starcloud"));
+        RejectLinkedAncestors(Path.Combine(root, "starcloud"), root);
         var profilePath = Path.Combine(root, "starcloud", "version-settings.json");
         RejectLinkIfPresent(profilePath);
         // Core.Save uses this fixed temporary name. Never truncate somebody else's file/link.
@@ -220,10 +220,17 @@ public static class LocalVersionOperations
         }
     }
 
-    private static void RejectLinkedAncestors(string path)
+    private static void RejectLinkedAncestors(string path, string root)
     {
+        // 只检查到游戏目录为止：macOS 上 /var、/tmp 等系统目录本身是符号链接，
+        // 继续向上会误伤所有位于临时目录/符号链接路径下的合法游戏目录。
+        var stop = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         for (var directory = new DirectoryInfo(path); directory is not null; directory = directory.Parent)
+        {
             RejectLinkIfPresent(directory.FullName);
+            var current = directory.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (PlatformInfo.PathComparer.Equals(current, stop)) break;
+        }
     }
 
     private static void RejectLinkIfPresent(string path)
