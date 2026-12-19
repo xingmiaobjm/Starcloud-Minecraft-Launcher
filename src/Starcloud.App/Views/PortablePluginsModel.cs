@@ -34,7 +34,7 @@ public sealed class PortablePluginsModel : ObservableObject
             if (!SetProperty(ref _status, value)) return;
             OnPropertyChanged(nameof(HasStatus));
             // 提示统一走框架层 Toast，不再在页面里占一条横幅。
-            if (value.Length > 0) Starcloud.App.Ui.Controls.Toast.Show(value);
+            if (value.Length > 0) Starcloud.App.Views.Controls.Toast.Show(value);
         }
     }
     public bool HasStatus => Status.Length > 0;
@@ -47,7 +47,7 @@ public sealed class PortablePluginsModel : ObservableObject
         {
             if (!SetProperty(ref _error, value)) return;
             OnPropertyChanged(nameof(HasError));
-            if (value.Length > 0) Starcloud.App.Ui.Controls.Toast.Show(value, Starcloud.App.Ui.Controls.ToastKind.Error);
+            if (value.Length > 0) Starcloud.App.Views.Controls.Toast.Show(value, Starcloud.App.Views.Controls.ToastKind.Error);
         }
     }
     public bool HasError => Error.Length > 0;
@@ -236,7 +236,6 @@ public sealed class PortablePluginRow : ObservableObject
         : !Validation.PlatformCompatible ? "不兼容当前平台"
         : !Validation.LauncherCompatible ? $"需要启动器 ≥ {Manifest.MinLauncherVersion}"
         : "清单无效";
-    public bool Compatible => Validation.Runnable;
     public string PermissionText => Manifest.Permissions.Count == 0
         ? "权限：无"
         : "权限：" + string.Join("、", Manifest.Permissions);

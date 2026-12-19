@@ -336,9 +336,7 @@ public partial class NovaPage : UserControl
 
     private async Task<bool> ConfirmAsync(string title, string message, string action)
     {
-        var dialog = new ThemedDialog { Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(20) },
-            PrimaryButtonText = action, CloseButtonText = "取消", DefaultButton = DialogButton.Close };
-        return await dialog.ShowAsync(TopLevel.GetTopLevel(this) as Window) == DialogResult.Primary && _active;
+        return await ConfirmDialog.ShowAsync(TopLevel.GetTopLevel(this) as Window, title, message, action, destructive: true, maxWidth: 420) && _active;
     }
 
     private async void Login_Click(object? sender, RoutedEventArgs e)

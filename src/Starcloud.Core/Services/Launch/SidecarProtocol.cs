@@ -44,12 +44,8 @@ public static class SidecarProtocol
         public const int HandshakeFailed = -32001;
         /// <summary>未知方法</summary>
         public const int MethodNotFound = -32002;
-        /// <summary>参数非法</summary>
-        public const int InvalidParams = -32003;
         /// <summary>启动失败</summary>
         public const int LaunchFailed = -32010;
-        /// <summary>会话不存在</summary>
-        public const int SessionNotFound = -32011;
     }
 
     /// <summary>stdout 上保留的 stderr 诊断尾巴行数：进程崩了也能看出原因</summary>

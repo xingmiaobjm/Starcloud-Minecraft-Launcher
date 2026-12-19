@@ -193,20 +193,10 @@ public sealed class ModSummaryTranslationService
     {
         if (_diskLoaded) return;
         _diskLoaded = true;
-        try
-        {
-            if (!File.Exists(CachePath)) return;
-            var map = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(CachePath));
-            if (map is null) return;
-            lock (_memory)
-                foreach (var (k, v) in map)
-                    if (!string.IsNullOrWhiteSpace(v))
-                        _memory[k] = v;
-        }
-        catch
-        {
-            // 缓存损坏从零开始（翻译是尽力而为）
-        }
+        lock (_memory)
+            foreach (var (k, v) in TranslationDiskCache.Load(CachePath))
+                if (!string.IsNullOrWhiteSpace(v))
+                    _memory[k] = v;
     }
 
     private void Remember(string key, string translated)
@@ -217,13 +207,6 @@ public sealed class ModSummaryTranslationService
             _memory[key] = translated;
             snapshot = new Dictionary<string, string>(_memory, StringComparer.Ordinal);
         }
-        try
-        {
-            File.WriteAllText(CachePath, JsonSerializer.Serialize(snapshot));
-        }
-        catch
-        {
-            // 写缓存失败不影响本次显示
-        }
+        TranslationDiskCache.Save(CachePath, snapshot);
     }
 }

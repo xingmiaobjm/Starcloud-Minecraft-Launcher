@@ -16,7 +16,6 @@
   - changed-files:
       - any-glob-to-any-file:
           - "src/Starcloud.App/**"
-          - "src/Starcloud.App.Ui/**"
 
 "area: bridge":
   - changed-files:

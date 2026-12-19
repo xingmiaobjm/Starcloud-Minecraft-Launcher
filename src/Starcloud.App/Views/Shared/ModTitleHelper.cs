@@ -52,12 +52,6 @@ public static class ModTitleHelper
         return await ResolveAsync(title);
     }
 
-    /// <summary>
-    /// 启动时后台预热：mod_title_cache.json 可能几 MB，读盘 + 反序列化不该发生在
-    /// 用户点开下载页的那一帧。在 App 初始化时调用一次即可，之后 Display 纯内存。
-    /// </summary>
-    public static void Warmup() => Task.Run(EnsureLoaded);
-
     private static void EnsureLoaded()
     {
         if (_loaded) return;

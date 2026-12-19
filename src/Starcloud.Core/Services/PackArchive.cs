@@ -87,26 +87,6 @@ public static class PackZip
             return ZipFile.Open(path, ZipArchiveMode.Read);
         }
     }
-
-    /// <summary>解压全部条目到目录（逐条过 PackPathGuard，拒绝 zip-slip）。</summary>
-    public static void ExtractTo(string archivePath, string destDir)
-    {
-        Directory.CreateDirectory(destDir);
-        using var zip = Open(archivePath);
-        foreach (var entry in zip.Entries)
-        {
-            if (entry.Name.Length == 0) continue;
-            var dest = PackPathGuard.Resolve(destDir, entry.FullName);
-            if (dest is null)
-            {
-                LauncherLog.Write("pack", $"跳过非法压缩包路径：{entry.FullName}");
-                continue;
-            }
-            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            entry.ExtractToFile(dest, overwrite: true);
-        }
-    }
-
     /// <summary>
     /// 只解压「在指定前缀下」的条目（逐条过 PackPathGuard）。
     /// <para>为什么需要：Modrinth 整合包的 overrides 往往有几百 MB，原来的做法是
@@ -197,12 +177,6 @@ public static class PackJson
         using var reader = new StreamReader(stream, Encoding.UTF8,
             detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
         return reader.ReadToEnd().TrimStart('\uFEFF');
-    }
-
-    public static string ReadFileText(string path)
-    {
-        using var stream = File.OpenRead(path);
-        return ReadText(stream);
     }
 }
 
@@ -333,30 +307,6 @@ public static class ModPackDetector
             return null;
         }
     }
-
-    /// <summary>
-    /// 诊断用：把包内前 N 个条目拼成一行，导入失败时写进日志 —
-    /// 一眼就能看出这个 zip 的目录结构（`Minecraft/versions/1.21/mods/…` 这类）。
-    /// </summary>
-    public static string DescribeLayout(string packPath, int maxEntries = 15)
-    {
-        try
-        {
-            using var zip = System.IO.Compression.ZipFile.OpenRead(packPath);
-            var names = zip.Entries
-                .Where(e => !e.FullName.EndsWith('/'))
-                .Take(maxEntries)
-                .Select(e => e.FullName)
-                .ToList();
-            var total = zip.Entries.Count;
-            return total == 0 ? "（空包）" : $"{total} 个条目，前 {names.Count} 个：{string.Join(" | ", names)}";
-        }
-        catch (Exception ex)
-        {
-            return $"（读取失败：{ex.Message}）";
-        }
-    }
-
     public static ModPackProbe? Detect(ZipArchive zip)
     {
         // 每种格式只保留深度最浅的候选目录（外层被多套一层时取最外层）

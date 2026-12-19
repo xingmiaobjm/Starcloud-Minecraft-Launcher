@@ -39,33 +39,22 @@ public sealed class VersionInstallCoordinator(
                 : mcVersion
             : request.InstanceId!;
 
-        var task = TaskCenterService.Instance.Begin($"安装版本 {instanceId}");
-        task.CanCancel = true;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
-        var tracked = new TaskCenterProgress(task, progress);
-        tracked.PlanSteps("下载原版 json 文件", "下载原版支持库文件", "下载原版资源文件");
-        if (request.Loader is { } planned) PlanLoaderSteps(tracked, planned);
-        try
-        {
-            await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, tracked, linked.Token);
+        return await TaskCenterService.Instance.RunTrackedAsync(
+            $"安装版本 {instanceId}",
+            async (task, token) =>
+            {
+                var tracked = new TaskCenterProgress(task, progress);
+                tracked.PlanSteps("下载原版 json 文件", "下载原版支持库文件", "下载原版资源文件");
+                if (request.Loader is { } planned) PlanLoaderSteps(tracked, planned);
+                await installer.InstallVanillaAsync(instanceId, request.VersionUrl, current, tracked, token);
 
-            string? loaderId = null;
-            if (request.Loader is { } loader)
-                loaderId = (await InstallLoaderCoreAsync(mcVersion, loader, instanceId, tracked, linked.Token)).LoaderId;
-
-            TaskCenterService.Instance.Complete(task, $"版本 {instanceId} 已就绪");
-            return new VersionInstallResult(instanceId, loaderId);
-        }
-        catch (OperationCanceledException)
-        {
-            TaskCenterService.Instance.Cancel(task);
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TaskCenterService.Instance.Fail(task, ex.Message);
-            throw;
-        }
+                string? loaderId = null;
+                if (request.Loader is { } loader)
+                    loaderId = (await InstallLoaderCoreAsync(mcVersion, loader, instanceId, tracked, token)).LoaderId;
+                return new VersionInstallResult(instanceId, loaderId);
+            },
+            _ => $"版本 {instanceId} 已就绪",
+            ct);
     }
 
     public async Task<VersionInstallResult> InstallLoaderAsync(
@@ -75,27 +64,16 @@ public sealed class VersionInstallCoordinator(
         IProgress<BatchProgress>? progress = null,
         CancellationToken ct = default)
     {
-        var task = TaskCenterService.Instance.Begin($"安装加载器 {loader.Kind} {loader.Version}");
-        task.CanCancel = true;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
-        var tracked = new TaskCenterProgress(task, progress);
-        PlanLoaderSteps(tracked, loader);
-        try
-        {
-            var result = await InstallLoaderCoreAsync(mcVersion, loader, targetInstanceId, tracked, linked.Token);
-            TaskCenterService.Instance.Complete(task, $"{loader.Kind} {loader.Version} 已就绪");
-            return result;
-        }
-        catch (OperationCanceledException)
-        {
-            TaskCenterService.Instance.Cancel(task);
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TaskCenterService.Instance.Fail(task, ex.Message);
-            throw;
-        }
+        return await TaskCenterService.Instance.RunTrackedAsync(
+            $"安装加载器 {loader.Kind} {loader.Version}",
+            (task, token) =>
+            {
+                var tracked = new TaskCenterProgress(task, progress);
+                PlanLoaderSteps(tracked, loader);
+                return InstallLoaderCoreAsync(mcVersion, loader, targetInstanceId, tracked, token);
+            },
+            _ => $"{loader.Kind} {loader.Version} 已就绪",
+            ct);
     }
 
     private async Task<VersionInstallResult> InstallLoaderCoreAsync(

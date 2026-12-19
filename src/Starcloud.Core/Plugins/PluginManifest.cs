@@ -45,7 +45,6 @@ public sealed class PluginManifest
 
     [JsonPropertyName("license")] public string? License { get; init; }
     [JsonPropertyName("homepage")] public string? Homepage { get; init; }
-    [JsonPropertyName("repository")] public string? Repository { get; init; }
     [JsonPropertyName("keywords")] public string[] Keywords { get; init; } = [];
 
     /// <summary>兼容的启动器版本区间（取代 1.x 的 compatibility.minLauncherVersion）</summary>

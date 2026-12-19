@@ -14,9 +14,8 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Shell;
-using Starcloud.App.Ui.Controls;
-using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Controls;
+using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Rendering;
 using Starcloud.Core.Services;
@@ -61,7 +60,6 @@ public partial class AccountDetailPage : UserControl
         Unloaded += (_, _) => ReleaseImages();
     }
 
-    public string AccountUuid => _uuid;
     public event EventHandler? BackRequested;
     public event EventHandler<string>? AccountRemoved;
     public event EventHandler<string>? ReauthenticateRequested;
@@ -82,7 +80,6 @@ public partial class AccountDetailPage : UserControl
         Find<Button>("DeleteBtn").IsEnabled = !value && _account is not null;
     }
 
-    public async Task ShowAccountAsync(string uuid) { _uuid = uuid; await RefreshAsync(); }
     public async Task RefreshAsync()
     {
         var revision = ++_revision;

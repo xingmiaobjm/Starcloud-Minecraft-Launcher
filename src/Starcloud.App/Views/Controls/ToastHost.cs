@@ -13,7 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
-namespace Starcloud.App.Ui.Controls;
+namespace Starcloud.App.Views.Controls;
 
 /// <summary>主窗口外壳里的提示条宿主。</summary>
 public sealed class ToastHost : StackPanel

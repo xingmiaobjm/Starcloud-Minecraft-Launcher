@@ -331,38 +331,6 @@ public static class InstanceLayout
             env.Count > 0 ? env : null);
     }
 
-    /// <summary>迁移 5 个内容目录（隔离切换）；源存在且非空才移动；失败回滚已移动项后 rethrow</summary>
-    public static Task MoveContentDirsAsync(string fromRoot, string toRoot, Action<string>? log = null) =>
-        Task.Run(() =>
-        {
-            Directory.CreateDirectory(toRoot);
-            var moved = new List<(string Dst, string Src)>();
-            try
-            {
-                foreach (var dir in ContentDirs)
-                {
-                    var src = Path.Combine(fromRoot, dir);
-                    if (!Directory.Exists(src) || !Directory.EnumerateFileSystemEntries(src).Any()) continue;
-                    var dst = Path.Combine(toRoot, dir);
-                    if (Directory.Exists(dst) || File.Exists(dst)) dst = NextAvailablePath(dst);
-                    Directory.Move(src, dst);
-                    moved.Add((dst, src));
-                    log?.Invoke(dir == Path.GetFileName(dst)
-                        ? $"已迁移 {dir}"
-                        : $"已迁移 {dir} → {Path.GetFileName(dst)}（原目标重名，双方保留）");
-                }
-            }
-            catch
-            {
-                // 回滚：已移动项原样移回，保持源目录完整
-                foreach (var (dst, src) in moved)
-                {
-                    try { Directory.Move(dst, src); } catch { /* 回滚失败时保留现状，由重试兜底 */ }
-                }
-                throw;
-            }
-        });
-
     /// <summary>路径被占用时递增 " (n)" 后缀（mods → mods (2)；file.txt → file (2).txt）</summary>
     public static string NextAvailablePath(string path)
     {

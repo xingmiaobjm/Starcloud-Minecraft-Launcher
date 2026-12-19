@@ -13,7 +13,6 @@ public static class NovaMarkdown
         AvaloniaProperty.RegisterAttached<SelectableTextBlock, string?>("Text", typeof(NovaMarkdown));
     static NovaMarkdown() => TextProperty.Changed.AddClassHandler<SelectableTextBlock>(
         (target, change) => Render(target, change.GetNewValue<string?>()));
-    public static string? GetText(SelectableTextBlock target) => target.GetValue(TextProperty);
     public static void SetText(SelectableTextBlock target, string? text) => target.SetValue(TextProperty, text);
     public static void Render(SelectableTextBlock target, string? markdown)
     {

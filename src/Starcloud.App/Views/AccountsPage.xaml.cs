@@ -6,7 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Starcloud.App.Services;
-using Starcloud.App.Ui.Controls;
+using Starcloud.App.Views.Controls;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Dialogs;
 using Starcloud.Core.Services;

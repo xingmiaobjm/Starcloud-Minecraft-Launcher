@@ -313,54 +313,6 @@ public class LabToolsTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // ── 彩色文字的标记语法（MD 手感，只保留颜色） ──
-
-    [Fact]
-    public void 标记解析_内联片段与开启色与复位()
-    {
-        var spans = McTextMarkup.Parse("普通{#FF0000 红字}普通{#00FF00}绿到底{/}收尾");
-        Assert.Equal(5, spans.Count);
-        Assert.Equal(("普通", null), (spans[0].Text, spans[0].Hex));
-        Assert.Equal(("红字", "#FF0000"), (spans[1].Text, spans[1].Hex));
-        Assert.Equal(("普通", null), (spans[2].Text, spans[2].Hex));
-        Assert.Equal(("绿到底", "#00FF00"), (spans[3].Text, spans[3].Hex));
-        Assert.Equal(("收尾", null), (spans[4].Text, spans[4].Hex));
-    }
-
-    [Fact]
-    public void 标记解析_三位缩写与原版色名()
-    {
-        var spans = McTextMarkup.Parse("{#f55 红}{#gold 金}");
-        Assert.Equal("#f55", spans[0].Hex);   // 三位缩写保留原样，生成 § 代码时由 McText.ParseHex 展开
-        Assert.Equal("#FFAA00", spans[1].Hex);
-    }
-
-    [Fact]
-    public void 标记解析_未闭合或非法标记按普通文本处理()
-    {
-        // 没闭合（或跨行）：视为"开启色"——整段（含后续行）都是该色
-        var spans = McTextMarkup.Parse("{#FF0000 红\n下一行");
-        Assert.Equal("#FF0000", spans[0].Hex);
-        Assert.Equal("红\n下一行", spans[0].Text);
-        Assert.Single(spans);
-        // 非法色值：原样保留
-        var bad = McTextMarkup.Parse("{#zzz 内容}");
-        Assert.Equal("{#zzz 内容}", string.Concat(bad.Select(x => x.Text)));
-        Assert.All(bad, x => Assert.Null(x.Hex));
-    }
-
-    [Fact]
-    public void 标记生成section代码_无色段用默认渐变有色段用指定色()
-    {
-        var spans = McTextMarkup.Parse("A{#FF0000 B}C");
-        var code = McTextMarkup.ToSectionCode(spans, exactGradient: true);
-        Assert.Contains("§x§F§F§0§0§0§0B", code);   // 指定色段
-        Assert.Contains("§x§5§5§F§F§F§FA", code); // 默认渐变段（起始色）
-        Assert.Equal("ABC", McText.Strip(code));
-        Assert.True(McTextMarkup.HasMarkup("A{#FF0000 B}C"));
-        Assert.False(McTextMarkup.HasMarkup("没有标记的普通文本"));
-    }
-
     // ── 投影社区（GitHub 源解析，纯函数离线测） ──
 
     [Fact]
@@ -465,31 +417,6 @@ public class LabToolsTests
         // 已含 litematic 不叠
         Assert.Equal("litematic printer", GitHubProjectionSource.BuildSearchQuery("litematic printer"));
         Assert.Equal("Litematic", GitHubProjectionSource.BuildSearchQuery("Litematic"));
-    }
-
-    [Fact]
-    public void 社区术语词典_世吞译作world_eater且长词优先()
-    {
-        Assert.Equal("world eater", CommunityGlossary.ToSearchTerm("世吞"));
-        Assert.Equal("trenchless world eater", CommunityGlossary.ToSearchTerm("无沟世吞"));
-        // 包含式：双倍速世吞 → 命中「世吞」（长词优先顺序保证「无沟世吞」先试）
-        Assert.Equal("world eater", CommunityGlossary.ToSearchTerm("双倍速世吞"));
-        Assert.Equal("slime farm", CommunityGlossary.ToSearchTerm("史莱姆农场"));
-        // 未命中交回通用翻译
-        Assert.Null(CommunityGlossary.ToSearchTerm("随便什么词"));
-        Assert.Null(CommunityGlossary.ToSearchTerm(""));
-    }
-
-    [Fact]
-    public void 社区翻译_解析MyMemory响应并识别配额告警()
-    {
-        Assert.Equal("高级打印机", CommunityTranslator.ParseTranslated(
-            """{"responseData":{"translatedText":"高级打印机","match":0.85},"responseStatus":200}"""));
-        // 免费端点的配额告警不是译文
-        Assert.Null(CommunityTranslator.ParseTranslated(
-            """{"responseData":{"translatedText":"MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY"}}"""));
-        Assert.Null(CommunityTranslator.ParseTranslated("{}"));
-        Assert.Null(CommunityTranslator.ParseTranslated("not json"));
     }
 
     [Fact]

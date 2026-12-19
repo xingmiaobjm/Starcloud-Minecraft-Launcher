@@ -557,8 +557,6 @@ public partial class HomePage : UserControl
     {
         if (_toolbox is { IsVisible: true } toolbox) toolbox.Close();
     }
-    private async void HomeMode_Click(object? sender, RoutedEventArgs e)
-    { if ((sender as MenuItem)?.Tag is string mode) await State.SetHomeModeAsync(mode); }
     private async void Version_DoubleTapped(object? sender, TappedEventArgs e)
     { if (State.HomeSelection is { } item) await State.LaunchVersionAsync(item); }
     private void CollapseVersions_Click(object? sender, RoutedEventArgs e)

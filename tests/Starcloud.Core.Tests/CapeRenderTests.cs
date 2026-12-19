@@ -85,36 +85,6 @@ public class CapeRenderTests
         return (r, b, g, y, m);
     }
 
-    /// <summary>缩略图回归：HD（128×64）披风只能取正面块，且颜色分量不能被对调。</summary>
-    [Fact]
-    public void 披风缩略图_HD_只取正面()
-    {
-        foreach (var k in new[] { 1, 2 })
-        {
-            var w = 64 * k;
-            var h = 32 * k;
-            var rgba = new byte[w * h * 4];
-            void Fill(int x0, int y0, int cw, int ch, byte r, byte g, byte b)
-            {
-                for (var y = y0; y < y0 + ch; y++)
-                    for (var x = x0; x < x0 + cw; x++)
-                    {
-                        var i = (y * w + x) * 4;
-                        rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
-                    }
-            }
-            Fill(1 * k, 1 * k, 10 * k, 16 * k, 255, 0, 0);    // 正面块 = 红
-            Fill(12 * k, 1 * k, 10 * k, 16 * k, 0, 0, 255);   // 背面块 = 蓝
-
-            var thumb = PngDecoder.Decode(CapeThumbImage.Encode(PngEncoder.Encode(w, h, rgba)));
-            Assert.Equal(80, thumb.Width);
-            Assert.Equal(128, thumb.Height);
-            var c = (64 * 80 + 40) * 4;   // 正中心
-            Assert.True(thumb.Rgba[c] > 200 && thumb.Rgba[c + 1] < 60 && thumb.Rgba[c + 2] < 60,
-                $"k={k} 中心应为红，实际 R={thumb.Rgba[c]} G={thumb.Rgba[c + 1]} B={thumb.Rgba[c + 2]}");
-        }
-    }
-
     [Fact]
     public void 披风渲染_各视角的颜色分布()
     {

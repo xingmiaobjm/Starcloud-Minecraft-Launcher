@@ -72,7 +72,7 @@ public sealed class LauncherViewModel : ObservableObject
             if (IsLaunching && item.Id == _activeLaunchId) _activeLaunchExited = true;
             // 启动结果统一走左上角提示条，不再占用启动按钮下方的状态区。
             if (code == 0)
-                Starcloud.App.Ui.Controls.Toast.Show($"{item.Id} 已退出游戏。");
+                Starcloud.App.Views.Controls.Toast.Show($"{item.Id} 已退出游戏。");
             else
                 ReportError($"{item.Id} 的游戏进程已退出（代码 {code}）。日志：{log}");
             await RefreshCardHistoryAsync(item.RootDirectory);
@@ -240,7 +240,7 @@ public sealed class LauncherViewModel : ObservableObject
     public void ReportError(string message)
     {
         ErrorText = message;
-        Starcloud.App.Ui.Controls.Toast.Show(message, Starcloud.App.Ui.Controls.ToastKind.Error);
+        Starcloud.App.Views.Controls.Toast.Show(message, Starcloud.App.Views.Controls.ToastKind.Error);
     }
 
     public Task InitializeAsync() => _initialization ??= RefreshAsync();
@@ -395,12 +395,12 @@ public sealed class LauncherViewModel : ObservableObject
                 item, mode, uuid, progress, _launchCancellation.Token);
             // A process can fail before the launch task returns. Do not overwrite its exit error.
             if (!session.HasExited && !_activeLaunchExited)
-                Starcloud.App.Ui.Controls.Toast.Show($"{item.Id} 游戏进程已启动（PID {session.Pid}）。");
+                Starcloud.App.Views.Controls.Toast.Show($"{item.Id} 游戏进程已启动（PID {session.Pid}）。");
             await RefreshCardHistoryAsync(item.RootDirectory);
         }
         catch (OperationCanceledException)
         {
-            Starcloud.App.Ui.Controls.Toast.Show("已取消启动。");
+            Starcloud.App.Views.Controls.Toast.Show("已取消启动。");
         }
         catch (AccountLoginRequiredException ex)
         {

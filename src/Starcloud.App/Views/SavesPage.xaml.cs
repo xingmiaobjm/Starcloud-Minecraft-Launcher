@@ -59,13 +59,7 @@ public partial class SavesPage : UserControl
     {
         if (TopLevel.GetTopLevel(this) is not Window owner)
             throw new InvalidOperationException("当前页面没有可用于确认操作的窗口。");
-        var dialog = new ThemedDialog
-        {
-            Title = title, PrimaryButtonText = primary, CloseButtonText = "取消",
-            DefaultButton = destructive ? DialogButton.Close : DialogButton.Primary,
-            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, Margin = new Thickness(24) }
-        };
-        return await dialog.ShowAsync(owner) == DialogResult.Primary;
+        return await ConfirmDialog.ShowAsync(owner, title, message, primary, destructive);
     }
 
     private async void Delete_Click(object? sender, RoutedEventArgs e)

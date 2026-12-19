@@ -61,8 +61,6 @@ public static class LauncherPaths
     /// <summary>皮肤库目录：一皮肤一 PNG + library.json 索引</summary>
     public static string SkinsDir => Path.Combine(DataDir, "skins");
 
-    public static string SkinLibraryFile => Path.Combine(SkinsDir, "library.json");
-
     // ── 插件系统（plugin-spec.md） ──
     /// <summary>插件根目录：packs 安装包 / unpacked 解压根 / logs 运行日志 / _runtime 宿主 SDK</summary>
     public static string PluginsDir => Path.Combine(DataDir, "plugins");
@@ -72,9 +70,6 @@ public static class LauncherPaths
     public static string PluginUnpackedDir => Path.Combine(PluginsDir, "unpacked");
 
     public static string PluginLogsDir => Path.Combine(PluginsDir, "logs");
-
-    /// <summary>Python 插件宿主 SDK（starcloud_host.py）所在目录</summary>
-    public static string PluginRuntimeDir => Path.Combine(PluginsDir, "_runtime");
 
     /// <summary>插件启用状态与免责确认持久化</summary>
     public static string PluginStateFile => Path.Combine(PluginsDir, "plugin-state.json");
@@ -218,10 +213,6 @@ public sealed class LauncherSettings
     [JsonPropertyName("version_isolated")]
     public bool VersionIsolated { get; set; } = true;
 
-    /// <summary>版本页是否显示用户主动隐藏的版本（隐藏状态存版本档案）</summary>
-    [JsonPropertyName("show_hidden_versions")]
-    public bool ShowHiddenVersions { get; set; }
-
     /// <summary>服务提供者选择：契约全名 → 插件 id。启动时注入内核，重启后仍生效。</summary>
     [JsonPropertyName("provider_selections")]
     public Dictionary<string, string> ProviderSelections { get; set; } = new(StringComparer.Ordinal);
@@ -253,27 +244,11 @@ public sealed class LauncherSettings
     [JsonPropertyName("account_walk_animation")]
     public bool AccountWalkAnimation { get; set; } = true;
 
-    // ── 联机房间 ──
-    /// <summary>用本地演示房间数据（接口未就绪时验收 UI 用；默认关）</summary>
-    [JsonPropertyName("rooms_use_mock")]
-    public bool RoomsUseMock { get; set; }
-
     // ── 主页版本卡显示哪组版本 ──
     /// <summary>主页版本列表的内容：installed（已安装）/ favorites（收藏）/ pinned（置顶）。
     /// 收藏与置顶的标记在版本右键菜单里设置（存版本档案，不在这里）。</summary>
     [JsonPropertyName("home_version_card_mode")]
     public string HomeVersionCardMode { get; set; } = "installed";
-
-    // ── 主页两栏卡片的收起 / 展开状态 ──
-    // 主页每次重新进入都是新实例（NavigationCacheMode=Disabled），状态必须落在设置里才不会还原；
-    // 顺带也就跨重启保留了。false 即默认的展开态。
-    /// <summary>主页左栏版本卡是否收起（收起后只剩一条窄条）</summary>
-    [JsonPropertyName("home_versions_collapsed")]
-    public bool HomeVersionsCollapsed { get; set; }
-
-    /// <summary>主页右栏账户 / 启动卡是否收起</summary>
-    [JsonPropertyName("home_account_collapsed")]
-    public bool HomeAccountCollapsed { get; set; }
 
     /// <summary>
     /// 微软（正版）登录是否用内置登录窗口（默认开）。
@@ -377,12 +352,6 @@ public sealed class LauncherSettings
         NovaQuotaCheckedAt = DateTimeOffset.Now;
     }
 
-    /// <summary>缓存里的额度快照；从没查过 → null。</summary>
-    public NovaQuota? CachedQuota() =>
-        NovaQuotaLimit is { } limit && NovaQuotaUsed is { } used
-            ? new NovaQuota(limit, used, Math.Max(0, limit - used), NovaQuotaResetAt)
-            : null;
-
     // ── 日志强度：0=普通 1=详细 2=调试（非正式版由 App 侧锁定为 2，用户改不动） ──
     [JsonPropertyName("log_intensity")]
     public int LogIntensity { get; set; } = 0;
@@ -391,12 +360,6 @@ public sealed class LauncherSettings
     //    字段只为兼容旧设置文件与 Bridge 快照保留，运行时不再读取、界面不再暴露。 ──
     [JsonPropertyName("nova_overlay_enabled")]
     public bool NovaOverlayEnabled { get; set; } = false;
-
-    [JsonPropertyName("nova_overlay_x")]
-    public int? NovaOverlayX { get; set; }
-
-    [JsonPropertyName("nova_overlay_y")]
-    public int? NovaOverlayY { get; set; }
 
     // ── 主页布局编辑工具箱窗口位置（独立顶层窗口；物理像素） ──
     [JsonPropertyName("toolbox_window_x")]
@@ -415,9 +378,6 @@ public sealed class LauncherSettings
     /// </summary>
     [JsonPropertyName("auto_install_mod_dependencies")]
     public bool AutoInstallModDependencies { get; set; } = true;
-
-    /// <summary>SC 实验室的欢迎提示是否已经看过（只弹第一次，跨启动记住）</summary>
-    public bool LabWelcomeShown { get; set; }
 
     /// <summary>
     /// 发布渠道：release / public-beta / beta / alpha / pre-alpha。
@@ -518,14 +478,6 @@ public sealed class LauncherSettings
     /// <summary>本机在对端展示的设备名（空 = 用机器名）</summary>
     [JsonPropertyName("device_name")]
     public string DeviceName { get; set; } = "";
-
-    /// <summary>已读过的云端公告 id（最多保留 50 条，避免设置文件无限增长）</summary>
-    [JsonPropertyName("seen_announcement_ids")]
-    public List<string> SeenAnnouncementIds { get; set; } = [];
-
-    /// <summary>首次启动向导是否已完成（跳过也算完成，避免每次都弹）</summary>
-    [JsonPropertyName("onboarding_done")]
-    public bool OnboardingDone { get; set; } = false;
 
     /// <summary>账户界面“关于本地皮肤”提示是否已展示过</summary>
     [JsonPropertyName("account_skin_hint_shown")]

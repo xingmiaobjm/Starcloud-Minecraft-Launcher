@@ -7,8 +7,9 @@
 //   · 星闪 NearLink —— 华为私有栈，探测本机驱动服务，不存在即不可用。
 //
 // 本文件放共享模型与协议常量；发现（PeerBeacon）、传输（PeerLinkServer/Client）、
-// 编排（DeviceLinkService / SaveSyncService）各自一个文件。
+// 编排（DeviceLinkService）各自一个文件。
 
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -102,5 +103,28 @@ public static class LinkAuth
     {
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(apiKey));
         return Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(message))).ToLowerInvariant();
+    }
+}
+
+/// <summary>世界目录 level.dat 的读取助手（同步冲突判定共用时间戳来源）。</summary>
+internal static class WorldLevelFile
+{
+    /// <summary>本机世界的时间戳（与对端 saves.check 同一来源：level.dat 的 LastPlayed）。</summary>
+    public static DateTime? ReadLastPlayed(string worldDir)
+    {
+        var levelDat = Path.Combine(worldDir, "level.dat");
+        if (!File.Exists(levelDat)) return null;
+        try
+        {
+            using var gz = new GZipStream(File.OpenRead(levelDat), CompressionMode.Decompress);
+            if (LevelNbtReader.Read(gz)?.Get("Data") is not LevelNbtCompound data) return null;
+            return data.Get("LastPlayed") is LevelNbtLong lp
+                ? DateTimeOffset.FromUnixTimeMilliseconds(lp.Value).LocalDateTime
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

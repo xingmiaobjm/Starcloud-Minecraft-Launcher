@@ -18,9 +18,6 @@ namespace Starcloud.Stellaria.Kernel;
 /// <summary>内核暴露给插件的权限名（与 Core 的 launcher:* 词表一一对应）</summary>
 public static class KernelPermissions
 {
-    /// <summary>注册/使用宿主信任级契约（文件系统、进程、外壳等）</summary>
-    public const string HostTrusted = "host.trusted";
-
     /// <summary>挂 UI 贡献点（页面、导航项、卡片、分区、浮层）</summary>
     public const string UiPanel = "launcher:ui_panel";
 

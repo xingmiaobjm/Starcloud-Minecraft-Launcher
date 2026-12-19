@@ -1,29 +1,16 @@
 // 高级传递优化：跨网络 P2P 的客户端编排（设计：2026-10-22-cross-internet-p2p-rendezvous.md）。
 //
-// 三个职责：
+// 两个职责：
 //   ① 发现：3 个 UDP socket 各做一次 STUN，定期把候选端点与文件索引 announce 给发现服务；
-//   ② 拉取：下载管线里按 sha1 查在线对端 → 申请会话 → 打洞 → 分块收文件 → 整文件 SHA1 校验；
-//   ③ 供文件：收到 SSE 的 p2p.request → 打洞 → 只发自己索引里、哈希核对过的文件。
+//   ② 拉取：下载管线里按 sha1 查在线对端 → 申请会话 → 打洞 → 分块收文件 → 整文件 SHA1 校验。
 //
 // 服务器不参与数据面；任何一步失败（没有对端、对称 NAT、UDP 被封）都只是返回 false，
 // 下载照常走公网多源——P2P 永远是加速项。
 
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Starcloud.Core.Services.P2P;
-
-/// <summary>对端通过 SSE 发来的会话请求</summary>
-public sealed record P2PRequest(
-    [property: JsonPropertyName("session")] string Session,
-    [property: JsonPropertyName("token")] string Token,
-    [property: JsonPropertyName("sha1")] string Sha1,
-    [property: JsonPropertyName("from")] P2PRequestFrom? From);
-
-public sealed record P2PRequestFrom(
-    [property: JsonPropertyName("candidates")] IReadOnlyList<P2PCandidate>? Candidates);
 
 /// <summary>设置页展示的高级传递优化状态</summary>
 public enum InternetP2PState
@@ -48,13 +35,11 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
     private const int MaxIndexFiles = 2000;
     private const int FetchBudgetSeconds = 9;
     private const int PunchBudgetSeconds = 8;
-    private const int MaxServeConcurrency = 3;
 
     private readonly Func<LauncherSettings> _settings;
     private readonly StarcloudIdService _identity;
     private readonly RendezvousClient _rendezvous;
     private readonly P2PFileLedger _ledger;
-    private readonly SemaphoreSlim _serveGate = new(MaxServeConcurrency, MaxServeConcurrency);
     private readonly SemaphoreSlim _announceSignal = new(0, 1);
     private readonly object _gate = new();
 
@@ -94,16 +79,7 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
 
     /// <summary>当前状态（设置页展示：未开启 / 探测中 / 已参与 / 网络不可用）</summary>
     public InternetP2PState State => _state;
-
-    /// <summary>已探测到的公网候选端点数（多 socket × v4/v6）</summary>
-    public int CandidateCount => Volatile.Read(ref _candidateCount);
-
-    /// <summary>累计从对端取到的文件数与字节数（设置页展示用）</summary>
-    public long BytesFetched => Interlocked.Read(ref _bytesFetched);
-
-    private long _bytesFetched;
     private volatile InternetP2PState _state = InternetP2PState.Stopped;
-    private int _candidateCount;
 
     /// <summary>下载管线的对等源：0 = 完全不参与（未登录 / 开关关闭 / STUN 全失败）</summary>
     public int PeerCount => Running && _discoverable && _settings().P2pDownloadEnabled ? 1 : 0;
@@ -155,7 +131,6 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
         Running = false;
         _discoverable = false;
         _state = InternetP2PState.Stopped;
-        Volatile.Write(ref _candidateCount, 0);
         try { _cts?.Cancel(); } catch { }
         try { _loop?.Wait(TimeSpan.FromSeconds(2)); } catch { }
         _loop = null;
@@ -249,7 +224,6 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
             }
         })).ConfigureAwait(false);
         _discoverable = _hosts.Any(h => h.Endpoints.Count > 0);
-        Volatile.Write(ref _candidateCount, CurrentCandidates().Count);
         _state = _discoverable ? InternetP2PState.Ready : InternetP2PState.Unavailable;
     }
 
@@ -392,7 +366,6 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
         {
             var winner = await FetchAsync(destFile, sha1, size, ct).ConfigureAwait(false);
             if (string.IsNullOrEmpty(winner)) return false;
-            Interlocked.Add(ref _bytesFetched, size);
             Log?.Invoke($"传输优化命中 {Path.GetFileName(destFile)} ← {winner}");
             return true;
         }
@@ -568,129 +541,6 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
         return false;
     }
 
-    // ── ③ 供文件（SSE p2p.request） ──
-
-    /// <summary>由 App 层把好友 SSE 上的 p2p.request 转进来（后台线程）。</summary>
-    public Task HandleEventAsync(FriendEvent ev)
-    {
-        if (ev.Type != "p2p.request" || !Running) return Task.CompletedTask;
-        var request = ParseRequest(ev.Data);
-        if (request is null) return Task.CompletedTask;
-        _ = Task.Run(() => ServeAsync(request));
-        return Task.CompletedTask;
-    }
-
-    private async Task ServeAsync(P2PRequest request)
-    {
-        if (!_serveGate.Wait(0))
-        {
-            // 并发供文件已满：直接谢绝，请求方会走公网
-            await CloseAsync(request.Session).ConfigureAwait(false);
-            return;
-        }
-
-        var served = false;
-        try
-        {
-            var token = ParseToken(request.Token);
-            if (token is null) return;
-            var key = new P2PSessionKey(token);
-            var endpoints = ToEndPoints(request.From!.Candidates!);
-            if (endpoints.Count == 0) return;
-
-            var hosts = _hosts.ToList();
-            if (hosts.Count == 0) return;
-
-            // 建链预算：打洞 + 等握手
-            using var setup = CancellationTokenSource.CreateLinkedTokenSource(_rootToken);
-            setup.CancelAfter(TimeSpan.FromSeconds(30));
-            var punched = await P2PHolePunch.RunAsync(hosts, endpoints, key.Tag,
-                TimeSpan.FromSeconds(PunchBudgetSeconds), setup.Token).ConfigureAwait(false);
-            if (punched is not { } path)
-            {
-                Log?.Invoke("供文件：打洞未打通，已放弃（请求方会回退公网）");
-                return;
-            }
-
-            using var session = new P2PSession(hosts, path.Host, path.Remote, key);
-            var hello = await WaitHelloAsync(session, key, setup.Token).ConfigureAwait(false);
-            if (hello is null) return;
-
-            var (sha1, size, offset, nonce) = hello.Value;
-            // 会话令牌只授权了请求里的那个文件：握手声明的 sha1 必须与之一致
-            if (!string.Equals(sha1, request.Sha1, StringComparison.OrdinalIgnoreCase))
-            {
-                await session.AbortAsync(3).ConfigureAwait(false);
-                return;
-            }
-            if (!_ledger.TryResolve(sha1, size, out var file, out var actual) || actual != size)
-            {
-                await session.AbortAsync(1).ConfigureAwait(false);
-                return;
-            }
-
-            // 传输预算按体积与用户限速估算（限速越低给得越宽），上限 10 分钟
-            var rate = Math.Clamp(_settings().P2pInternetUploadMbps, 1, 32) * 1024.0 * 1024.0;
-            using var transferCts = CancellationTokenSource.CreateLinkedTokenSource(_rootToken);
-            transferCts.CancelAfter(TimeSpan.FromSeconds(
-                Math.Clamp(size / Math.Max(rate * 0.5, 1), 20, 600)));
-            var cts = transferCts;
-
-            // 供之前整文件核对：文件被换过就绝不发出去
-            if (!await _ledger.VerifyAsync(file, sha1, cts.Token).ConfigureAwait(false))
-            {
-                await session.AbortAsync(2).ConfigureAwait(false);
-                return;
-            }
-            if (!_settings().P2pInternetEnabled)
-            {
-                await session.AbortAsync(4).ConfigureAwait(false);
-                return;
-            }
-
-            await session.SendAsync(P2PFrameType.HelloAck,
-                payload: P2PHandshake.BuildHelloAck(nonce, key)).ConfigureAwait(false);
-
-            using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.Read,
-                FileOptions.Asynchronous);
-            var limiter = new P2PRateLimiter(Math.Clamp(_settings().P2pInternetUploadMbps, 1, 32)
-                                             * 1024.0 * 1024.0);
-            await session.SendFileAsync(handle, size, offset, null, limiter, cts.Token).ConfigureAwait(false);
-            served = true;
-            Log?.Invoke($"已向对端发送 {Path.GetFileName(file)}");
-        }
-        catch (OperationCanceledException)
-        {
-            // 会话超时：正常收尾
-        }
-        catch (Exception ex)
-        {
-            Log?.Invoke($"供文件失败：{ex.Message}");
-        }
-        finally
-        {
-            _serveGate.Release();
-            try { await _rendezvous.ReportSessionAsync(request.Session, served ? "ok" : "failed").ConfigureAwait(false); }
-            catch { }
-            await CloseAsync(request.Session).ConfigureAwait(false);
-        }
-    }
-
-    private static async Task<(string Sha1, long Size, long Offset, ulong Nonce)?> WaitHelloAsync(
-        P2PSession session, P2PSessionKey key, CancellationToken ct)
-    {
-        var deadline = Environment.TickCount64 + 8000;
-        while (Environment.TickCount64 < deadline && !ct.IsCancellationRequested)
-        {
-            var frame = await session.ReadAsync(TimeSpan.FromMilliseconds(500), ct).ConfigureAwait(false);
-            if (frame is not { Type: P2PFrameType.Hello }) continue;
-            if (P2PHandshake.TryParseHello(frame.Value.Payload.Span, key,
-                    out var sha1, out var size, out var offset, out var nonce))
-                return (sha1, size, offset, nonce);
-        }
-        return null;
-    }
-
     private async Task CloseAsync(string sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId)) return;
@@ -710,71 +560,6 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
             result.Add(new System.Net.IPEndPoint(address, candidate.Port));
         }
         return result;
-    }
-
-    /// <summary>
-    /// 解析 SSE 的 p2p.request：字段名按设计文档，同时容忍后端常见变体
-    /// （session_id / candidates 在顶层 / 候选是 "ip:port" 字符串），避免后端换一种写法就整条断掉。
-    /// </summary>
-    internal static P2PRequest? ParseRequest(JsonElement data)
-    {
-        if (data.ValueKind != JsonValueKind.Object) return null;
-        var session = ReadString(data, "session") ?? ReadString(data, "session_id");
-        var token = ReadString(data, "token") ?? ReadString(data, "session_token");
-        var sha1 = ReadString(data, "sha1");
-        if (string.IsNullOrEmpty(session) || string.IsNullOrEmpty(token) ||
-            string.IsNullOrEmpty(sha1) || sha1.Length != 40)
-            return null;
-
-        var candidates = new List<P2PCandidate>();
-        if (data.TryGetProperty("from", out var from))
-        {
-            if (from.ValueKind == JsonValueKind.Object &&
-                from.TryGetProperty("candidates", out var nested))
-                ReadCandidates(nested, candidates);
-            else
-                ReadCandidates(from, candidates);
-        }
-        if (candidates.Count == 0 && data.TryGetProperty("candidates", out var flat))
-            ReadCandidates(flat, candidates);
-        return candidates.Count == 0
-            ? null
-            : new P2PRequest(session, token, sha1.ToLowerInvariant(), new P2PRequestFrom(candidates));
-    }
-
-    private static string? ReadString(JsonElement node, string name) =>
-        node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String &&
-        value.GetString() is { Length: > 0 } text
-            ? text
-            : null;
-
-    private static void ReadCandidates(JsonElement node, List<P2PCandidate> into)
-    {
-        if (node.ValueKind != JsonValueKind.Array) return;
-        foreach (var item in node.EnumerateArray())
-        {
-            if (item.ValueKind == JsonValueKind.Object)
-            {
-                if (!item.TryGetProperty("addr", out var addr) && !item.TryGetProperty("ip", out addr))
-                    continue;
-                if (addr.ValueKind != JsonValueKind.String ||
-                    addr.GetString() is not { Length: > 0 } host ||
-                    !item.TryGetProperty("port", out var port) || !port.TryGetInt32(out var number) ||
-                    number is <= 0 or > 65535)
-                    continue;
-                var family = item.TryGetProperty("family", out var f) && f.TryGetInt32(out var fam) ? fam : 0;
-                into.Add(new P2PCandidate(host, number, family));
-            }
-            else if (item.ValueKind == JsonValueKind.String &&
-                     item.GetString() is { Length: > 0 } text)
-            {
-                var colon = text.LastIndexOf(':');
-                if (colon <= 0) continue;
-                if (!int.TryParse(text[(colon + 1)..], out var number) || number is <= 0 or > 65535)
-                    continue;
-                into.Add(new P2PCandidate(text[..colon].Trim('[', ']'), number, 0));
-            }
-        }
     }
 
     /// <summary>
@@ -831,7 +616,6 @@ public sealed class InternetP2PService : IPeerFileSource, IDisposable
     {
         _identity.SessionChanged -= OnSessionChanged;
         Stop();
-        _serveGate.Dispose();
         _announceSignal.Dispose();
     }
 }

@@ -112,8 +112,6 @@ public sealed class DownloadSourceRegistry
     /// <summary>兜底源已临时上线（主源全部失败触发的，进程内有效，每个批次重置）</summary>
     private volatile bool _auxiliaryUnlocked;
 
-    public bool AuxiliaryUnlocked => _auxiliaryUnlocked;
-
     /// <summary>本批次结束后重置：下一个批次重新按当时的源健康度决定要不要兜底</summary>
     public void ResetAuxiliary() => _auxiliaryUnlocked = false;
 

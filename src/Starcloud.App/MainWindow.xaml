@@ -3,7 +3,7 @@
         xmlns:local="using:Starcloud.App"
         xmlns:vm="using:Starcloud.App.ViewModels"
         xmlns:ctrl="using:Starcloud.App.Views.Controls"
-        xmlns:toast="using:Starcloud.App.Ui.Controls"
+        xmlns:toast="using:Starcloud.App.Views.Controls"
         xmlns:sc="using:Stellaria.Controls.Controls"
         x:Class="Starcloud.App.MainWindow"
         Title="Starcloud Minecraft Launcher" Width="1280" Height="800" MinWidth="920" MinHeight="620"

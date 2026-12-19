@@ -118,18 +118,6 @@ public static class PlayerModel
             pivot.Y + y * cos - z * sin + dy,
             pivot.Z + y * sin + z * cos);
     }
-
-    /// <summary>
-    /// 一个面的四个角，顺序必须与纹理 UV 的 左上→右上→右下→左下 对齐。
-    /// 朝向推导：观察者站在面外侧、up = +Y，屏幕右 = forward × up。
-    /// </summary>
-    public static Vec3[] FaceCorners(Vec3 min, Vec3 max, CubeFace face)
-    {
-        var corners = new Vec3[4];
-        FillFaceCorners(corners, min, max, face);
-        return corners;
-    }
-
     /// <summary>把四个角写进调用方的缓冲（逐帧渲染用，避免每次分配数组）</summary>
     private static void FillFaceCorners(Span<Vec3> corners, Vec3 min, Vec3 max, CubeFace face)
     {

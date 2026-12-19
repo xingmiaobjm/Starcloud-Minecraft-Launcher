@@ -38,7 +38,6 @@ internal static class ContextMenuMotion
     }
 
     public static bool GetAnimate(ContextMenu menu) => menu.GetValue(AnimateProperty);
-    public static void SetAnimate(ContextMenu menu, bool value) => menu.SetValue(AnimateProperty, value);
 
     /// <summary>「较少」及以上才播放；动效等级为空串是老配置，按默认的「均衡」处理。</summary>
     private static bool IsEnabled =>

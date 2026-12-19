@@ -52,8 +52,7 @@ public sealed class ModrinthService
         // 空结果不进缓存也不算命中：一次网络抖动写进去的「0 个结果」会让后续每次开窗都读到空列表，
         // 表现就是「打开没内容，手动重搜才有」。空结果一律回落网络。
         if (!forceRefresh && cacheKey is not null
-            && _cache!.TryRead<ModrinthSearchResult>(cacheKey, out var cached)
-            && cached is not null && cached.Hits.Count > 0)
+            && _cache!.TryReadSearch(cacheKey, out var cached) && cached is not null)
         {
             LastSearchFromCache = true;
             return cached;
@@ -92,17 +91,9 @@ public sealed class ModrinthService
             $"modrinth.search.{projectType}.{loader ?? "any"}.{gameVersion ?? "any"}",
             $"modrinth.search.{projectType}.any.any",
         ];
-        foreach (var key in keys)
-        {
-            if (_cache.TryRead<ModrinthSearchResult>(key, out var cached)
-                && cached is not null && cached.Hits.Count > 0)
-            {
-                LastSearchFromCache = true;
-                result = cached;
-                return true;
-            }
-        }
-        return false;
+        if (!_cache.TryReadSearch(keys, out result)) return false;
+        LastSearchFromCache = true;
+        return true;
     }
 
     /// <summary>查询项目兼容指定加载器/游戏版本的文件（按发布时间倒序）。

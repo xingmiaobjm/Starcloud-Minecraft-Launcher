@@ -132,3 +132,116 @@ public sealed class ProcessSampler : IDisposable
         try { _process?.Dispose(); } catch { /* 已退出忽略 */ }
     }
 }
+
+/// <summary>PDH P/Invoke（同程序集 internal，供 NovaFpsWatcher 与 ProcessSampler 共用）。所有失败静默返回 false/null，由上层降级。</summary>
+internal static class PdhNative
+{
+    private const int PDH_MORE_DATA = unchecked((int)0x800007D2);
+
+    public static List<string> ExpandWildcard(string englishPath)
+    {
+        var result = new List<string>();
+        try
+        {
+            uint size = 0;
+            var hr = PdhExpandWildCardPathW(null, englishPath, null, ref size, 0);
+            if (hr != PDH_MORE_DATA || size == 0) return result;
+
+            var buf = new char[size];
+            hr = PdhExpandWildCardPathW(null, englishPath, buf, ref size, 0);
+            if (hr != 0) return result;
+
+            // 双 \0 分隔的多字符串
+            var start = 0;
+            for (var i = 0; i < size && buf[i] != '\0' || start < i; i++)
+            {
+                if (buf[i] == '\0')
+                {
+                    if (i > start) result.Add(new string(buf, start, i - start));
+                    start = i + 1;
+                    if (i + 1 < size && buf[i + 1] == '\0') break; // 列表结束
+                }
+            }
+        }
+        catch
+        {
+            result.Clear();
+        }
+        return result;
+    }
+
+    /// <summary>一次性收集：为每个实例建 counter，collect 一轮后求和。3s 一次，开销可忽略。</summary>
+    public static bool TryCollectSum(List<string> paths, out double sum)
+    {
+        sum = 0;
+        if (paths.Count == 0 || paths.Count > 128) return false; // 异常膨胀直接放弃
+        IntPtr query = IntPtr.Zero;
+        var counters = new List<IntPtr>(paths.Count);
+        try
+        {
+            if (PdhOpenQueryW(null, 0, out query) != 0) return false;
+            foreach (var p in paths)
+            {
+                if (PdhAddEnglishCounterW(query, p, IntPtr.Zero, out var h) != 0) return false;
+                counters.Add(h);
+            }
+            if (PdhCollectQueryData(query) != 0) return false;
+
+            // GPU Utilization 是 double 采样值（非差值型），单轮即可读
+            foreach (var h in counters)
+            {
+                if (PdhGetFormattedCounterValueD(h, out var v) == 0) sum += v;
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            foreach (var h in counters) PdhRemoveCounter(h);
+            if (query != IntPtr.Zero) PdhCloseQuery(query);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int PdhExpandWildCardPathW(string? szDataSource, string szPath,
+        char[]? mszPathList, ref uint pcchPathList, uint dwFlags);
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int PdhOpenQueryW(string? szDataSource, IntPtr dwUserData, out IntPtr phQuery);
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int PdhAddEnglishCounterW(IntPtr hQuery, string szFullCounterPath,
+        IntPtr dwUserData, out IntPtr phCounter);
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll")]
+    private static extern int PdhCollectQueryData(IntPtr hQuery);
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll")]
+    private static extern int PdhGetFormattedCounterValue(IntPtr hCounter, uint dwFormat,
+        IntPtr lpdwType, out PDH_FMT_COUNTERVALUE pValue);
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll")]
+    private static extern int PdhRemoveCounter(IntPtr hCounter);
+
+    [System.Runtime.InteropServices.DllImport("pdh.dll")]
+    private static extern int PdhCloseQuery(IntPtr hQuery);
+
+    private const uint PDH_FMT_DOUBLE = 0x00000200;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct PDH_FMT_COUNTERVALUE
+    {
+        public uint CStatus;
+        public double doubleValue;
+    }
+
+    private static int PdhGetFormattedCounterValueD(IntPtr hCounter, out double value)
+    {
+        var hr = PdhGetFormattedCounterValue(hCounter, PDH_FMT_DOUBLE, IntPtr.Zero, out var v);
+        value = v.doubleValue;
+        return hr;
+    }
+}

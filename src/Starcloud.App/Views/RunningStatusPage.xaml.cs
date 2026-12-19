@@ -7,7 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
-using Starcloud.App.Ui.Controls;
+using Starcloud.App.Views.Controls;
 using Starcloud.Core.Services;
 
 namespace Starcloud.App.Views;

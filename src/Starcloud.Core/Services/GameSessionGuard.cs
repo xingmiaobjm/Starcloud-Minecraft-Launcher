@@ -131,7 +131,7 @@ public sealed class GameSessionGuard
     }
 
     /// <summary>pid 存活且进程名形如 java* 才算真在跑（防 pid 复用误判）</summary>
-    private static bool IsAliveJavaProcess(int pid)
+    internal static bool IsAliveJavaProcess(int pid)
     {
         if (pid <= 0) return false;
         try

@@ -337,19 +337,8 @@ public sealed class NovaInviteService
         Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(token, CompactJson))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    // ── 推断：加载器 / MC 版本 / Java 主版本 / 自动进服支持 ──
-    private static string ResolveLoader(string versionId, out string? loaderVersion)
-    {
-        var (kind, version) = LoaderIdParser.Resolve(versionId);
-        loaderVersion = version;
-        return kind switch
-        {
-            LoaderKinds.LegacyFabric or LoaderKinds.Ornithe or LoaderKinds.Babric => "fabric",
-            LoaderKinds.Cleanroom => "forge",
-            LoaderKinds.LiteLoader or LoaderKinds.OptiFine or LoaderKinds.Rift => "vanilla",
-            _ => kind,
-        };
-    }
+    private static string ResolveLoader(string versionId, out string? loaderVersion) =>
+        ContentLibraryService.ResolveLoader(versionId, out loaderVersion);
 
     private static string ResolveMc(string dotMc, string versionId, MinecraftVersion merged)
     {
@@ -420,10 +409,4 @@ public sealed class NovaInviteService
             _history = [];
         }
     }
-}
-
-/// <summary>令牌的扩展提示（可选：无法自动同步的文件列表，随令牌回传展示）</summary>
-public static class NovaInviteTokenExtensions
-{
-    public static IReadOnlyList<string>? UnsyncedHint(this NovaInviteToken _) => null;
 }

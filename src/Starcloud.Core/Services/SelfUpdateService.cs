@@ -71,7 +71,6 @@ public sealed class SelfUpdateService
     public const string ManifestBaseUrl = "https://starcloudfur.cn/downloads/";
 
     /// <summary>兼容旧代码：正式版清单完整地址</summary>
-    public const string DefaultManifestUrl = ManifestBaseUrl + "latest.json";
 
     /// <summary>
     /// 测试注入：把内置清单目录换成本地假服务器（渠道回落整条链路要能端到端跑）。
@@ -438,34 +437,6 @@ public sealed class SelfUpdateService
     }
 
     // ── 更新脚本（PowerShell 5.1，UTF-8 BOM 写入以支持中文路径） ──
-
-    /// <summary>写更新脚本并立即启动（不等待），脚本会等本实例与所有启动器实例退出后执行升级并重启</summary>
-    public void LaunchUpdaterScript(int pid, UpdateInstallForm form, string artifactPath, string version)
-    {
-        var appDir = TrimDir(AppContext.BaseDirectory);
-        var appExe = Path.Combine(appDir, MainExe);
-        var script = form switch
-        {
-            UpdateInstallForm.NsisInstaller => BuildInstallerScript(pid, artifactPath, appExe),
-            _ => BuildPortableScript(pid, LauncherPaths.UpdateStagingDir, appDir, appExe),
-        };
-
-        Directory.CreateDirectory(LauncherPaths.UpdateDir);
-        var scriptPath = Path.Combine(LauncherPaths.UpdateDir,
-            $"update-{DateTime.Now:yyyyMMddHHmmss}.ps1");
-        File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-
-        LauncherLog.Write("update", $"启动更新脚本（{form}，当前 {version}）：{scriptPath}");
-        var psi = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
-            CreateNoWindow = true,   // 项目约束：子进程禁止弹控制台窗口
-            UseShellExecute = false,
-        };
-        Process.Start(psi);
-    }
-
     /// <summary>安装器形态：等退出 → setup /S 静默原地升级 → 重启 → 自删</summary>
     internal static string BuildInstallerScript(int pid, string setupExe, string appExe)
     {
@@ -527,17 +498,5 @@ Remove-Item -LiteralPath $PSCommandPath -Force
             return true;
         }
         catch { return false; }
-    }
-
-    /// <summary>清空自更新工作目录（下载缓存 / staging / 旧脚本），启动时调用；静默吞异常</summary>
-    public static void CleanupLeftovers()
-    {
-        try
-        {
-            if (Directory.Exists(LauncherPaths.UpdateDir))
-                Directory.Delete(LauncherPaths.UpdateDir, recursive: true);
-        }
-        catch { /* 被占用等场景下忽略，下次再清 */ }
-        try { Directory.CreateDirectory(LauncherPaths.UpdateDir); } catch { }
     }
 }

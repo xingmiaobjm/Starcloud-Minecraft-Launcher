@@ -75,32 +75,6 @@ public sealed class DeviceLinkService : IAsyncDisposable, IPeerLinkHandler, IPee
     }
 
     private readonly List<string> _probeNames = [];
-
-    /// <summary>三条通道的当前状态（LAN 恒可用；其余按探针实时询问）</summary>
-    public async Task<List<LinkChannel>> ChannelsAsync()
-    {
-        var list = new List<LinkChannel>
-        {
-            new("Wi-Fi / 局域网", LinkChannelStatus.Available,
-                Running ? "发现与传输就绪" : "未启用"),
-        };
-        for (var i = 0; i < _probes.Count; i++)
-        {
-            try
-            {
-                list.Add(await _probes[i]());
-            }
-            catch
-            {
-                list.Add(new LinkChannel(_probeNames[i], LinkChannelStatus.Unavailable, "探测失败"));
-            }
-        }
-        return list;
-    }
-
-    /// <summary>当前在线对端快照</summary>
-    public List<PeerInfo> Peers => _beacon?.Snapshot() ?? [];
-
     /// <summary>链路是否真的在跑（登录 + 开关都满足）</summary>
     public bool CanStart => _identity.IsLoggedIn && _settings().DeviceLinkEnabled;
 
@@ -228,7 +202,7 @@ public sealed class DeviceLinkService : IAsyncDisposable, IPeerLinkHandler, IPee
     {
         var incoming = FromUnixMs(req.Long("lastPlayedMs"));
         var target = SaveRootOf(s, req.Str("versionId"), req.Bool("isolated"));
-        var local = LocalLastPlayed(Path.Combine(target, "saves", req.Str("folder")));
+        var local = WorldLevelFile.ReadLastPlayed(Path.Combine(target, "saves", req.Str("folder")));
         return new PeerReply(true, new
         {
             action = SyncConflict.Resolve(local, incoming).ToString(),
@@ -246,7 +220,7 @@ public sealed class DeviceLinkService : IAsyncDisposable, IPeerLinkHandler, IPee
         var savesDir = Path.Combine(target, "saves");
         var destDir = Path.Combine(savesDir, folder);
 
-        var decision = SyncConflict.Resolve(LocalLastPlayed(destDir), incoming);
+        var decision = SyncConflict.Resolve(WorldLevelFile.ReadLastPlayed(destDir), incoming);
         if (decision == SyncDecision.Reject)
             return PeerReply.Fail("对端已有更新的同名世界，已保留对端版本（未覆盖）");
 
@@ -351,23 +325,6 @@ public sealed class DeviceLinkService : IAsyncDisposable, IPeerLinkHandler, IPee
             ? InstanceLayout.GameRoot(s.DotMinecraft, versionId, true)
             : s.DotMinecraft;
 
-    private static DateTime? LocalLastPlayed(string worldDir)
-    {
-        var levelDat = Path.Combine(worldDir, "level.dat");
-        if (!File.Exists(levelDat)) return null;
-        try
-        {
-            using var gz = new GZipStream(File.OpenRead(levelDat), CompressionMode.Decompress);
-            if (LevelNbtReader.Read(gz)?.Get("Data") is not LevelNbtCompound data) return null;
-            return data.Get("LastPlayed") is LevelNbtLong lp
-                ? DateTimeOffset.FromUnixTimeMilliseconds(lp.Value).LocalDateTime
-                : null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
 
     private static string SafeFolderName(string name) =>
         string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim();

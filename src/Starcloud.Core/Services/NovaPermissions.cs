@@ -84,11 +84,6 @@ public sealed class NovaPermissionStore
             throw new InvalidOperationException("自主模式/完全访问必须经过用户确认，不能直接设置。");
         return SaveAsync(key, level >= NovaPermissionLevel.Confirm, level, log, ct);
     }
-
-    /// <summary>设置开关状态（UI 侧必须先弹确认清单再调用）；写一条许可记录</summary>
-    public Task SetAsync(string key, bool on, NovaActionLog log, CancellationToken ct = default) =>
-        SaveAsync(key, on, on ? NovaPermissionLevel.Confirm : NovaPermissionLevel.Off, log, ct);
-
     private async Task SaveAsync(string key, bool on, NovaPermissionLevel level, NovaActionLog log,
         CancellationToken ct)
     {

@@ -260,9 +260,6 @@ public sealed class KernelHost : IKernel
         PluginChanged?.Invoke(runtime);
     }
 
-    [Obsolete("用 DisableAsync；同步版本仅为兼容旧调用")]
-    public void Disable(string pluginId) => DisableAsync(pluginId).GetAwaiter().GetResult();
-
     // ── 激活 / 停用 ──
 
     /// <summary>算出"下一次启动会激活谁、谁被阻断、为什么"（确定性计划）。</summary>

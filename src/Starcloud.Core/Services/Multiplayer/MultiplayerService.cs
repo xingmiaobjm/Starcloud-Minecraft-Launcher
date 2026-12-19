@@ -121,10 +121,6 @@ public sealed class MultiplayerService : IDisposable
             _saveSettings?.Invoke();
         }
     }
-
-    /// <summary>第三方 SDK 清单目录（界面上的「打开目录」用）</summary>
-    public static string SdkManifestDir => LauncherPaths.MultiplayerSdkDir;
-
     // ── 状态 ─────────────────────────────────────────────────────────────
 
     /// <summary>

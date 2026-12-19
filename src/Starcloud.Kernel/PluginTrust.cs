@@ -67,13 +67,6 @@ public sealed class PluginTrustPolicy
 
     private readonly Dictionary<string, PluginCapability> _capabilities = new(StringComparer.Ordinal);
 
-    /// <summary>声明一个能力属于哪一类</summary>
-    public PluginTrustPolicy Declare(string capability, PluginCapability level)
-    {
-        _capabilities[capability] = level;
-        return this;
-    }
-
     /// <summary>该能力属于哪一类（未声明 → Standard）</summary>
     public PluginCapability Classify(string capability)
     {

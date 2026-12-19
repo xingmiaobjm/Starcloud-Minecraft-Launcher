@@ -63,8 +63,8 @@ public sealed class PluginsPageModel : ObservableObject
             // 操作结果统一走框架层 Toast，页面里不再保留会挤占布局的横幅。
             if (value.Length > 0)
             {
-                Starcloud.App.Ui.Controls.Toast.Show(value,
-                    IsError ? Starcloud.App.Ui.Controls.ToastKind.Error : Starcloud.App.Ui.Controls.ToastKind.Normal);
+                Starcloud.App.Views.Controls.Toast.Show(value,
+                    IsError ? Starcloud.App.Views.Controls.ToastKind.Error : Starcloud.App.Views.Controls.ToastKind.Normal);
             }
         }
     }
@@ -79,7 +79,6 @@ public sealed class PluginsPageModel : ObservableObject
     public string KernelSummary => Backend.Runtime?.Kernel is null
         ? $"运行实例未接入 · 内核 {KernelVersion.Kernel}"
         : $"共 {Rows.Count} 个 · 内核 {KernelVersion.Kernel}";
-    public string KernelEmptyText => Backend.Runtime?.Kernel is null ? "当前无法读取内核插件运行状态" : "内核当前没有登记插件";
     public string PlanText { get => _planText; private set { if (SetProperty(ref _planText, value)) OnPropertyChanged(nameof(HasPlanText)); } }
     public bool HasPlanText => !string.IsNullOrWhiteSpace(PlanText);
     public bool RefreshFailed { get => _refreshFailed; private set => SetProperty(ref _refreshFailed, value); }
@@ -348,14 +347,14 @@ public sealed class PluginsPageModel : ObservableObject
                 {
                     _marketHasError = true;
                     MarketError = $"所有插件仓库都加载失败：{DescribeFailures(result.Failures)}";
-                    Starcloud.App.Ui.Controls.Toast.Show($"插件仓库加载失败：{names}",
-                        Starcloud.App.Ui.Controls.ToastKind.Error);
+                    Starcloud.App.Views.Controls.Toast.Show($"插件仓库加载失败：{names}",
+                        Starcloud.App.Views.Controls.ToastKind.Error);
                 }
                 else
                 {
                     // 单源失败不影响其它源，顶部 Toast 汇总失败源名。
-                    Starcloud.App.Ui.Controls.Toast.Show($"部分仓库加载失败：{names}",
-                        Starcloud.App.Ui.Controls.ToastKind.Error);
+                    Starcloud.App.Views.Controls.Toast.Show($"部分仓库加载失败：{names}",
+                        Starcloud.App.Views.Controls.ToastKind.Error);
                 }
             }
 
@@ -414,13 +413,13 @@ public sealed class PluginsPageModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Starcloud.App.Ui.Controls.Toast.Show($"保存仓库配置失败：{ex.Message}",
-                Starcloud.App.Ui.Controls.ToastKind.Error);
+            Starcloud.App.Views.Controls.Toast.Show($"保存仓库配置失败：{ex.Message}",
+                Starcloud.App.Views.Controls.ToastKind.Error);
             return false;
         }
         ApplyMarketSources(normalized, rebuildOptions: true);
         _marketLoaded = false;
-        Starcloud.App.Ui.Controls.Toast.Show("插件仓库已保存");
+        Starcloud.App.Views.Controls.Toast.Show("插件仓库已保存");
         if (IsMarketOpen) await LoadMarketAsync();
         return true;
     }
@@ -734,8 +733,6 @@ public sealed class PluginsPageDetail : ObservableObject
     public bool ShowUninstall => Row.CanUninstall;
 
     public IReadOnlyList<PluginsDetailSection> Sections { get; }
-
-    public string SectionSummary => Sections.Count == 0 ? "没有声明扩展点" : $"{Sections.Count} 组能力";
 
     private static IReadOnlyList<PluginsDetailSection> BuildSections(PluginsPageRow row)
     {

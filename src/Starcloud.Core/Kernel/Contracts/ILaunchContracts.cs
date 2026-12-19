@@ -37,7 +37,6 @@ public sealed record LaunchRequest(
 
 public enum GameSessionState
 {
-    Starting,
     Running,
     Exited,
 }

@@ -52,7 +52,7 @@ public sealed class FriendsPageWorkspace : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasNoFriends));
             // 错误统一走框架层 Toast（左上角），页面里不再挂红色横幅。
             if (!string.IsNullOrWhiteSpace(value))
-                Starcloud.App.Ui.Controls.Toast.Show(value, Starcloud.App.Ui.Controls.ToastKind.Error);
+                Starcloud.App.Views.Controls.Toast.Show(value, Starcloud.App.Views.Controls.ToastKind.Error);
         }
     }
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
@@ -64,7 +64,7 @@ public sealed class FriendsPageWorkspace : ObservableObject, IDisposable
             SetProperty(ref _status, value);
             OnPropertyChanged(nameof(HasStatus));
             if (!string.IsNullOrWhiteSpace(value))
-                Starcloud.App.Ui.Controls.Toast.Show(value);
+                Starcloud.App.Views.Controls.Toast.Show(value);
         }
     }
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);

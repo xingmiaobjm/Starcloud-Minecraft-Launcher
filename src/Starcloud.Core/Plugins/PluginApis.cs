@@ -173,33 +173,6 @@ public sealed class PluginApiCore
         }
     }
 
-    internal static string ArgString(JsonElement args, string name, string fallback = "")
-    {
-        if (args.ValueKind != JsonValueKind.Object) return fallback;
-        if (!args.TryGetProperty(name, out var v)) return fallback;
-        return v.ValueKind switch
-        {
-            JsonValueKind.String => v.GetString() ?? fallback,
-            JsonValueKind.Null or JsonValueKind.Undefined => fallback,
-            _ => v.ToString(),
-        };
-    }
-
-    internal static int? ArgInt(JsonElement args, string name)
-    {
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty(name, out var v)) return null;
-        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)) return n;
-        return int.TryParse(v.ToString(), out var parsed) ? parsed : null;
-    }
-
-    internal static bool ArgBool(JsonElement args, string name, bool fallback = false)
-    {
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty(name, out var v)) return fallback;
-        if (v.ValueKind is JsonValueKind.True) return true;
-        if (v.ValueKind is JsonValueKind.False) return false;
-        return bool.TryParse(v.ToString(), out var b) ? b : fallback;
-    }
-
     /// <summary>需要宿主界面的能力（确认框 / 开页 / 剪贴板 / 打开链接）</summary>
     internal IPluginHostBridge Bridge =>
         Services.Bridge ?? throw new InvalidOperationException("当前宿主没有提供界面能力");

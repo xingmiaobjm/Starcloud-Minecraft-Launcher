@@ -114,20 +114,6 @@ public sealed class RoomApiException(string message, string? code = null, int? s
         Status == 404 || Status == 410 ||
         string.Equals(Code, "room_not_found", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Code, "room_closed", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>人满。</summary>
-    public bool IsFull => string.Equals(Code, "room_full", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>已有一间开放中的房间（建房 429 room_limit）——要提示「先解散」，不是普通限流。</summary>
-    public bool IsRoomLimit => string.Equals(Code, "room_limit", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>房主不能退出（服务端要求走解散）。</summary>
-    public bool IsOwnerMustDissolve =>
-        string.Equals(Code, "owner_must_dissolve", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>整合包体积超服务端单文件上限。</summary>
-    public bool IsPackTooLarge =>
-        string.Equals(Code, "pack_too_large", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>房间服务的门面：已登录走云端，未登录或强制 Mock 时走本地演示实现。</summary>
@@ -158,22 +144,7 @@ public sealed class RoomService
             ? new MockRoomBackend(me)
             : new HttpRoomBackend(apiKey, baseUrl, handler);
     }
-
-    /// <summary>
-    /// 切到本地演示后端。服务端接口还没上线时（任意 /v1/rooms 请求返回「未找到接口」）
-    /// 由 UI 调用一次，大厅/房间功能立刻可验收；接口上线后不会触发。
-    /// </summary>
-    public void UseMock()
-    {
-        if (_backend is MockRoomBackend) return;
-        _backend = new MockRoomBackend(_me);
-    }
-
     public bool IsSignedIn => !string.IsNullOrWhiteSpace(_apiKey());
-
-    /// <summary>当前后端是否本地演示实现（UI 角落标注「演示数据」）。</summary>
-    public bool IsMock => _backend is MockRoomBackend;
-
     public Task<IReadOnlyList<RoomSummary>> ListAsync(CancellationToken ct = default) =>
         _backend.ListAsync(ct);
 
@@ -410,27 +381,11 @@ internal sealed class HttpRoomBackend : IRoomBackend
         using var resp = await SendStreamAsync(req, ct);
         if (!resp.IsSuccessStatusCode) throw await ErrorAsync(resp, ct);
 
-        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        string? eventName = null;
-        while (!ct.IsCancellationRequested)
+        await SseEventReader.ReadAsync(resp, async (name, payload) =>
         {
-            var line = await reader.ReadLineAsync(ct);
-            if (line is null) return;
-            if (line.Length == 0) { eventName = null; continue; }
-            if (line.StartsWith("event:", StringComparison.Ordinal))
-            {
-                eventName = line[6..].Trim();
-            }
-            else if (line.StartsWith("data:", StringComparison.Ordinal) &&
-                     eventName is { Length: > 0 } name && name != "ready")
-            {
-                var payload = line[5..].Trim();
-                if (payload.Length == 0) continue;
-                using var doc = JsonDocument.Parse(payload);
-                await onEvent(new RoomEvent(name, doc.RootElement.Clone()));
-            }
-        }
+            using var doc = JsonDocument.Parse(payload);
+            await onEvent(new RoomEvent(name, doc.RootElement.Clone()));
+        }, ct);
     }
 
     // ── HTTP 骨架（与 FriendsService 同构） ──

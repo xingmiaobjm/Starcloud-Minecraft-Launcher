@@ -387,9 +387,6 @@ public sealed class DownloadBrowserViewModel : ObservableObject
         _manifest?.Versions.FirstOrDefault(v => v.Id == (snapshot ? LatestSnapshot : LatestRelease)) is { } v
             ? ToEntry(v) : null;
 
-    public Task ActivateLatestAsync(bool snapshot, TopLevel? owner)
-        => LatestEntry(snapshot) is { } entry ? ActivateAsync(entry, owner) : Task.CompletedTask;
-
     /// <summary>详情页点「开始下载」时由页面调用：开始一次安装并返回可取消的令牌。</summary>
     public CancellationTokenSource BeginInstall()
     {
@@ -450,7 +447,7 @@ public sealed class DownloadBrowserViewModel : ObservableObject
             content.Children.Add(buttons); dialog.Content = content;
             confirm.Click += (_, _) => dialog.Close(true); cancel.Click += (_, _) => dialog.Close(false);
             if (!await dialog.ShowDialog<bool>(window)) return;
-            Starcloud.App.Ui.Controls.Toast.Show($"开始下载 {entry.Id}");
+            Starcloud.App.Views.Controls.Toast.Show($"开始下载 {entry.Id}");
             IsInstalling = true; InstallProgress = 0;
             var operation = new CancellationTokenSource(); _install = operation;
             try
@@ -472,5 +469,4 @@ public sealed class DownloadBrowserViewModel : ObservableObject
     }
 
     public void CancelSearch() { _searchCts?.Cancel(); }
-    public void CancelInstall() { _install?.Cancel(); }
 }

@@ -64,7 +64,7 @@ public sealed class GameRuntimeMonitor : IDisposable
 
     private Func<string>? _dotMcProvider;
     private GameRunHistoryStore _history = new(LauncherPaths.DataDir);
-    private Func<int, bool> _isAliveProbe = DefaultAliveProbe;
+    private Func<int, bool> _isAliveProbe = GameSessionGuard.IsAliveJavaProcess;
 
     private System.Threading.Timer? _timer;
     private bool _started;
@@ -479,18 +479,6 @@ public sealed class GameRuntimeMonitor : IDisposable
             st.Pid, st.VersionId, st.StartedAt,
             st.Session is not null ? st.Session.Uptime : DateTime.Now - st.StartedAt,
             st.Recovered, st.Latest);
-
-    /// <summary>默认判活：pid 存活且进程名形如 java*（与 GameSessionGuard 同口径，防止 pid 复用误判）</summary>
-    private static bool DefaultAliveProbe(int pid)
-    {
-        if (pid <= 0) return false;
-        try
-        {
-            using var p = Process.GetProcessById(pid);
-            return !p.HasExited && p.ProcessName.StartsWith("java", StringComparison.OrdinalIgnoreCase);
-        }
-        catch { return false; }
-    }
 
     /// <summary>读取某局日志文件的尾部若干行（只回读文件末尾 64 KB，不整文件加载）</summary>
     private static IReadOnlyList<string> ReadLogTail(string file, int count)

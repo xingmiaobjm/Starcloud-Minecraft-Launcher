@@ -29,21 +29,9 @@ public static class ExternalTokenStore
         {
             var all = Load();
             if (!all.TryGetValue(uuid, out var entry)) return false;
-            if (DateTime.UtcNow - entry.SavedAt > TimeSpan.FromDays(LifetimeDays))
-            {
-                all.Remove(uuid);
-                Save(all);
-                return false;
-            }
-            var token = Unprotect(entry.Token);
-            if (string.IsNullOrEmpty(token))
-            {
-                all.Remove(uuid);
-                Save(all);
-                return false;
-            }
-            accessToken = token;
-            return true;
+            return TokenStoreRead.TryUnprotectOrRemove(all, uuid, entry,
+                e => e.Token, e => e.SavedAt, DateTime.UtcNow, TimeSpan.FromDays(LifetimeDays),
+                () => Save(all), out accessToken);
         }
     }
 

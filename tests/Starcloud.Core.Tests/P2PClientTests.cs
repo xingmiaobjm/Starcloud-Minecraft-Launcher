@@ -429,42 +429,6 @@ public class P2PClientTests
     }
 
     [Fact]
-    public void p2p请求解析兼容嵌套与平铺候选()
-    {
-        var sha1 = new string('a', 40);
-        var nestedJson = "{\"session\":\"s-1\",\"token\":\"dG9rZW4tMTYtYnl0ZXMhISE=\",\"sha1\":\"" + sha1 +
-                         "\",\"from\":{\"candidates\":[{\"addr\":\"203.0.113.7\",\"port\":51234,\"family\":4}]}}";
-        using var nested = JsonDocument.Parse(nestedJson);
-        var request = InternetP2PService.ParseRequest(nested.RootElement);
-        Assert.NotNull(request);
-        Assert.Equal("s-1", request!.Session);
-        Assert.Equal(sha1, request.Sha1);
-        Assert.Equal(51234, request.From!.Candidates![0].Port);
-
-        var flatJson = "{\"session_id\":\"s-2\",\"token\":\"dG9rZW4tMTYtYnl0ZXMhISE=\",\"sha1\":\"" + sha1 +
-                       "\",\"candidates\":[\"198.51.100.9:40122\"]}";
-        using var flat = JsonDocument.Parse(flatJson);
-        var flatRequest = InternetP2PService.ParseRequest(flat.RootElement);
-        Assert.NotNull(flatRequest);
-        Assert.Equal("s-2", flatRequest!.Session);
-        Assert.Equal("198.51.100.9", flatRequest.From!.Candidates![0].Addr);
-        Assert.Equal(40122, flatRequest.From.Candidates[0].Port);
-    }
-
-    [Fact]
-    public void p2p请求缺少必要字段时忽略()
-    {
-        var sha1 = new string('b', 40);
-        using var missingToken = JsonDocument.Parse(
-            "{\"session\":\"s\",\"sha1\":\"" + sha1 +
-            "\",\"from\":{\"candidates\":[{\"addr\":\"1.2.3.4\",\"port\":1}]}}");
-        using var noCandidates = JsonDocument.Parse(
-            "{\"session\":\"s\",\"token\":\"dG9rZW4tMTYtYnl0ZXMhISE=\",\"sha1\":\"" + sha1 + "\"}");
-        Assert.Null(InternetP2PService.ParseRequest(missingToken.RootElement));
-        Assert.Null(InternetP2PService.ParseRequest(noCandidates.RootElement));
-    }
-
-    [Fact]
     public void 回填能按版本清单登记已装的大文件()
     {
         var dir = TempDir();

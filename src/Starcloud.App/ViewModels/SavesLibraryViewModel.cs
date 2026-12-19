@@ -200,7 +200,7 @@ public sealed class SavesLibraryViewModel : ObservableObject
     {
         StatusText = null;
         ErrorText = message;
-        Starcloud.App.Ui.Controls.Toast.Show(message, Starcloud.App.Ui.Controls.ToastKind.Error);
+        Starcloud.App.Views.Controls.Toast.Show(message, Starcloud.App.Views.Controls.ToastKind.Error);
     }
     private void NotifyEmpty()
     {

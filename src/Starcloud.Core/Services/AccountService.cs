@@ -78,9 +78,6 @@ public sealed class AccountSession : IDisposable
 
     public bool HasAccessToken => _access.HasValue;
 
-    /// <summary>明文长度（不触发解密）</summary>
-    public int AccessTokenLength => _access.Length;
-
     public void Dispose()
     {
         _access.Dispose();

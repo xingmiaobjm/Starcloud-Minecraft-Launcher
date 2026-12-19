@@ -267,19 +267,9 @@ public sealed class SearchTranslationService
     {
         if (_diskLoaded) return;
         _diskLoaded = true;
-        try
-        {
-            if (!File.Exists(CachePath)) return;
-            var map = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(CachePath));
-            if (map is null) return;
-            lock (_memory)
-                foreach (var (k, v) in map)
-                    _memory[k] = new TranslatedQuery(k, v, "cache");
-        }
-        catch
-        {
-            // 缓存损坏从零开始（翻译是尽力而为）
-        }
+        lock (_memory)
+            foreach (var (k, v) in TranslationDiskCache.Load(CachePath))
+                _memory[k] = new TranslatedQuery(k, v, "cache");
     }
 
     private void Remember(TranslatedQuery translated)
@@ -294,7 +284,7 @@ public sealed class SearchTranslationService
                 lock (_memory)
                     map = _memory.Where(kv => kv.Value.Translated)
                         .ToDictionary(kv => kv.Key, kv => kv.Value.Effective);
-                File.WriteAllText(CachePath, JsonSerializer.Serialize(map));
+                TranslationDiskCache.Save(CachePath, map);
             }
             finally
             {

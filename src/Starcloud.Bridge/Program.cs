@@ -1,20 +1,4 @@
-using System.Collections.Concurrent;
-using System.Text.RegularExpressions;
-using System.Diagnostics;
-using System.IO.Compression;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Starcloud.Core;
-using Starcloud.Core.Models;
-using Starcloud.Core.Plugins;
-using Starcloud.Stellaria.Kernel;
-using Starcloud.Core.Services;
-using Starcloud.Core.Services.Lab;
-using Starcloud.Core.Services.Multiplayer;
 using Starcloud.Core.Services.P2P;
-using Starcloud.Core.Services.Projection;
 
 namespace Starcloud.Bridge;
 
@@ -623,10 +607,6 @@ public static partial class Program
     }
     // ── 整合包 / 备份辅助（对齐 Win 端 ModPackDialogs / MrPackFlow） ──────
 
-    private static IProgress<BatchProgress> PackProgress(TextWriter stdout) =>
-        new Progress<BatchProgress>(b =>
-            Emit(stdout, "modpack.progress", new { stage = b.Stage, percent = b.Percentage }));
-
     /// <summary>推断 MC 版本与加载器依赖（JSON inheritsFrom/libraries → 目录名兜底）。</summary>
     private static (string GameVersion, Dictionary<string, string> Deps) ResolvePackDeps(
         string dotMc, string versionId)
@@ -1228,7 +1208,6 @@ public static partial class Program
         [JsonPropertyName("enabled")] public bool Enabled { get; set; }
         [JsonPropertyName("disclaimerAccepted")] public bool DisclaimerAccepted { get; set; }
         [JsonPropertyName("version")] public string Version { get; set; } = "";
-        [JsonPropertyName("panelTipShown")] public bool PanelTipShown { get; set; }
     }
 
     private static PluginStateFile LoadPluginState()

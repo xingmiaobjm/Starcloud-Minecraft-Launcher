@@ -1,7 +1,7 @@
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.Shell;
-using Starcloud.App.Ui.Controls;
+using Starcloud.App.Views.Controls;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 

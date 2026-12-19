@@ -123,7 +123,6 @@ public sealed class SeedMapTileEngine : IDisposable
     private readonly Thread[] _threads;
     private readonly CancellationTokenSource _cts = new();
     private readonly Action<string>? _log;
-    private long _lastFrameMicros;
 
     private int _epoch;
     private int _pending;
@@ -163,9 +162,6 @@ public sealed class SeedMapTileEngine : IDisposable
     public int WorkerCount { get; }
 
     public int PendingCount => Math.Max(0, Volatile.Read(ref _pending));
-
-    /// <summary>最近一次成功生成的瓦片耗时（毫秒）。</summary>
-    public double LastTileMs => Interlocked.Read(ref _lastFrameMicros) / 1000.0;
 
     public event Action<SeedMapTileEventArgs>? TileReady;
     public event Action<SeedMapViewPreviewEventArgs>? ViewPreviewReady;
@@ -368,7 +364,6 @@ public sealed class SeedMapTileEngine : IDisposable
             if (job.Epoch != Volatile.Read(ref _epoch)) return;
 
             var micros = (long)((Stopwatch.GetTimestamp() - started) * 1_000_000.0 / Stopwatch.Frequency);
-            Interlocked.Exchange(ref _lastFrameMicros, micros);
             TileReady?.Invoke(new SeedMapTileEventArgs(
                 key, view, size, size, pixels, micros / 1000));
             pixels = null!; // 所有权转移给接收方
@@ -416,7 +411,6 @@ public sealed class SeedMapTileEngine : IDisposable
             if (job.Epoch != Volatile.Read(ref _epoch)) return;
 
             var micros = (long)((Stopwatch.GetTimestamp() - started) * 1_000_000.0 / Stopwatch.Frequency);
-            Interlocked.Exchange(ref _lastFrameMicros, micros);
             ViewPreviewReady?.Invoke(new SeedMapViewPreviewEventArgs(
                 view, job.Epoch, job.OriginX, job.OriginZ, width, height, pixels, micros / 1000));
             pixels = null!;

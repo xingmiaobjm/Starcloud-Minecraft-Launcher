@@ -8,10 +8,7 @@ using System.Text.RegularExpressions;
 namespace Starcloud.Core.Plugins;
 
 /// <summary>一段文本或一个绑定（规范 2.0 §7.2：值可以写成 <c>{"bind":"storage.x"}</c>）</summary>
-public sealed record PluginViewValue(string Text, PluginViewBinding? Bind)
-{
-    public bool IsBind => Bind is not null;
-}
+public sealed record PluginViewValue(string Text, PluginViewBinding? Bind);
 
 /// <summary>数据绑定：<c>storage.&lt;key&gt;</c> / <c>state.&lt;key&gt;</c> / <c>host.&lt;字段&gt;</c></summary>
 public sealed record PluginViewBinding(string Scope, string Key)
@@ -91,9 +88,6 @@ public static class PluginViewParser
     private static readonly string[] TextStyles = ["title", "body", "caption", "code"];
     private static readonly string[] ButtonKinds = ["normal", "accent", "danger"];
     private static readonly string[] BindScopes = ["storage", "state", "host", "item"];
-
-    /// <summary>list 逐项渲染的递归上限（模板里再套 list 时防止无限展开）</summary>
-    public const int MaxItemDepth = 3;
 
     /// <summary>解析一份视图 JSON；errors 非空即视为失败</summary>
     public static bool TryParse(string json, out PluginViewNode? root, out List<string> errors)

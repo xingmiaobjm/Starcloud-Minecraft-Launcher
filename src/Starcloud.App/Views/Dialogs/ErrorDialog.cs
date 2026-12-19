@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Starcloud.App.Ui.Controls;
+using Starcloud.App.Views.Controls;
 
 namespace Starcloud.App.Views.Dialogs;
 
@@ -22,17 +22,6 @@ public sealed class ErrorDialog : ThemedDialog
         var dialog = new ErrorDialog(title, message, allowRetry);
         await dialog.ShowAsync(owner);
         return dialog.RetryRequested;
-    }
-
-    /// <summary>没有页面控件引用时（ViewModel），用主窗口作为 owner。</summary>
-    public static async Task<bool> ShowMainAsync(string title, string message, bool allowRetry = true)
-    {
-        if (Application.Current?.ApplicationLifetime is
-            IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
-        {
-            return await ShowAsync(main, title, message, allowRetry);
-        }
-        return false;
     }
 
     /// <summary>以某个控件所在窗口作为 owner（UserControl 不能直接当 owner）。</summary>

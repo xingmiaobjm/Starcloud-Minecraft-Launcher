@@ -40,7 +40,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Starcloud.App.Ui\Starcloud.App.Ui.csproj" />
     <ProjectReference Include="..\Starcloud.Core\Starcloud.Core.csproj" />
     <ProjectReference Include="..\Starcloud.SeedMap\Starcloud.SeedMap.csproj" />
   </ItemGroup>

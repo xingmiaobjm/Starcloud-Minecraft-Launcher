@@ -463,8 +463,7 @@ public partial class ContentDownloadDialog : ThemedDialog
 
     private async Task<bool> ConfirmAsync(string title, string message, string accept, CancellationToken ct)
     {
-        var prompt = new ThemedDialog { Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, Margin = new Thickness(24) },
-            PrimaryButtonText = accept, CloseButtonText = "取消", DefaultButton = DialogButton.Close };
+        var prompt = ConfirmDialog.Create(title, message, accept, destructive: true, maxWidth: 480);
         _childPrompt = prompt;
         using var registration = ct.Register(() => Dispatcher.UIThread.Post(() => prompt.CloseWithResult(DialogResult.None)));
         try { var result = await prompt.ShowAsync(this); ct.ThrowIfCancellationRequested(); return result == DialogResult.Primary; }

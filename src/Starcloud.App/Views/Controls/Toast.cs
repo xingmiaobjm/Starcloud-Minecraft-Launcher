@@ -8,7 +8,7 @@
 
 using Avalonia.Threading;
 
-namespace Starcloud.App.Ui.Controls;
+namespace Starcloud.App.Views.Controls;
 
 /// <summary>提示条类型：只区分正常信息与错误信息，只影响左侧色条。</summary>
 public enum ToastKind

@@ -42,7 +42,6 @@ public sealed class ProjectionPreview : UserControl
 
     public event Action<bool>? SpaceModeChanged;
     public event Action<string>? StatusChanged;
-    public bool IsSpaceMode => _spaceMode;
 
     public ProjectionPreview()
     {
@@ -63,12 +62,6 @@ public sealed class ProjectionPreview : UserControl
         await SendAsync(data, cancellationToken);
     }
 
-    public async Task ResumeAsync()
-    {
-        _active = true;
-        if (_data is { } data) await SendAsync(data, CancellationToken.None);
-    }
-
     public void Suspend()
     {
         _active = false;
@@ -86,16 +79,6 @@ public sealed class ProjectionPreview : UserControl
         _message.Text = "正在读取投影…";
         _message.IsVisible = true;
         _retry.IsVisible = false;
-    }
-
-    public async Task ExitSpaceAsync()
-    {
-        SetSpaceMode(false);
-        if (_web is { } web && _ready.Task.IsCompletedSuccessfully)
-        {
-            try { await PostAsync(web, "{\"type\":\"exitSpace\"}"); }
-            catch (Exception error) { LauncherLog.Write("projection-preview", error.Message); }
-        }
     }
 
     private NativeWebView CreateWebView()

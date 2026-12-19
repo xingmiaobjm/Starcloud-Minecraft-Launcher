@@ -202,15 +202,6 @@ public sealed class ForgeInstallerService
             : $"https://maven.neoforged.net/releases/net/neoforged/neoforge/{ver}/neoforge-{ver}-installer.jar";
     }
 
-    /// <summary>
-    /// Cleanroom 安装器直链（GTO 等整合包用的特殊启动链，1.12.2 上的 Forge 替代）。
-    /// Cleanroom 也提供 Forge 风格的 installer.jar，可用 --installClient 静默安装；
-    /// 版本号形如 0.4.1-alpha，全部版本见其 maven 的 maven-metadata.xml。
-    /// </summary>
-    public static string CleanroomInstallerUrl(string cleanroomVersion) =>
-        "https://repo.cleanroommc.com/releases/com/cleanroommc/cleanroom/"
-        + $"{cleanroomVersion}/cleanroom-{cleanroomVersion}-installer.jar";
-
     // ── 静默安装 ──
 
     /// <summary>

@@ -49,6 +49,24 @@ public sealed class ResourceCacheService(Func<LauncherSettings> settings)
         }
     }
 
+    /// <summary>读搜索列表缓存：空结果不算命中（防止一次网络抖动把空列表缓存成常态）。</summary>
+    public bool TryReadSearch(string key, out ModrinthSearchResult? result)
+    {
+        result = null;
+        if (!TryRead<ModrinthSearchResult>(key, out var cached) || cached is null || cached.Hits.Count == 0) return false;
+        result = cached;
+        return true;
+    }
+
+    /// <summary>按优先级依次尝试多个搜索缓存键，命中第一个非空结果即返回。</summary>
+    public bool TryReadSearch(string[] keys, out ModrinthSearchResult? result)
+    {
+        foreach (var key in keys)
+            if (TryReadSearch(key, out result)) return true;
+        result = null;
+        return false;
+    }
+
     /// <summary>写入缓存（先写临时文件再原子替换）；未启用时直接返回。</summary>
     public void Write<T>(string key, T value)
     {

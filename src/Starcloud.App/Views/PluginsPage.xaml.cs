@@ -259,9 +259,6 @@ public partial class PluginsPage : UserControl
     private Window OwnerWindow() => TopLevel.GetTopLevel(this) as Window ?? throw new InvalidOperationException("当前页面没有可用于显示确认窗口的主窗口。");
     private async Task<bool> ConfirmAsync(string title, string message, string confirm)
     {
-        var dialog = new ThemedDialog
-        { Title = title, Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Margin = new Thickness(20) },
-          PrimaryButtonText = confirm, CloseButtonText = "取消", DefaultButton = DialogButton.Close };
-        return await dialog.ShowAsync(OwnerWindow()) == DialogResult.Primary;
+        return await ConfirmDialog.ShowAsync(OwnerWindow(), title, message, confirm, destructive: true, maxWidth: 520);
     }
 }

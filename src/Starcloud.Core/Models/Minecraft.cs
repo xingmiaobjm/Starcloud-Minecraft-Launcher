@@ -124,9 +124,6 @@ public sealed class ArgumentItem
 
     [JsonPropertyName("rules")]
     public List<OsRule>? Rules { get; set; }
-
-    [JsonIgnore]
-    public bool IsObject => Value.ValueKind is JsonValueKind.String or JsonValueKind.Array;
 }
 
 /// <summary>版本 JSON 的参数是字符串/对象混排数组，字符串项转为 {value: 字符串}</summary>
@@ -203,8 +200,6 @@ public sealed class AssetIndexRef
     [JsonPropertyName("sha1")]
     public string? Sha1 { get; set; }
 
-    [JsonPropertyName("totalSize")]
-    public long TotalSize { get; set; }
 }
 
 public sealed class VersionDownloads
@@ -233,9 +228,6 @@ public sealed class DownloadableFile
 
 public sealed class JavaVersionRef
 {
-    [JsonPropertyName("component")]
-    public string Component { get; set; } = "java-runtime-generic";
-
     /// <summary>所需 Java 主版本；0 = 元数据未提供（由 JavaRequirement 按版本号推断）</summary>
     [JsonPropertyName("majorVersion")]
     public int MajorVersion { get; set; }

@@ -239,3 +239,26 @@ public partial class ThemedDialog : Window
         if (e.Cancel) _result = DialogResult.None;
     }
 }
+
+/// <summary>确认弹窗的共用构造：各页面只管文案，按钮布局保持一致。</summary>
+internal static class ConfirmDialog
+{
+    public static ThemedDialog Create(string title, string message, string primary, bool destructive = false, double maxWidth = 460)
+        => new()
+        {
+            Title = title,
+            PrimaryButtonText = primary,
+            CloseButtonText = "取消",
+            DefaultButton = destructive ? DialogButton.Close : DialogButton.Primary,
+            Content = new TextBlock
+            {
+                Text = message,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = maxWidth,
+                Margin = new Thickness(24),
+            },
+        };
+
+    public static async Task<bool> ShowAsync(Window? owner, string title, string message, string primary, bool destructive = false, double maxWidth = 460)
+        => await Create(title, message, primary, destructive, maxWidth).ShowAsync(owner) == DialogResult.Primary;
+}

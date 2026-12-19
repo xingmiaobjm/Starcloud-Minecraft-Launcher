@@ -215,7 +215,7 @@ public class NovaChatRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Markdown_Uses_Core_Tokens_And_Selector_Uses_Avalonia_DataTemplates()
+    public void Markdown_Uses_Core_Tokens()
     {
         var target = new SelectableTextBlock();
         NovaMarkdown.SetText(target, "# 标题\n\n**粗体** 与 ~普通~\n\n- 列表\n\n> 引用\n\n[链接](https://example.com)");
@@ -224,14 +224,6 @@ public class NovaChatRuntimeTests
         Assert.Contains(runs, r => r.Text == "粗体" && r.FontWeight == FontWeight.Bold);
         Assert.Contains(runs, r => r.Text!.Contains("https://example.com"));
         Assert.DoesNotContain(runs, r => r.Text!.Contains("**"));
-        var selector = new ChatMessageTemplateSelector
-        {
-            MineTemplate = new FuncDataTemplate<NovaChatMessageViewModel>((_, _) => new TextBlock { Text = "mine" }),
-            TheirsTemplate = new FuncDataTemplate<NovaChatMessageViewModel>((_, _) => new TextBlock { Text = "theirs" }),
-        };
-        Assert.True(selector.Match(new NovaChatMessageViewModel("user", "x")));
-        Assert.Equal("mine", Assert.IsType<TextBlock>(selector.Build(new NovaChatMessageViewModel("user", "x"))).Text);
-        Assert.Equal("theirs", Assert.IsType<TextBlock>(selector.Build(new NovaChatMessageViewModel("assistant", "x"))).Text);
     }
 
     private static (NovaRuntime Runtime, LauncherSettings Settings, NovaActionLog Log) Fixture(string? url)

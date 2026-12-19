@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 using Starcloud.App.Services;
 using Starcloud.App.Services.Contracts;
 using Starcloud.App.Shell;
-using Starcloud.App.Ui.Controls;
+using Starcloud.App.Views.Controls;
 using Starcloud.App.ViewModels;
 using Starcloud.App.Views.Shared;
 using Starcloud.Core.Application.Contracts;
@@ -25,14 +25,13 @@ public partial class DownloadPage : UserControl
 
     private sealed class LoaderUi(
         Avalonia.Controls.Expander expander, Button recommended, TextBlock recommendedVersion,
-        TextBlock recommendedNote, Border recommendedBadge, TextBlock recommendedBadgeText,
+        TextBlock recommendedNote, TextBlock recommendedBadgeText,
         TextBlock count, ListBox buildList, TextBlock empty, TextBlock status)
     {
         public Avalonia.Controls.Expander Expander { get; } = expander;
         public Button Recommended { get; } = recommended;
         public TextBlock RecommendedVersion { get; } = recommendedVersion;
         public TextBlock RecommendedNote { get; } = recommendedNote;
-        public Border RecommendedBadge { get; } = recommendedBadge;
         public TextBlock RecommendedBadgeText { get; } = recommendedBadgeText;
         public TextBlock Count { get; } = count;
         public ListBox BuildList { get; } = buildList;
@@ -163,7 +162,6 @@ public partial class DownloadPage : UserControl
     {
         if (Browser.LatestEntry(true) is { } entry) await OpenDetailAsync(entry);
     }
-    private async void Import_Click(object? sender, RoutedEventArgs e) => await MrPackFlow.PickAndImportAsync(this);
     private async void More_Click(object? sender, RoutedEventArgs e) => await Browser.LoadMoreAsync();
     private async void Reset_Click(object? sender, RoutedEventArgs e)
     {
@@ -184,31 +182,31 @@ public partial class DownloadPage : UserControl
         _loaderUi[LoaderKind.Forge] = new LoaderUi(
             Need<Avalonia.Controls.Expander>("ForgeExpander"), Need<Button>("ForgeRecommended"),
             Need<TextBlock>("ForgeRecommendedVersion"), Need<TextBlock>("ForgeRecommendedNote"),
-            Need<Border>("ForgeRecommendedBadge"), Need<TextBlock>("ForgeRecommendedBadgeText"),
+            Need<TextBlock>("ForgeRecommendedBadgeText"),
             Need<TextBlock>("ForgeCountText"), Need<ListBox>("ForgeBuildList"),
             Need<TextBlock>("ForgeEmptyText"), Need<TextBlock>("ForgeStatus"));
         _loaderUi[LoaderKind.NeoForge] = new LoaderUi(
             Need<Avalonia.Controls.Expander>("NeoForgeExpander"), Need<Button>("NeoForgeRecommended"),
             Need<TextBlock>("NeoForgeRecommendedVersion"), Need<TextBlock>("NeoForgeRecommendedNote"),
-            Need<Border>("NeoForgeRecommendedBadge"), Need<TextBlock>("NeoForgeRecommendedBadgeText"),
+            Need<TextBlock>("NeoForgeRecommendedBadgeText"),
             Need<TextBlock>("NeoForgeCountText"), Need<ListBox>("NeoForgeBuildList"),
             Need<TextBlock>("NeoForgeEmptyText"), Need<TextBlock>("NeoForgeStatus"));
         _loaderUi[LoaderKind.Fabric] = new LoaderUi(
             Need<Avalonia.Controls.Expander>("FabricExpander"), Need<Button>("FabricRecommended"),
             Need<TextBlock>("FabricRecommendedVersion"), Need<TextBlock>("FabricRecommendedNote"),
-            Need<Border>("FabricRecommendedBadge"), Need<TextBlock>("FabricRecommendedBadgeText"),
+            Need<TextBlock>("FabricRecommendedBadgeText"),
             Need<TextBlock>("FabricCountText"), Need<ListBox>("FabricBuildList"),
             Need<TextBlock>("FabricEmptyText"), Need<TextBlock>("FabricStatus"));
         _loaderUi[LoaderKind.Quilt] = new LoaderUi(
             Need<Avalonia.Controls.Expander>("QuiltExpander"), Need<Button>("QuiltRecommended"),
             Need<TextBlock>("QuiltRecommendedVersion"), Need<TextBlock>("QuiltRecommendedNote"),
-            Need<Border>("QuiltRecommendedBadge"), Need<TextBlock>("QuiltRecommendedBadgeText"),
+            Need<TextBlock>("QuiltRecommendedBadgeText"),
             Need<TextBlock>("QuiltCountText"), Need<ListBox>("QuiltBuildList"),
             Need<TextBlock>("QuiltEmptyText"), Need<TextBlock>("QuiltStatus"));
         _loaderUi[LoaderKind.LegacyFabric] = new LoaderUi(
             Need<Avalonia.Controls.Expander>("LegacyFabricExpander"), Need<Button>("LegacyFabricRecommended"),
             Need<TextBlock>("LegacyFabricRecommendedVersion"), Need<TextBlock>("LegacyFabricRecommendedNote"),
-            Need<Border>("LegacyFabricRecommendedBadge"), Need<TextBlock>("LegacyFabricRecommendedBadgeText"),
+            Need<TextBlock>("LegacyFabricRecommendedBadgeText"),
             Need<TextBlock>("LegacyFabricCountText"), Need<ListBox>("LegacyFabricBuildList"),
             Need<TextBlock>("LegacyFabricEmptyText"), Need<TextBlock>("LegacyFabricStatus"));
     }

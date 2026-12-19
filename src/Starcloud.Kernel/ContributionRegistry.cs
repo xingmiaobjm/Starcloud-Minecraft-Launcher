@@ -15,21 +15,6 @@ public enum ContributionKind
 
     /// <summary>页面（按 id 创建，懒加载）</summary>
     Page,
-
-    /// <summary>首页卡片</summary>
-    HomeCard,
-
-    /// <summary>设置页分区</summary>
-    SettingsSection,
-
-    /// <summary>版本详情页分区</summary>
-    VersionSection,
-
-    /// <summary>页面内插槽（Target = 插槽 id，如 "version.detail.tabs"）</summary>
-    Slot,
-
-    /// <summary>浮层（对话框/面板）</summary>
-    Overlay,
 }
 
 /// <summary>

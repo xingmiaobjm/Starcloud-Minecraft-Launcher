@@ -490,9 +490,6 @@ public sealed partial class RedstoneMultiplayerProvider : IMultiplayerProvider, 
         }
     }
 
-    [GeneratedRegex(@"\x1B\[[0-?]*[ -/]*[@-~]")]
-    private static partial Regex AnsiRegex();
-
     public void Dispose()
     {
         if (_disposed) return;

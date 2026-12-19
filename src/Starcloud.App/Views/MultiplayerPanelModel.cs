@@ -75,7 +75,7 @@ public sealed class MultiplayerPanelModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasError));
             // 错误统一走框架层 Toast，面板里不再留行内红字。
             if (value.Length > 0)
-                Starcloud.App.Ui.Controls.Toast.Show(value, Starcloud.App.Ui.Controls.ToastKind.Error);
+                Starcloud.App.Views.Controls.Toast.Show(value, Starcloud.App.Views.Controls.ToastKind.Error);
         }
     }
     public bool HasError => Error.Length > 0;

@@ -127,9 +127,6 @@ public sealed class CurseForgeService
     /// <summary>当前最先尝试的接口根（设置页 / 日志展示用）</summary>
     public string ApiBase => Ladder()[0];
 
-    /// <summary>当前是否直连官方（否则走镜像 / 社区代理）</summary>
-    public bool UsingOfficialApi => string.Equals(ApiBase, OfficialApiBase, StringComparison.Ordinal);
-
     /// <summary>
     /// 候选层：官方（有密钥才可用）→ MCIM 镜像 → curse.tools 代理；
     /// <paramref name="preferred"/> 提到最前。公开为 internal 便于单测。
@@ -255,8 +252,7 @@ public sealed class CurseForgeService
             ? $"curseforge.search.{kind}.{loader ?? "any"}.{gameVersion ?? "any"}"
             : null;
         if (!forceRefresh && cacheKey is not null
-            && _cache!.TryRead<ModrinthSearchResult>(cacheKey, out var cached)
-            && cached is not null && cached.Hits.Count > 0)
+            && _cache!.TryReadSearch(cacheKey, out var cached) && cached is not null)
         {
             LastSearchFromCache = true;
             return cached;
@@ -295,17 +291,9 @@ public sealed class CurseForgeService
             $"curseforge.search.{kind}.{loader ?? "any"}.{gameVersion ?? "any"}",
             $"curseforge.search.{kind}.any.any",
         ];
-        foreach (var key in keys)
-        {
-            if (_cache.TryRead<ModrinthSearchResult>(key, out var cached)
-                && cached is not null && cached.Hits.Count > 0)
-            {
-                LastSearchFromCache = true;
-                result = cached;
-                return true;
-            }
-        }
-        return false;
+        if (!_cache.TryReadSearch(keys, out result)) return false;
+        LastSearchFromCache = true;
+        return true;
     }
 
     /// <summary>把 `/mods/search` 响应映射成统一资源模型（公开以便单独测试与插件复用）</summary>

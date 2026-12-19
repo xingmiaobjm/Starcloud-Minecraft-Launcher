@@ -11,9 +11,6 @@ public static class DiskSpaceGuard
     /// <summary>安装过程本身的额外开销（解包、临时文件、下载中的 .sc-tmp 与 .parts 副本）。</summary>
     private const double HeadroomFactor = 1.6;
 
-    /// <summary>最小余量（MB）：低于这个值就别开始了。</summary>
-    private const long MinFreeMb = 512;
-
     /// <summary>
     /// 检查目标目录所在盘的剩余空间是否够用。
     /// <para>预计占用 = 下载量 × 1.6（解包与临时文件余量），

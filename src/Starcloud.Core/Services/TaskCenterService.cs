@@ -211,6 +211,33 @@ public sealed class TaskCenterService
         }
     }
 
+    /// <summary>登记并跟踪一条任务：取消/失败统一收尾，异常原样抛出。</summary>
+    public async Task<T> RunTrackedAsync<T>(string title,
+        Func<AppTask, CancellationToken, Task<T>> body,
+        Func<T, string> completeDetail,
+        CancellationToken ct = default)
+    {
+        var task = Begin(title);
+        task.CanCancel = true;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
+        try
+        {
+            var result = await body(task, linked.Token);
+            Complete(task, completeDetail(result));
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            Cancel(task);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Fail(task, ex.Message);
+            throw;
+        }
+    }
+
     /// <summary>收尾：完成（带结果文本）</summary>
     public void Complete(AppTask task, string? detail = null)
     {

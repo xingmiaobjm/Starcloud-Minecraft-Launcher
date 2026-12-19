@@ -52,8 +52,6 @@ public sealed record PluginsPageInstalled(PluginManifest Manifest, string Direct
     public string Version => Manifest.Version;
     public string Description => Manifest.Description;
     public bool Enabled => Running ?? ConfiguredEnabled ?? false;
-    public bool Unverified => !Official;
-    public string ApiChip => $"API {Manifest.ApiVersion}";
     public bool ShowApiChip => Manifest.IsApi2;
     public bool CanToggle => HostAvailable && ConfiguredEnabled.HasValue && ValidationError is null && PluginEnvironment.CanRunApi(Manifest.ApiVersion);
     public bool CanUninstall => HostAvailable && ConfiguredEnabled.HasValue;
@@ -87,7 +85,6 @@ public sealed record PluginsPageRow
     public required string DomainsText { get; init; }
     public bool Official { get; init; }
     public bool Trusted { get; init; }
-    public bool NotTrusted => !Trusted;
     public bool IsBuiltin { get; init; }
     public bool Selected { get; init; }
     public bool CanToggle { get; init; }
@@ -96,7 +93,6 @@ public sealed record PluginsPageRow
     public bool? ConfiguredEnabled { get; init; }
     public string? Error { get; init; }
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
-    public bool HasSelection => Selected;
     public PluginsPageInstalled? Installed { get; init; }
     public ExternalPluginCandidate? Candidate { get; init; }
     public string AuthorText { get; init; } = "";
@@ -121,26 +117,11 @@ public sealed record PluginsPageRow
     public bool StateError => StateShortText is "不可用" or "激活失败" or "依赖缺失";
     public bool ShowVerifiedChip => !IsBuiltin && Official;
     public bool ShowUntrustedChip => !IsBuiltin && !Official;
-    /// <summary>市场卡片按能力类型分组，和页面上的“已安装 / 内置”来源分组分开。</summary>
-    public string MarketGroupTitle => KindText switch
-    {
-        "界面" or "助手" => "应用插件",
-        "宿主" or "引擎" => "开发者工具",
-        _ => "实用工具",
-    };
-    public string MarketStateText => IsBuiltin ? "内置" : StateShortText;
     /// <summary>开关表达“用户意图”（配置启用），运行失败时不会自己弹回关闭，避免误以为没保存。</summary>
     public bool ToggleChecked => ConfiguredEnabled ?? Enabled;
 
-    /// <summary>分组标题：行上只留名称与描述，来源/版本/权限等细节收进展开区。</summary>
-    public string GroupTitle => IsBuiltin ? "内置插件" : SourceText == "跨端包" ? "跨端插件包" : "第三方插件";
     public string DescriptionText => string.IsNullOrWhiteSpace(Description) ? "未提供描述" : Description;
     public string IconGlyph => IsBuiltin ? "\uEABC" : SourceText == "跨端包" ? "\uEC24" : "\uEA93";
-    public string SourceVersionText => $"{SourceText} · {Version}";
-    public string SelectionText => Selected ? "当前领域提供者" : "未设为领域提供者";
-    public string ActivationText => IsBuiltin
-        ? "随内核启动自动激活"
-        : SourceText == "跨端包" ? "启用后由内核托管激活" : "启用后由内核登记并经插件宿主加载";
 }
 
 public sealed record PluginsPagePanel(string PluginId, string Title, PluginViewNode? Root, string? Error)
@@ -782,13 +763,6 @@ public sealed class PluginsPageBackend
         var temporary = _stateFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try { File.WriteAllText(temporary, JsonSerializer.Serialize(state, JsonOptions)); File.Move(temporary, _stateFile, true); }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
-    }
-    private static bool IsOfficial(PluginManifest manifest, string directory, string path)
-    {
-        if (!manifest.IsApi2) return manifest.VerifyOfficialSignature(path);
-        var integrity = PluginIntegrity.ParseFile(Path.Combine(directory, PluginIntegrity.FileName));
-        return integrity is not null && integrity.Id == manifest.Id && integrity.Version == manifest.Version
-            && integrity.VerifyFiles(directory).Count == 0 && integrity.Verify(out _) == PluginTrustState.Verified;
     }
     private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
     private static void EnsureNoLink(string path)

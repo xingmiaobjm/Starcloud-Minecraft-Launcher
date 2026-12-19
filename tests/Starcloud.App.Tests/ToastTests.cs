@@ -6,7 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Starcloud.App.Ui.Controls;
+using Starcloud.App.Views.Controls;
 using Xunit;
 
 namespace Starcloud.App.Tests;

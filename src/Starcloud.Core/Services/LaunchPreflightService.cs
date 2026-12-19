@@ -32,8 +32,6 @@ public sealed class PreflightReport
     public bool NeedsRepair => Issues.Count > 0 || VersionJsonBroken;
     public bool CanAutoRestoreJson => VersionJsonBroken && ManifestJsonUrl is not null;
 
-    /// <summary>能否靠官方清单自动补上缺失的父版本（父版本是原版时才可能）</summary>
-    public bool CanAutoInstallParent => MissingParentVersion is not null;
 }
 
 /// <summary>补全失败：个别文件重试穷尽后仍缺失或校验不通过</summary>

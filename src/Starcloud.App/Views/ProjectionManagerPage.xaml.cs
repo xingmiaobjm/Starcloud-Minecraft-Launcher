@@ -132,21 +132,7 @@ public partial class ProjectionManagerPage : UserControl
     /// <summary>确认操作走框架的无边框弹窗，不再占用右侧卡片内的空间。</summary>
     private async Task<bool> ConfirmAsync(string title, string message, string primary)
     {
-        var dialog = new ThemedDialog
-        {
-            Title = title,
-            Content = new TextBlock
-            {
-                Text = message,
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 520,
-                Margin = new Thickness(24),
-            },
-            PrimaryButtonText = primary,
-            CloseButtonText = "取消",
-            DefaultButton = DialogButton.Close,
-        };
-        return await dialog.ShowAsync(TopLevel.GetTopLevel(this) as Window) == DialogResult.Primary;
+        return await ConfirmDialog.ShowAsync(TopLevel.GetTopLevel(this) as Window, title, message, primary, destructive: true, maxWidth: 520);
     }
     private void Reveal_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

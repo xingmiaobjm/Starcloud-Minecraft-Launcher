@@ -271,54 +271,6 @@ public sealed class ContentLibraryService
         return await AdoptAsync(kind, tmp, info, ct);
     }
 
-    /// <summary>列出已安装版本（供装载选择弹窗使用）</summary>
-    public IReadOnlyList<InstalledVersionInfo> ListInstalledVersions()
-        => _manifest.ListInstalled(_settings().DotMinecraft);
-
-    /// <summary>重扫库目录，修复索引与实际文件的不一致</summary>
-    public async Task<IReadOnlyList<LibraryEntry>> RescanAsync(CancellationToken ct = default)
-    {
-        foreach (var (kind, folder) in KindDirs)
-        {
-            var dir = Path.Combine(LauncherPaths.LibraryDir, folder);
-            if (!Directory.Exists(dir)) continue;
-            foreach (var file in Directory.EnumerateFiles(dir))
-            {
-                ct.ThrowIfCancellationRequested();
-                var name = Path.GetFileName(file);
-                lock (_gate)
-                {
-                    if (_index.Entries.Any(e => e.Kind == kind &&
-                            e.FileName.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-                }
-
-                var sha1 = await Task.Run(() =>
-                    Convert.ToHexString(SHA1.HashData(File.ReadAllBytes(file))), ct);
-                lock (_gate)
-                {
-                    _index.Entries.Add(new LibraryEntry
-                    {
-                        Kind = kind,
-                        FileName = name,
-                        Sha1 = sha1,
-                        SizeBytes = new FileInfo(file).Length,
-                        Title = Path.GetFileNameWithoutExtension(name),
-                        DownloadedAt = File.GetCreationTime(file),
-                    });
-                }
-            }
-        }
-
-        lock (_gate)
-        {
-            _index.Entries.RemoveAll(e => !File.Exists(Path.Combine(LauncherPaths.LibraryDir,
-                KindDirs.TryGetValue(e.Kind, out var f) ? f : "mods", e.FileName)));
-            SaveIndex();
-            return _index.Entries.ToList();
-        }
-    }
-
     // ── 装载 ──
 
     /// <summary>把库内条目装载到指定版本的对应内容目录，返回落点绝对路径</summary>

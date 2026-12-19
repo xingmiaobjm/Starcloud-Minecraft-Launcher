@@ -8,6 +8,9 @@ using Starcloud.Core.Services;
 
 namespace Starcloud.Stellaria.Kernel.Contracts;
 
+/// <summary>同步结果（UI 直接展示 Message）</summary>
+public sealed record SaveSyncResult(bool Ok, string Message, SyncDecision? Decision = null);
+
 public interface ISaveSync
 {
     /// <summary>实现名（设置 / 插件页展示）</summary>

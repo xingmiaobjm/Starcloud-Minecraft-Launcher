@@ -1,4 +1,4 @@
-// 云端公告解析（只取文本字段）与 Java 发行版选包逻辑。
+// Java 发行版选包逻辑。
 
 using System.Text.Json;
 using Starcloud.Core.Services;
@@ -8,44 +8,6 @@ namespace Starcloud.Core.Tests;
 
 public class AnnouncementAndJavaVendorTests
 {
-    [Fact]
-    public void 公告兼容items与直接数组两种形态()
-    {
-        const string items = """
-            {"items":[{"id":"a1","title":"维护通知","body_md":"# 今晚维护\n- 22:00 开始","published_at":"2026-10-24T10:00:00Z","pinned":true}]}
-            """;
-        var list = AnnouncementService.Parse(items);
-        var only = Assert.Single(list);
-        Assert.Equal("a1", only.Id);
-        Assert.Equal("维护通知", only.Title);
-        Assert.Contains("# 今晚维护", only.Body);
-        Assert.True(only.Pinned);
-
-        var array = AnnouncementService.Parse("""[{"id":"b","title":"T","body_md":"body"}]""");
-        Assert.Single(array);
-    }
-
-    [Fact]
-    public void 公告缺字段或坏JSON时忽略()
-    {
-        Assert.Empty(AnnouncementService.Parse("not json"));
-        Assert.Empty(AnnouncementService.Parse("""{"items":[{"id":"x","title":"no body"}]}"""));
-        Assert.Empty(AnnouncementService.Parse("""{"items":[]}"""));
-    }
-
-    [Fact]
-    public void 未读挑选置顶优先且跳过已读()
-    {
-        var items = new List<Announcement>
-        {
-            new("a", "普通", "x"),
-            new("b", "置顶", "y", Pinned: true),
-        };
-        Assert.Equal("b", AnnouncementService.PickUnread(items, [])!.Id);
-        Assert.Equal("a", AnnouncementService.PickUnread(items, ["b"])!.Id);
-        Assert.Null(AnnouncementService.PickUnread(items, ["a", "b"]));
-    }
-
     [Fact]
     public void 龙井资产挑选按平台后缀与架构()
     {

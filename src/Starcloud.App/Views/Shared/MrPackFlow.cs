@@ -110,26 +110,12 @@ public static class MrPackFlow
         DownloadService download, ManifestService manifest, IVersionInstallCoordinator install,
         IProgress<BatchProgress>? progress = null, CancellationToken ct = default)
     {
-        var task = TaskCenterService.Instance.Begin($"导入整合包 {targetId}");
-        task.CanCancel = true;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, task.Cts.Token);
-        try
-        {
-            var result = await InstallPackageCoreAsync(packPath, targetId, settings, download, manifest, install,
-                new TaskCenterProgress(task, progress), linked.Token);
-            TaskCenterService.Instance.Complete(task, $"{targetId} 已创建");
-            return result;
-        }
-        catch (OperationCanceledException)
-        {
-            TaskCenterService.Instance.Cancel(task);
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TaskCenterService.Instance.Fail(task, ex.Message);
-            throw;
-        }
+        return await TaskCenterService.Instance.RunTrackedAsync(
+            $"导入整合包 {targetId}",
+            (task, token) => InstallPackageCoreAsync(packPath, targetId, settings, download, manifest, install,
+                new TaskCenterProgress(task, progress), token),
+            _ => $"{targetId} 已创建",
+            ct);
     }
 
     private static async Task<string> InstallPackageCoreAsync(string packPath, string targetId, LauncherSettings settings,

@@ -166,14 +166,6 @@ public sealed class SeedMapCanvas : Control, IDisposable
 
     public void ZoomOut() => ZoomTo(SeedMapTileEngine.ZoomIndex(Bpp) + 1, Center());
 
-    public void CenterOn(double x, double z)
-    {
-        CenterX = x;
-        CenterZ = z;
-        RequestView();
-        InvalidateVisual();
-    }
-
     private Point Center() => new(Bounds.Width / 2, Bounds.Height / 2);
 
     private void ZoomTo(int index, Point anchor)

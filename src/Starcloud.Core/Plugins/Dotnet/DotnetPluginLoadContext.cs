@@ -19,7 +19,6 @@ internal sealed class DotnetPluginLoadContext : AssemblyLoadContext
         "Starcloud.LauncherContracts",
         "Starcloud.Core",
         "Starcloud.App",
-        "Starcloud.App.Ui",
         "Starcloud.Bridge",
         "Starcloud.Plugin.Sdk",
         "Avalonia",

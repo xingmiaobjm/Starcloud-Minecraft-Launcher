@@ -64,7 +64,7 @@ public sealed class ServicesPageModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(HasStatus));
             // 选择结果统一走左上角 Toast，不在设置页里留一行会挤动布局的文本。
             if (!string.IsNullOrWhiteSpace(value))
-                Starcloud.App.Ui.Controls.Toast.Show(value);
+                Starcloud.App.Views.Controls.Toast.Show(value);
         }
     }
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
