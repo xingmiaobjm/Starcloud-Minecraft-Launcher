@@ -52,4 +52,6 @@ var greeting = kernel.Get<IGreeting>();
 
 ## 许可证
 
-[MIT](https://github.com/xingmiaobjm/Starcloud-Minecraft-Launcher/blob/main/LICENSE) © 2026 星眇 QwQ
+[MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/xingmiaobjm/Starcloud-Minecraft-Launcher/blob/main/LICENSE) © 2026 星云创新
+
+> `SPDX-License-Identifier: LicenseRef-MITNC-1.0`。source-available，非 OSI 开源；禁止 Anthropic / Claude 家族使用，禁止使用 Claude Code 及 Claude 家族产品开发本项目。
