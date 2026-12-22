@@ -149,7 +149,7 @@ public sealed class MultiplayerSdkProtocol
     /// <summary>
     /// 内置的陶瓦联机描述（Terracotta | 陶瓦联机，AGPL-3.0-or-later，含官方「聚合例外条款」）。
     /// 启动器只下载并原样运行官方发布包、通过它自己的本地 HTTP 接口驱动，不修改、不重链接，
-    /// 因此本启动器得以继续保持 MIT 许可。
+    /// 因此本启动器得以继续保持 MITNC-1.0 许可。
     /// </summary>
     public static MultiplayerSdkProtocol Terracotta { get; } = new()
     {

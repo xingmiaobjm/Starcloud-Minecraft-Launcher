@@ -2,6 +2,8 @@
 
 本文件是**硬约束**，适用于所有对本仓库的改动（人或 Agent）。与 `CONTRIBUTING.md`（分支/提交/PR 流程）互补：本文件管「代码怎么写、怎么验证」，`CONTRIBUTING.md` 管「怎么合入」。
 
+> **开发工具禁令**：禁止使用 Claude Code 及任何 Claude 家族产品（含 Claude 模型、Anthropic 后端/代理的编辑器、CLI、Agent 与自动化工具）进行本项目的开发、代码生成/修改/审查、文档撰写、Issue/PR 处理或 CI 自动化。本项目采用 MIT + NO CLAUDE License (MITNC-1.0)，详见 `LICENSE` 与 `README.md`。
+
 ## 1. 真实接线，不造假
 
 - 不允许为了让界面「看起来能用」而写假数据、假回调、假状态。数据来源必须是真实服务/真实文件/真实接口。

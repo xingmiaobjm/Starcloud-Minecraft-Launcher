@@ -112,11 +112,19 @@ git config --local core.hooksPath .githooks
 - tag 推送后 `release.yml` 只创建草稿 Release，转正式发布需人工确认
 - 不要手工删除或移动已推送的 tag
 
+## 开发工具限制
+
+- **禁止使用 Claude Code 及任何 Claude 家族产品进行本项目的开发**，包括代码生成、修改、审查、补全、
+  重构、测试编写、文档/提交信息撰写、Issue/PR 处理、CI 自动化，以及以 Claude 模型或 Anthropic 产品
+  作为后端/代理的编辑器、CLI、Agent 与自动化工具
+- 本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，违反上述限制的贡献将被拒绝，
+  相关许可授权依 LICENSE 第 2 节自动终止
+
 ## 仓库边界
 
-- 本仓库为 MIT；不得复制或静态链接 GPL 代码
+- 本仓库为 MITNC-1.0（source-available，非 OSI 开源）；不得复制或静态链接 GPL 代码
 - 渲染插件是独立 GPLv3 仓库，只通过 `RenderPluginApi` / IPC 交互
-- 移动端是独立 MIT 仓库，通过 `Starcloud.Stellaria` 包复用内核
+- 移动端是独立仓库，通过 `Starcloud.Stellaria` 包复用内核；其许可证以该仓库自身声明为准
 - 跨仓库复制代码前先做许可证审查，详见 [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md)
 
 ## 代码规范

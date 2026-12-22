@@ -1,5 +1,7 @@
 # Starcloud Minecraft Launcher
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 **面向次世代的 Minecraft 启动器**：由星云创新（Nebula Innovation）主导开发，以高定制化体验与平台服务为核心。
 
 桌面界面基于 **Avalonia 12 + FluentAvaloniaUI + Stellaria.Controls** 开发。项目以 **「一个内核，万物皆插件」** 为架构原则：通用插件内核、启动器契约插件与功能插件分层，让下载、安装、启动、账户和实验功能都可以替换或扩展。
@@ -173,7 +175,19 @@ dotnet build Starcloud.slnx -c Release
 
 ## 许可证
 
-本项目采用 [MIT 许可证](LICENSE)。
+本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）。
+中文参考翻译见 [LICENSE.zh-CN.md](LICENSE.zh-CN.md)；如中英文版本存在歧义，**以英文原版 `LICENSE` 为准**。
+这是 **source-available** 自定义许可证，**不是 OSI 认可的开源许可证**：除 Anthropic, PBC 及其关联方、
+代表其行事的人员/承包商，以及其爬虫、训练/评估管线、模型与产品（包括 Claude、Claude Code、ClaudeBot、
+Claude-Web、Claude-User、Claude-SearchBot、anthropic-ai 及后续/内部模型）外，其他使用者仍享有 MIT 风格权限。
+任何再分发、再许可或衍生作品必须继续受 LICENSE 第 2 节约束。
+
+### 开发工具限制
+
+**禁止使用 Claude Code 及任何 Claude 家族产品进行本项目的开发**，包括但不限于：
+代码生成、修改、审查、补全、重构、测试编写、提交信息/文档撰写、Issue/PR 处理、CI 自动化，
+以及以 Claude 模型或 Anthropic 产品作为后端/代理的编辑器、CLI、Agent 与自动化工具。
+违反本限制的贡献将被拒绝，相关许可授权依 LICENSE 第 2 节自动终止。
 
 PCL / HMCL / FCL / ZL2 等社区启动器仅作为启动语义与交互设计的参考，本项目不内嵌其源代码
 （其中 FCL、ZL2 采用 GPLv3）。Minecraft 是 Mojang Studios / Microsoft 的商标与版权作品，
